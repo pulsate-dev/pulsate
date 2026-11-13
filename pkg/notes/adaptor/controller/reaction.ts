@@ -1,5 +1,6 @@
 import type { z } from '@hono/zod-openapi';
 import { Cat, Option, Promise, type Result } from '@mikuroxina/mini-fn';
+
 import type { AccountID } from '../../../accounts/model/account.ts';
 import type { NoteID } from '../../model/note.ts';
 import type { CreateReactionService } from '../../service/createReaction.ts';

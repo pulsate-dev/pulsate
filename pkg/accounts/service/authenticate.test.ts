@@ -1,6 +1,7 @@
 import { Result } from '@mikuroxina/mini-fn';
 import * as jose from 'jose';
 import { describe, expect, it, vi } from 'vitest';
+
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';
 import { Argon2idPasswordEncoder } from '../../internal/password/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';

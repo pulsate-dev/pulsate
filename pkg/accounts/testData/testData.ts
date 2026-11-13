@@ -1,4 +1,5 @@
 import { Option } from '@mikuroxina/mini-fn';
+
 import { DUMMY_BASE_DATE, generateDummyID } from '../../internal/id/dummy.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import { addDuration } from '../../internal/time/mod.ts';
