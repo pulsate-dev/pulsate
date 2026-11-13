@@ -17,9 +17,8 @@ vi.mock('../../pkg/accounts/adaptor/captcha/turnstile.ts', async () => {
 
 vi.mock('../../pkg/notification/adaptor/email/genericSender.ts', async () => {
   const { Ether } = await import('@mikuroxina/mini-fn');
-  const { emailSenderSymbol } = await import(
-    '../../pkg/notification/model/emailSender.ts'
-  );
+  const { emailSenderSymbol } =
+    await import('../../pkg/notification/model/emailSender.ts');
   const { StubEmailSender } = await import('./stubs/emailSender.ts');
   return {
     SmtpEmailSender: StubEmailSender,

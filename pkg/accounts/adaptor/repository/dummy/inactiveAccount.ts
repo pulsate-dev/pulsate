@@ -1,11 +1,10 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
+
 import type { AccountID } from '../../../model/account.ts';
 import type { InactiveAccount } from '../../../model/inactiveAccount.ts';
 import type { InactiveAccountRepository } from '../../../model/repository.ts';
 
-export class InMemoryInactiveAccountRepository
-  implements InactiveAccountRepository
-{
+export class InMemoryInactiveAccountRepository implements InactiveAccountRepository {
   #data: Set<InactiveAccount>;
 
   constructor() {

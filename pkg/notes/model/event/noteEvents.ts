@@ -34,7 +34,10 @@ export type NoteUnrenotedEvent = DomainEvent<
 >;
 
 export type NoteEvent =
-  NoteCreatedEvent | NoteDeletedEvent | NoteRenotedEvent | NoteUnrenotedEvent;
+  | NoteCreatedEvent
+  | NoteDeletedEvent
+  | NoteRenotedEvent
+  | NoteUnrenotedEvent;
 
 export const noteEventFactory = {
   created(args: {

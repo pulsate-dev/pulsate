@@ -1,4 +1,5 @@
 import { Cat, Ether, Option, Result } from '@mikuroxina/mini-fn';
+
 import { prismaAccountAvatarRepo } from '../accounts/adaptor/repository/prisma/avatar.ts';
 import { prismaAccountHeaderRepo } from '../accounts/adaptor/repository/prisma/header.ts';
 import {
@@ -28,10 +29,7 @@ import { prismaClient } from '../adaptors/prisma.ts';
 import type { Medium } from '../drive/model/medium.ts';
 import { mediaModuleFacadeEther } from './media.ts';
 
-export type {
-  Account,
-  PartialAccount,
-} from '../accounts/model/account.ts';
+export type { Account, PartialAccount } from '../accounts/model/account.ts';
 
 const toURL = (medium: Medium | undefined): string =>
   medium ? Option.unwrapOr('')(medium.getUrl()) : '';
