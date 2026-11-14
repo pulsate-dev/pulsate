@@ -1,6 +1,5 @@
 import { Result } from '@mikuroxina/mini-fn';
 import { describe, expect, it } from 'vitest';
-
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import type { Account } from './account.ts';
 import { Session } from './session.ts';

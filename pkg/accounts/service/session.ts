@@ -1,5 +1,4 @@
 import { Cat, Ether, Promise, Result } from '@mikuroxina/mini-fn';
-
 import {
   type Clock,
   clockSymbol,

@@ -1,6 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Option, Result } from '@mikuroxina/mini-fn';
-
 import type { AuthMiddlewareVariable } from '../../adaptors/authenticateMiddleware.ts';
 import { principalFromAccountID } from '../../internal/policy/principal.ts';
 import { AuthMiddleware, controller } from '../deps.ts';

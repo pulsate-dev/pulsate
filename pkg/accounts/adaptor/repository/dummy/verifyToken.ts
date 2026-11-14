@@ -1,5 +1,4 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
-
 import type { AccountID } from '../../../model/account.ts';
 import type { AccountVerifyTokenRepository } from '../../../model/repository.ts';
 import { VerifyToken } from '../../../model/verifyToken.ts';

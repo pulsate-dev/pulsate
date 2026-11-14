@@ -1,5 +1,4 @@
 import { expectTypeOf, it } from 'vitest';
-
 import type { PolicyAction } from '../../internal/policy/policy.ts';
 import type { NoteAttachmentRepository } from '../model/repository.ts';
 import type { NoteAction, NoteReadScope } from './notePolicy.ts';

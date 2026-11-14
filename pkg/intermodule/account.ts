@@ -1,5 +1,4 @@
 import { Cat, Ether, Option, Result } from '@mikuroxina/mini-fn';
-
 import { prismaAccountAvatarRepo } from '../accounts/adaptor/repository/prisma/avatar.ts';
 import { prismaAccountHeaderRepo } from '../accounts/adaptor/repository/prisma/header.ts';
 import {

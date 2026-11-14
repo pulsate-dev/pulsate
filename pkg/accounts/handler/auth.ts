@@ -1,6 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Result } from '@mikuroxina/mini-fn';
-
 import type { AuthMiddlewareVariable } from '../../adaptors/authenticateMiddleware.ts';
 import { controller } from '../deps.ts';
 import { AccountNotFoundError } from '../model/errors.ts';
