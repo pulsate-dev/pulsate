@@ -1,5 +1,4 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
-
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { Account, AccountID } from '../model/account.ts';
 import { AccountInternalError, AccountNotFoundError } from '../model/errors.ts';

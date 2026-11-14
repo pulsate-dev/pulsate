@@ -1,5 +1,4 @@
 import { Result } from '@mikuroxina/mini-fn';
-
 import type { ID } from '../../internal/id/type.ts';
 import type { AccountID } from './account.ts';
 import { AccountSessionInvalidError } from './session.errors.ts';

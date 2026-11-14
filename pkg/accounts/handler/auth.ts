@@ -1,6 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Option, Result } from '@mikuroxina/mini-fn';
-
 import type { AuthMiddlewareVariable } from '../../adaptors/authenticateMiddleware.ts';
 import { parseBearerToken } from '../../internal/router/bearerToken.ts';
 import { controller } from '../deps.ts';

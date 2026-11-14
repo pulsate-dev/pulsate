@@ -1,5 +1,4 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
-
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { Account, AccountID, AccountRole } from '../model/account.ts';
 import { AccountInsufficientPermissionError } from '../model/errors.ts';

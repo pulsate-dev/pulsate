@@ -1,5 +1,4 @@
 import { z } from '@hono/zod-openapi';
-
 import { IDSchema } from '../../../internal/id/mod.ts';
 import type { Session } from '../../model/session.ts';
 
