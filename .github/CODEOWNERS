@@ -2,5 +2,6 @@
 # ordinary code review to the core team instead of the maintainers.
 /.github/CODEOWNERS                           @pulsate-dev/core
 /.github/renovate.json                        @pulsate-dev/core
+/.github/workflows/auto-assign-pr.yaml        @pulsate-dev/core
 /.github/workflows/docker-publish.yaml        @pulsate-dev/core
 /.github/workflows/publish-api-schema.yaml    @pulsate-dev/core
