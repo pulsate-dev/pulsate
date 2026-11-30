@@ -1,5 +1,6 @@
 import { Cat, Ether, Promise } from '@mikuroxina/mini-fn';
 import { prismaClient } from '../adaptors/prisma.ts';
+import { createSessionValkeyClient } from '../adaptors/valkey.ts';
 import { mediaModuleFacadeEther } from '../intermodule/media.ts';
 import {
   notificationModule,
@@ -23,6 +24,7 @@ import {
   prismaFollowRepo,
   prismaVerifyTokenRepo,
 } from './adaptor/repository/prisma/prisma.ts';
+import { valkeySessionRepo } from './adaptor/repository/valkey/session.ts';
 import { accountRepoSymbol } from './model/repository.ts';
 import { authenticate } from './service/authenticate.ts';
 import {
@@ -39,6 +41,7 @@ import { accountHeader } from './service/header.ts';
 import { register } from './service/register.ts';
 import { fetchRelationship } from './service/relationships.ts';
 import { resendToken } from './service/resendToken.ts';
+import { sessionService as sessionServiceEther } from './service/session.ts';
 import { silence } from './service/silence.ts';
 import { unfollow } from './service/unfollow.ts';
 import { verifyAccountToken } from './service/verifyToken.ts';
@@ -87,6 +90,16 @@ const accountAvatarRepository = isProduction
   : inMemoryAccountAvatarRepo([], []);
 
 const idGenerator = Ether.compose(clock)(snowflakeIDGenerator(0));
+
+const sessionRepository = Ether.compose(clock)(
+  valkeySessionRepo(createSessionValkeyClient),
+);
+export const sessionService = Ether.runEther(
+  Cat.cat(sessionServiceEther)
+    .feed(Ether.compose(clock))
+    .feed(Ether.compose(idGenerator))
+    .feed(Ether.compose(sessionRepository)).value,
+);
 
 const inactiveAccountRepository = isProduction
   ? prismaInactiveAccountRepo(prismaClient)

@@ -164,11 +164,14 @@ async function main() {
           Result.unwrapErr(subscriptionResult),
         );
       }
-      const [, , natsResult] = await Promise.all([
+      const [, valkeyResult, natsResult] = await Promise.all([
         prismaClient.$disconnect(),
         closeValkeyClients(),
         closeNatsClient(),
       ]);
+      if (Result.isErr(valkeyResult)) {
+        coreLogger.error('Failed to close Valkey connections', Result.unwrapErr(valkeyResult));
+      }
       if (Result.isErr(natsResult)) {
         coreLogger.error('Failed to close NATS connection', Result.unwrapErr(natsResult));
       }

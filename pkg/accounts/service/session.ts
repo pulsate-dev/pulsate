@@ -1,0 +1,113 @@
+import { Cat, Ether, Promise, Result } from '@mikuroxina/mini-fn';
+import {
+  type Clock,
+  clockSymbol,
+  type SnowflakeIDGenerator,
+  snowflakeIDGeneratorSymbol,
+} from '../../internal/id/mod.ts';
+import type { AccountID } from '../model/account.ts';
+import {
+  type SessionRepository,
+  sessionRepoSymbol,
+} from '../model/repository.ts';
+import { Session, type SessionID } from '../model/session.ts';
+
+export class SessionService {
+  readonly #repository: SessionRepository;
+  readonly #generator: SnowflakeIDGenerator;
+  readonly #clock: Clock;
+
+  constructor(
+    repository: SessionRepository,
+    generator: SnowflakeIDGenerator,
+    clock: Clock,
+  ) {
+    this.#repository = repository;
+    this.#generator = generator;
+    this.#clock = clock;
+  }
+
+  /** Call only after password verification succeeds. */
+  async create(
+    accountID: AccountID,
+    expiresAt: Date,
+  ): Promise<Result.Result<Error, Session>> {
+    const monad = Promise.resultMonad<Error>();
+    const expiration = new Date(expiresAt);
+
+    return await Cat.doT(monad)
+      .addM(
+        'initialRevokedThrough',
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .addMWith('sessionID', () =>
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .addMWith('session', ({ sessionID }) =>
+        Promise.resolve(
+          Session.new(
+            sessionID,
+            accountID,
+            expiration,
+            new Date(Number(this.#clock.now())),
+          ),
+        ),
+      )
+      .runWith(({ session, initialRevokedThrough }) =>
+        this.#repository
+          .create(session, initialRevokedThrough)
+          .then(Result.map(() => [])),
+      )
+      .finish(({ session }) => session);
+  }
+
+  async verify(
+    accountID: AccountID,
+    sessionID: SessionID,
+  ): Promise<Result.Result<Error, void>> {
+    return await this.#repository.verify(accountID, sessionID);
+  }
+
+  async revokeSingleSession(
+    accountID: AccountID,
+    currentSessionID: SessionID,
+    targetSessionID: SessionID,
+  ): Promise<Result.Result<Error, void>> {
+    return await this.#repository.revokeSingleSession(
+      accountID,
+      currentSessionID,
+      targetSessionID,
+    );
+  }
+
+  async revokeAccountAllSessions(
+    accountID: AccountID,
+    currentSessionID: SessionID,
+  ): Promise<Result.Result<Error, void>> {
+    const monad = Promise.resultMonad<Error>();
+
+    return await Cat.doT(monad)
+      .addM(
+        'revokedThrough',
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .runWith(({ revokedThrough }) =>
+        this.#repository
+          .revokeAccountAllSessions(accountID, currentSessionID, revokedThrough)
+          .then(Result.map(() => [])),
+      )
+      .finish(() => undefined);
+  }
+}
+
+export const sessionServiceSymbol = Ether.newEtherSymbol<SessionService>();
+export const sessionService = Ether.newEther(
+  sessionServiceSymbol,
+  ({ repository, generator, clock }) =>
+    new SessionService(repository, generator, clock),
+  {
+    repository: sessionRepoSymbol,
+    generator: snowflakeIDGeneratorSymbol,
+    clock: clockSymbol,
+  },
+);
