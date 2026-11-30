@@ -4,6 +4,7 @@ import { Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../accounts/model/account.ts';
 import type { MediumID } from '../../../drive/model/medium.ts';
 import type { AccountModuleFacade } from '../../../intermodule/account.ts';
+import type { Principal } from '../../../internal/policy/principal.ts';
 import type { NoteID, NoteVisibility } from '../../model/note.ts';
 import type { CreateService } from '../../service/create.ts';
 import type { FetchService } from '../../service/fetch.ts';
@@ -82,46 +83,51 @@ export class NoteController {
 
   async getNoteByID(
     noteID: string,
-    accountID: Option.Option<AccountID>,
+    principal: Principal<AccountID>,
   ): Promise<Result.Result<Error, z.infer<typeof GetNoteResponseSchema>>> {
-    const noteRes = await this.#fetchService.fetchNoteByID(noteID as NoteID);
-    if (Option.isNone(noteRes)) {
-      return Result.err(new Error('Note not found'));
+    const scopeRes = await this.#fetchService.authorizeNoteRead(
+      noteID as NoteID,
+      principal,
+    );
+    if (Result.isErr(scopeRes)) {
+      return scopeRes;
     }
-    const note = Option.unwrap(noteRes);
+    const scope = Result.unwrap(scopeRes);
 
-    const authorAccountRes = await this.#accountModule.fetchAccount(
+    const noteRes = await this.#fetchService.scopedFetchNote(scope);
+    if (Result.isErr(noteRes)) {
+      return noteRes;
+    }
+    const note = Result.unwrap(noteRes);
+
+    const authorRes = await this.#accountModule.fetchAccount(
       note.getAuthorID(),
     );
-    if (Result.isErr(authorAccountRes)) {
-      return authorAccountRes;
+    if (Result.isErr(authorRes)) {
+      return authorRes;
     }
-    const author = Result.unwrap(authorAccountRes);
+    const author = Result.unwrap(authorRes);
 
-    const attachmentsRes = await this.#fetchService.fetchNoteAttachments(
-      note.getID(),
-    );
+    const attachmentsRes =
+      await this.#fetchService.scopedFetchNoteAttachments(scope);
     if (Result.isErr(attachmentsRes)) {
       return attachmentsRes;
     }
     const attachments = Result.unwrap(attachmentsRes);
 
-    const reactionsRes = await this.#fetchService.fetchNoteReactions(
-      note.getID(),
-    );
+    const reactionsRes =
+      await this.#fetchService.scopedFetchNoteReactions(scope);
     if (Result.isErr(reactionsRes)) {
       return reactionsRes;
     }
     const reactions = Result.unwrap(reactionsRes);
 
-    // FIXME: complex 3ternary operator
-    const isRenoted = Option.isSome(accountID)
-      ? (
-          await this.#fetchService.fetchRenoteStatus(Option.unwrap(accountID), [
-            note.getID(),
-          ])
-        )[0]?.getIsRenoted() || false
-      : false;
+    const isRenotedRes =
+      await this.#fetchService.scopedFetchRenoteStatus(scope);
+    if (Result.isErr(isRenotedRes)) {
+      return isRenotedRes;
+    }
+    const isRenoted = Result.unwrap(isRenotedRes);
 
     return Result.ok({
       id: note.getID(),
@@ -147,6 +153,7 @@ export class NoteController {
           reacted_by: v.getAccountID(),
         };
       }),
+      // NOTE: Only public profile fields are listed explicitly to avoid leaking private account data.
       author: {
         id: author.getID(),
         name: author.getName(),

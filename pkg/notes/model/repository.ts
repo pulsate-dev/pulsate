@@ -2,6 +2,7 @@ import { Ether, type Option, type Result } from '@mikuroxina/mini-fn';
 
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { Medium, MediumID } from '../../drive/model/medium.ts';
+import type { NoteReadScope } from '../policy/notePolicy.ts';
 import type { Bookmark } from './bookmark.ts';
 import type { DirectNote, DirectNoteID } from './directNote.ts';
 import type { Note, NoteID } from './note.ts';
@@ -16,6 +17,11 @@ export interface NoteRepository {
   ): Promise<Option.Option<Note[]>>;
   findByID(id: NoteID): Promise<Option.Option<Note>>;
   /**
+   * Returns NoteNotFoundError if the note became deleted or DIRECT after the scope was created.
+   * Unlike {@link findByID}, query failures are returned as errors.
+   */
+  scopedFindByID(scope: NoteReadScope): Promise<Result.Result<Error, Note>>;
+  /**
    * Find notes by id\
    * NOTE: Don't use this method to fetch timeline/list notes.
    *       use {@link TimelineRepository}.\
@@ -29,6 +35,9 @@ export interface NoteRepository {
     accountId: AccountID,
     noteIDs: readonly NoteID[],
   ): Promise<RenoteStatus[]>;
+  scopedFetchRenoteStatus(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, boolean>>;
 }
 export const noteRepoSymbol = Ether.newEtherSymbol<NoteRepository>();
 
@@ -54,6 +63,9 @@ export interface NoteAttachmentRepository {
     attachmentFileID: readonly MediumID[],
   ): Promise<Result.Result<Error, void>>;
   findByNoteID(noteID: NoteID): Promise<Result.Result<Error, Medium[]>>;
+  scopedFindByNoteID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Medium[]>>;
 }
 export const noteAttachmentRepoSymbol =
   Ether.newEtherSymbol<NoteAttachmentRepository>();
@@ -67,6 +79,9 @@ export interface ReactionRepository {
   }): Promise<Result.Result<Error, Reaction>>;
   reactionsByAccount(id: AccountID): Promise<Result.Result<Error, Reaction[]>>;
   findByNoteID(id: NoteID): Promise<Result.Result<Error, Reaction[]>>;
+  scopedFindByNoteID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Reaction[]>>;
   deleteByID(id: ReactionID): Promise<Result.Result<Error, void>>;
 }
 export const reactionRepoSymbol = Ether.newEtherSymbol<ReactionRepository>();
