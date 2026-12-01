@@ -128,6 +128,9 @@ export class ValkeySessionRepository implements SessionRepository {
     if (Result.isErr(parsed)) {
       return parsed;
     }
+    // GET replies null for a missing key and never undefined, so any other
+    // value (including undefined) falls through to invalidStoreState below
+    // instead of being treated as a missing session.
     if (value === null && ttlMs === -2) {
       return Result.ok({
         revokedThrough: Result.unwrap(parsed),
@@ -135,12 +138,12 @@ export class ValkeySessionRepository implements SessionRepository {
         ttlMs,
       });
     }
-    if (
-      (value !== 'true' && value !== 'false') ||
-      typeof ttlMs !== 'number' ||
-      !Number.isSafeInteger(ttlMs) ||
-      ttlMs < 0
-    ) {
+    const isValid =
+      (value === 'true' || value === 'false') &&
+      typeof ttlMs === 'number' &&
+      Number.isSafeInteger(ttlMs) &&
+      ttlMs >= 0;
+    if (!isValid) {
       return invalidStoreState();
     }
     return Result.ok({
