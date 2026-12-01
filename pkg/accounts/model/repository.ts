@@ -4,6 +4,7 @@ import type { Medium, MediumID } from '../../drive/model/medium.ts';
 import type { Account, AccountID } from './account.ts';
 import type { AccountFollow } from './follow.ts';
 import type { InactiveAccount } from './inactiveAccount.ts';
+import type { Session, SessionID } from './session.ts';
 import type { VerifyToken } from './verifyToken.ts';
 
 export interface AccountRepository {
@@ -117,3 +118,25 @@ export interface AccountHeaderRepository {
 }
 export const accountHeaderRepoSymbol =
   Ether.newEtherSymbol<AccountHeaderRepository>();
+
+export interface SessionRepository {
+  create(
+    session: Session,
+    initialRevokedThrough: SessionID,
+  ): Promise<Result.Result<Error, void>>;
+  verify(
+    accountID: AccountID,
+    sessionID: SessionID,
+  ): Promise<Result.Result<Error, void>>;
+  revokeSingleSession(
+    accountID: AccountID,
+    currentSessionID: SessionID,
+    targetSessionID: SessionID,
+  ): Promise<Result.Result<Error, void>>;
+  revokeAccountAllSessions(
+    accountID: AccountID,
+    currentSessionID: SessionID,
+    revokedThrough: SessionID,
+  ): Promise<Result.Result<Error, void>>;
+}
+export const sessionRepoSymbol = Ether.newEtherSymbol<SessionRepository>();
