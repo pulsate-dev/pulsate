@@ -101,6 +101,17 @@ export class AccountModuleFacade {
     );
   }
 
+  /** Whether `fromID` has an active follow to `targetID`. The direction matters. */
+  async isFollowing(
+    fromID: AccountID,
+    targetID: AccountID,
+  ): Promise<Result.Result<Error, boolean>> {
+    const res = await this.#fetchFollowService.fetchFollowingsByID(fromID);
+    return Result.map((follows: AccountFollow[]) =>
+      follows.some((v) => v.getTargetID() === targetID),
+    )(res);
+  }
+
   async fetchFollowers(
     id: AccountID,
   ): Promise<Result.Result<Error, PartialAccount[]>> {

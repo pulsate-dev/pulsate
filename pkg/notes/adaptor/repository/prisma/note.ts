@@ -7,6 +7,7 @@ import type {
 import type { prismaClient } from '../../../../adaptors/prisma.ts';
 import { Medium, type MediumID } from '../../../../drive/model/medium.ts';
 import { Bookmark } from '../../../model/bookmark.ts';
+import { NoteNotFoundError } from '../../../model/errors.ts';
 import { Note, type NoteID, type NoteVisibility } from '../../../model/note.ts';
 import { Reaction, type ReactionID } from '../../../model/reaction.ts';
 import { RenoteStatus } from '../../../model/renoteStatus.ts';
@@ -20,11 +21,30 @@ import {
   type ReactionRepository,
   reactionRepoSymbol,
 } from '../../../model/repository.ts';
+import type { NoteReadScope } from '../../../policy/notePolicy.ts';
 import { noteModuleLogger } from '../../logger.ts';
 
 type DeserializeNoteArgs = Prisma.NoteGetPayload<{
   include: { noteAttachment: true };
 }>;
+
+// NOTE: Must match the DIRECT value used in PrismaNoteRepository#serialize.
+const DIRECT_VISIBILITY = 3;
+
+/**
+ * Re-applies the Notes-owned read conditions of the parent note when fetching related data.
+ * Author state and follow relationships belong to the Accounts module and are checked only by NotePolicy.
+ */
+const readableNoteWhere = (scope: NoteReadScope): Prisma.NoteWhereInput => ({
+  id: scope.getNoteID(),
+  deletedAt: null,
+  visibility: { not: DIRECT_VISIBILITY },
+});
+
+const readableNoteNotFound = (scope: NoteReadScope): NoteNotFoundError =>
+  new NoteNotFoundError('Note not found', {
+    cause: { noteID: scope.getNoteID() },
+  });
 
 export class PrismaNoteRepository implements NoteRepository {
   readonly #client: PrismaClient;
@@ -196,6 +216,23 @@ export class PrismaNoteRepository implements NoteRepository {
     }
   }
 
+  async scopedFindByID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Note>> {
+    try {
+      const res = await this.#client.note.findFirst({
+        where: readableNoteWhere(scope),
+        include: { noteAttachment: { where: { deletedAt: null } } },
+      });
+      if (!res) {
+        return Result.err(readableNoteNotFound(scope));
+      }
+      return Result.ok(this.deserialize(res));
+    } catch (e) {
+      return Result.err(e as Error);
+    }
+  }
+
   async fetchRenoteStatus(
     accountId: AccountID,
     noteIDs: readonly NoteID[],
@@ -232,6 +269,28 @@ export class PrismaNoteRepository implements NoteRepository {
       return noteIDs.map((noteID) =>
         RenoteStatus.new(accountId, noteID, false),
       );
+    }
+  }
+
+  async scopedFetchRenoteStatus(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, boolean>> {
+    const principal = scope.getPrincipal();
+    if (principal.kind === 'anonymous') {
+      return Result.ok(false);
+    }
+
+    try {
+      const count = await this.#client.note.count({
+        where: {
+          authorId: principal.accountId,
+          renoteId: scope.getNoteID(),
+          deletedAt: null,
+        },
+      });
+      return Result.ok(count > 0);
+    } catch (e) {
+      return Result.err(e as Error);
     }
   }
 }
@@ -405,6 +464,29 @@ export class PrismaNoteAttachmentRepository
       return Result.err(e as Error);
     }
   }
+
+  async scopedFindByNoteID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Medium[]>> {
+    try {
+      // NOTE: Fetching attachments through the parent note distinguishes an unreadable note from a note without attachments in a single query.
+      const res = await this.#client.note.findFirst({
+        where: readableNoteWhere(scope),
+        select: {
+          noteAttachment: {
+            where: { deletedAt: null, medium: { deletedAt: null } },
+            include: { medium: true },
+          },
+        },
+      });
+      if (!res) {
+        return Result.err(readableNoteNotFound(scope));
+      }
+      return Result.ok(this.deserialize(res.noteAttachment));
+    } catch (e) {
+      return Result.err(e as Error);
+    }
+  }
 }
 export const prismaNoteAttachmentRepo = (client: PrismaClient) =>
   Ether.newEther(
@@ -514,6 +596,24 @@ export class PrismaReactionRepository implements ReactionRepository {
       });
 
       return Result.ok(res.map((v) => this.deserialize(v)));
+    } catch (e) {
+      return Result.err(e as Error);
+    }
+  }
+
+  async scopedFindByNoteID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Reaction[]>> {
+    try {
+      // NOTE: Fetching reactions through the parent note distinguishes an unreadable note from a note without reactions in a single query.
+      const res = await this.#client.note.findFirst({
+        where: readableNoteWhere(scope),
+        select: { reaction: { where: { deletedAt: null } } },
+      });
+      if (!res) {
+        return Result.err(readableNoteNotFound(scope));
+      }
+      return Result.ok(res.reaction.map((v) => this.deserialize(v)));
     } catch (e) {
       return Result.err(e as Error);
     }

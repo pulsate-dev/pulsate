@@ -7,6 +7,7 @@ import {
   AuthenticateMiddlewareService,
   type AuthMiddlewareVariable,
 } from '../../adaptors/authenticateMiddleware.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import { noteModuleLogger } from '../adaptor/logger.ts';
 import {
   bookmarkController,
@@ -103,8 +104,13 @@ noteHandlers[GetNoteRoute.method](
 );
 noteHandlers.openapi(GetNoteRoute, async (c) => {
   const { id } = c.req.param();
-  const accountId = c.get('accountID') as Option.Option<AccountID>;
-  const res = await noteController.getNoteByID(id, accountId);
+  // NOTE: Invalid tokens are rejected by the middleware, so a missing account ID here means an anonymous request.
+  const principal: Principal<AccountID> = Option.mapOr<Principal<AccountID>>({
+    kind: 'anonymous',
+  })((accountId: AccountID) => ({ kind: 'account', accountId }))(
+    c.get('accountID') as Option.Option<AccountID>,
+  );
+  const res = await noteController.getNoteByID(id, principal);
   if (Result.isErr(res)) {
     const error = Result.unwrapErr(res);
     noteModuleLogger.warn(error);

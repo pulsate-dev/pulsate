@@ -3,7 +3,10 @@ import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../accounts/model/account.ts';
 import type { Medium, MediumID } from '../../../drive/model/medium.ts';
 import { Bookmark } from '../../model/bookmark.ts';
-import { NoteNotReactedYetError } from '../../model/errors.ts';
+import {
+  NoteNotFoundError,
+  NoteNotReactedYetError,
+} from '../../model/errors.ts';
 import type { Note, NoteID } from '../../model/note.ts';
 import type { Reaction, ReactionID } from '../../model/reaction.ts';
 import { RenoteStatus } from '../../model/renoteStatus.ts';
@@ -17,6 +20,7 @@ import {
   type ReactionRepository,
   reactionRepoSymbol,
 } from '../../model/repository.ts';
+import type { NoteReadScope } from '../../policy/notePolicy.ts';
 
 export class InMemoryNoteRepository implements NoteRepository {
   readonly #notes: Map<NoteID, Note>;
@@ -67,6 +71,24 @@ export class InMemoryNoteRepository implements NoteRepository {
     return Promise.resolve(Option.some(res));
   }
 
+  async scopedFindByID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Note>> {
+    const note = this.#notes.get(scope.getNoteID());
+    if (
+      !note ||
+      Option.isSome(note.getDeletedAt()) ||
+      note.getVisibility() === 'DIRECT'
+    ) {
+      return Result.err(
+        new NoteNotFoundError('Note not found', {
+          cause: { noteID: scope.getNoteID() },
+        }),
+      );
+    }
+    return Result.ok(note);
+  }
+
   async findManyByIDs(ids: NoteID[]): Promise<Result.Result<Error, Note[]>> {
     const notes = [...new Set(ids)]
       .map((id) => this.#notes.get(id))
@@ -96,6 +118,20 @@ export class InMemoryNoteRepository implements NoteRepository {
         ),
       );
     });
+  }
+
+  async scopedFetchRenoteStatus(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, boolean>> {
+    const principal = scope.getPrincipal();
+    if (principal.kind === 'anonymous') {
+      return Result.ok(false);
+    }
+
+    const [status] = await this.fetchRenoteStatus(principal.accountId, [
+      scope.getNoteID(),
+    ]);
+    return Result.ok(status?.getIsRenoted() ?? false);
   }
 }
 export const inMemoryNoteRepo = (note: Note[]) =>
@@ -219,6 +255,13 @@ export class InMemoryNoteAttachmentRepository
       .filter((v): v is Medium => Boolean(v));
     return Result.ok(res);
   }
+
+  // NOTE: The in-memory store keeps no deletion state and removes records physically, so filtering by note ID is enough.
+  async scopedFindByNoteID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Medium[]>> {
+    return this.findByNoteID(scope.getNoteID());
+  }
 }
 export const inMemoryNoteAttachmentRepo = (
   medium: Medium[],
@@ -295,6 +338,12 @@ export class InMemoryReactionRepository implements ReactionRepository {
       .filter((v) => v[1].getNoteID() === id)
       .map((v) => v[1]);
     return Result.ok(reactions);
+  }
+  // NOTE: The in-memory store removes reactions physically, so filtering by note ID is enough.
+  async scopedFindByNoteID(
+    scope: NoteReadScope,
+  ): Promise<Result.Result<Error, Reaction[]>> {
+    return this.findByNoteID(scope.getNoteID());
   }
   async deleteByID(id: ReactionID): Promise<Result.Result<Error, void>> {
     if (!this.#reactions.has(id))
