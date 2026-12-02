@@ -202,6 +202,7 @@ export const controller = new AccountController({
       .feed(Ether.compose(mediaModuleFacadeEther)).value,
   ),
   authenticationTokenService: await authenticationTokenService,
+  sessionService,
   fetchRelationshipService: Ether.runEther(
     Cat.cat(fetchRelationship)
       .feed(Ether.compose(accountRepository))

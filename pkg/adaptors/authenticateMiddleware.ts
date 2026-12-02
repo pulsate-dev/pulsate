@@ -18,11 +18,16 @@ export type AuthMiddlewareVariable = {
    * @description account name, or none if not authorized
    */
   accountName: Option.Option<string>;
+  /*
+   * @description session id (`sid` claim), or none if not authorized or the token has no `sid`
+   */
+  sessionID: Option.Option<string>;
 };
 
 const tokenPayloadSchema = z.object({
   sub: z.string(),
   accountName: z.string(),
+  sid: z.string().optional(),
 });
 
 export class AuthenticateMiddlewareService {
@@ -43,6 +48,7 @@ export class AuthenticateMiddlewareService {
     return Option.some({
       sub: parsed.data.sub,
       accountName: parsed.data.accountName,
+      sid: parsed.data.sid,
     });
   }
 
@@ -63,6 +69,7 @@ export class AuthenticateMiddlewareService {
         }
         c.set('accountName', Option.none());
         c.set('accountID', Option.none());
+        c.set('sessionID', Option.none());
         return await next();
       }
 
@@ -87,6 +94,12 @@ export class AuthenticateMiddlewareService {
       const unwrapped = Option.unwrap(parsed);
       c.set('accountID', Option.some(unwrapped.sub));
       c.set('accountName', Option.some(unwrapped.accountName));
+      c.set(
+        'sessionID',
+        unwrapped.sid === undefined
+          ? Option.none()
+          : Option.some(unwrapped.sid),
+      );
       return await next();
     });
   }
