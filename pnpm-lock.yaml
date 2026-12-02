@@ -18,8 +18,8 @@ importers:
         specifier: 1.6.3
         version: 1.6.3(hono@4.13.16)(zod@4.6.7)
       '@mikuroxina/mini-fn':
-        specifier: 7.4.0
-        version: 7.4.0
+        specifier: 7.4.1
+        version: 7.4.1
       '@nats-io/jetstream':
         specifier: ^3.4.0
         version: 3.4.0
@@ -445,8 +445,8 @@ packages:
     os: [darwin, linux, win32]
     hasBin: true
 
-  '@mikuroxina/mini-fn@7.4.0':
-    resolution: {integrity: sha512-eLlhw7evaSoXZT5wi0nk8lSkezjvpyh9eniMTkuLMJBf7NGPT17Ec0sJPNyy2yy/cggxaWSaYCG3l29yEK7XgA==}
+  '@mikuroxina/mini-fn@7.4.1':
+    resolution: {integrity: sha512-t938Ol7CaM8JJQtf0Vu9jH80QvI9uNvZyHUHRb9bosMkrrBIqnvqTuEWGmQrEZ/EwB+fpc0JKKETPTbyq1vguw==}
 
   '@nats-io/jetstream@3.4.0':
     resolution: {integrity: sha512-GzHQodNJ942+R5LRb8PuZ5ugVWVWMRiufxUYLLVWkXKfwDXYN+Owo0d7L/b9O7BPyrbYD7jQWAC6+ZVuXa9Gyw==}
@@ -2418,7 +2418,7 @@ snapshots:
 
   '@ls-lint/ls-lint@2.3.2': {}
 
-  '@mikuroxina/mini-fn@7.4.0': {}
+  '@mikuroxina/mini-fn@7.4.1': {}
 
   '@nats-io/jetstream@3.4.0':
     dependencies:
