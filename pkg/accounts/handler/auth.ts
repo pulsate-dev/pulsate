@@ -7,11 +7,13 @@ import {
   AccountAuthenticationFailedError,
   AccountAuthenticationTokenExpiredError,
   AccountAuthenticationTokenInvalidError,
+  AccountInternalError,
   AccountLoginRejectedError,
   AccountNotFoundError,
   AccountRefreshTokenExpiredError,
   AccountRefreshTokenInvalidError,
 } from '../model/errors.ts';
+import { AccountSessionInvalidError } from '../model/session.errors.ts';
 import { LoginRoute, RefreshRoute } from '../router.ts';
 
 export const authHandlers = new OpenAPIHono<{
@@ -34,6 +36,9 @@ authHandlers.openapi(LoginRoute, async (c) => {
     if (error instanceof AccountLoginRejectedError) {
       return c.json({ error: 'YOU_ARE_FROZEN' as const }, 403);
     }
+    if (error instanceof AccountInternalError) {
+      return c.json({ error: 'AUTH_STORE_UNAVAILABLE' as const }, 503);
+    }
     accountModuleLogger.error('Uncaught error', error);
     return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
   }
@@ -54,6 +59,12 @@ authHandlers.openapi(RefreshRoute, async (c) => {
     }
     if (error instanceof AccountRefreshTokenInvalidError) {
       return c.json({ error: 'INVALID_TOKEN' as const }, 400);
+    }
+    if (error instanceof AccountSessionInvalidError) {
+      return c.json({ error: 'INVALID_TOKEN' as const }, 400);
+    }
+    if (error instanceof AccountInternalError) {
+      return c.json({ error: 'AUTH_STORE_UNAVAILABLE' as const }, 503);
     }
     if (error instanceof AccountRefreshTokenExpiredError) {
       return c.json({ error: 'EXPIRED_TOKEN' as const }, 400);

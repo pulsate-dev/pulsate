@@ -72,3 +72,6 @@ export const YouAreNotFollowing = z.literal('YOU_ARE_NOT_FOLLOWING').openapi({
 export const Unauthorized = z.literal('UNAUTHORIZED').openapi({
   description: 'Authentication is required, or the session is no longer valid.',
 });
+export const ServiceUnavailable = z.literal('AUTH_STORE_UNAVAILABLE').openapi({
+  description: 'Session store is temporarily unavailable.',
+});

@@ -25,6 +25,7 @@ import {
   InvalidRefreshToken,
   InvalidSequence,
   NoPermission,
+  ServiceUnavailable,
   TooLongAccountName,
   Unauthorized,
   VulnerablePassphrase,
@@ -238,6 +239,11 @@ export const LoginRoute = createRoute({
     400: errorResponse('Bad Request', FailedToLogin, 'failed to login.'),
     403: errorResponse('Forbidden', YouAreFrozen, 'You can not login.'),
     500: internalErrorResponse(accountInternalErrorSchema),
+    503: errorResponse(
+      'Service Unavailable',
+      ServiceUnavailable,
+      'The session store is temporarily unavailable.',
+    ),
   },
 });
 
@@ -268,6 +274,11 @@ export const RefreshRoute = createRoute({
       },
     },
     500: internalErrorResponse(accountInternalErrorSchema),
+    503: errorResponse(
+      'Service Unavailable',
+      ServiceUnavailable,
+      'The session store is temporarily unavailable.',
+    ),
   },
 });
 

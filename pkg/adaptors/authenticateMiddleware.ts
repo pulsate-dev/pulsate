@@ -2,7 +2,13 @@ import { z } from '@hono/zod-openapi';
 import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import { authenticationTokenService } from '../accounts/deps.ts';
+import {
+  authenticationTokenService,
+  sessionService,
+} from '../accounts/deps.ts';
+import type { AccountID } from '../accounts/model/account.ts';
+import { AccountSessionInvalidError } from '../accounts/model/session.errors.ts';
+import type { SessionID } from '../accounts/model/session.ts';
 
 /* eslint-disable-next-line @typescript-eslint/consistent-type-definitions */
 export type AuthMiddlewareVariable = {
@@ -19,7 +25,7 @@ export type AuthMiddlewareVariable = {
    */
   accountName: Option.Option<string>;
   /*
-   * @description session id (`sid` claim), or none if not authorized or the token has no `sid`
+   * @description session id (`sid` claim), or none if not authorized
    */
   sessionID: Option.Option<string>;
 };
@@ -27,7 +33,7 @@ export type AuthMiddlewareVariable = {
 const tokenPayloadSchema = z.object({
   sub: z.string(),
   accountName: z.string(),
-  sid: z.string().optional(),
+  sid: z.string(),
 });
 
 export class AuthenticateMiddlewareService {
@@ -92,14 +98,24 @@ export class AuthenticateMiddlewareService {
       }
 
       const unwrapped = Option.unwrap(parsed);
+
+      // Optional-auth routes are checked too: a revoked session must not be
+      // treated as an authenticated (or anonymous) request.
+      const session = await sessionService.verify(
+        unwrapped.sub as AccountID,
+        unwrapped.sid as SessionID,
+      );
+      if (Result.isErr(session)) {
+        const error = Result.unwrapErr(session);
+        if (error instanceof AccountSessionInvalidError) {
+          return c.json({ error: 'UNAUTHORIZED' }, { status: 401 });
+        }
+        return c.json({ error: 'AUTH_STORE_UNAVAILABLE' }, { status: 503 });
+      }
+
       c.set('accountID', Option.some(unwrapped.sub));
       c.set('accountName', Option.some(unwrapped.accountName));
-      c.set(
-        'sessionID',
-        unwrapped.sid === undefined
-          ? Option.none()
-          : Option.some(unwrapped.sid),
-      );
+      c.set('sessionID', Option.some(unwrapped.sid));
       return await next();
     });
   }

@@ -26,7 +26,7 @@ sessionHandlers[RevokeAllSessionsRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 
-// Tokens issued before sessions existed carry no `sid`, so they cannot name a current session.
+// The middleware guarantees `sid` for authorized requests; this narrows the Option types.
 const currentSession = (
   accountID: Option.Option<string>,
   sessionID: Option.Option<string>,

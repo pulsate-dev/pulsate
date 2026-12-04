@@ -378,6 +378,22 @@ export class AccountController {
   async refresh(
     token: string,
   ): Promise<Result.Result<Error, z.infer<typeof RefreshResponseSchema>>> {
+    const inspected = await this.#authenticationTokenService.inspect(
+      token as AuthenticationToken,
+    );
+    if (Result.isErr(inspected)) {
+      return inspected;
+    }
+    const { accountID, sessionID } = Result.unwrap(inspected);
+
+    const verified = await this.#sessionService.verify(
+      accountID as AccountID,
+      sessionID as SessionID,
+    );
+    if (Result.isErr(verified)) {
+      return verified;
+    }
+
     const res = await this.#authenticationTokenService.renewAuthToken(
       token as AuthenticationToken,
     );

@@ -11,8 +11,10 @@ const controller = vi.hoisted(() => ({
   revokeSession: vi.fn(),
   revokeAllSessions: vi.fn(),
 }));
+const sessionService = vi.hoisted(() => ({ verify: vi.fn() }));
 vi.mock('../deps.ts', () => ({
   controller,
+  sessionService,
   authenticationTokenService: Promise.resolve({
     verify: async () => Result.ok(undefined),
   }),
@@ -37,6 +39,7 @@ const authorizedHeaders = {
 describe('session handlers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionService.verify.mockResolvedValue(Result.ok(undefined));
     controller.revokeSession.mockResolvedValue(Result.ok(undefined));
     controller.revokeAllSessions.mockResolvedValue(Result.ok(undefined));
   });
@@ -75,6 +78,38 @@ describe('session handlers', () => {
 
       expect(res.status).toBe(401);
       expect(await res.json()).toEqual({ error: 'UNAUTHORIZED' });
+      expect(controller.revokeSession).not.toHaveBeenCalled();
+    });
+
+    it('returns 401 when the session of the token is not active', async () => {
+      sessionService.verify.mockResolvedValue(
+        Result.err(new AccountSessionInvalidError('Session is not active')),
+      );
+
+      const res = await sessionHandlers.request(path, {
+        method: 'DELETE',
+        headers: authorizedHeaders,
+      });
+
+      expect(res.status).toBe(401);
+      expect(sessionService.verify).toHaveBeenCalledExactlyOnceWith(
+        accountID,
+        currentSessionID,
+      );
+      expect(controller.revokeSession).not.toHaveBeenCalled();
+    });
+
+    it('returns 503 when the session store is unavailable', async () => {
+      sessionService.verify.mockResolvedValue(
+        Result.err(new AccountInternalError('down', { cause: null })),
+      );
+
+      const res = await sessionHandlers.request(path, {
+        method: 'DELETE',
+        headers: authorizedHeaders,
+      });
+
+      expect(res.status).toBe(503);
       expect(controller.revokeSession).not.toHaveBeenCalled();
     });
 

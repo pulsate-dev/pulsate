@@ -94,12 +94,11 @@ const idGenerator = Ether.compose(clock)(snowflakeIDGenerator(0));
 const sessionRepository = Ether.compose(clock)(
   valkeySessionRepo(createSessionValkeyClient),
 );
-export const sessionService = Ether.runEther(
-  Cat.cat(sessionServiceEther)
-    .feed(Ether.compose(clock))
-    .feed(Ether.compose(idGenerator))
-    .feed(Ether.compose(sessionRepository)).value,
-);
+const sessionServiceWithDeps = Cat.cat(sessionServiceEther)
+  .feed(Ether.compose(clock))
+  .feed(Ether.compose(idGenerator))
+  .feed(Ether.compose(sessionRepository)).value;
+export const sessionService = Ether.runEther(sessionServiceWithDeps);
 
 const inactiveAccountRepository = isProduction
   ? prismaInactiveAccountRepo(prismaClient)
@@ -121,7 +120,9 @@ export const controller = new AccountController({
     Cat.cat(liftOverPromise(authenticate))
       .feed(composer(liftOverPromise(accountRepository)))
       .feed(composer(authToken))
-      .feed(composer(liftOverPromise(argon2idPasswordEncoder))).value,
+      .feed(composer(liftOverPromise(argon2idPasswordEncoder)))
+      .feed(composer(liftOverPromise(sessionServiceWithDeps)))
+      .feed(composer(liftOverPromise(clock))).value,
   ),
   editService: Ether.runEther(
     Cat.cat(edit)
