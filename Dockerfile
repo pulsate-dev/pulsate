@@ -1,14 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Major version only: minor/patch follow the base images. Used by both the
-# build stages (node) and the runtime stage (distroless), so they stay in step.
 ARG NODE_MAJOR=26
 
-# Layer order throughout: things that change rarely come first, so editing
-# application code never invalidates the dependency or Prisma layers.
-
-# The pnpm version comes from "packageManager" in package.json via corepack,
-# so it is not duplicated here.
 FROM node:${NODE_MAJOR}-slim AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH="${PNPM_HOME}:${PATH}"
@@ -27,7 +20,6 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 # Runs on the build host's native platform: the generated client is plain
 # TypeScript (platform independent), and running the Prisma CLI (WASM) under
 # QEMU emulation fails intermittently.
-# Only the schema inputs are copied, so application code changes do not re-run it.
 FROM --platform=$BUILDPLATFORM node:${NODE_MAJOR}-slim AS generate
 ENV PNPM_HOME=/pnpm
 ENV PATH="${PNPM_HOME}:${PATH}"
