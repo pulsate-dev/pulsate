@@ -612,7 +612,7 @@ const sessionIDParams = () =>
 export const RevokeSessionRoute = createRoute({
   method: 'delete',
   tags: ['accounts'],
-  path: '/v0/accounts/me/sessions/:sid',
+  path: '/v0/sessions/:sid',
   security: bearerAuth(),
   request: {
     params: sessionIDParams(),
@@ -631,7 +631,7 @@ export const RevokeSessionRoute = createRoute({
 export const RevokeAllSessionsRoute = createRoute({
   method: 'delete',
   tags: ['accounts'],
-  path: '/v0/accounts/me/sessions',
+  path: '/v0/sessions',
   security: bearerAuth(),
   responses: {
     204: noContentResponse('No Content'),

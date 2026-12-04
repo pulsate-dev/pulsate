@@ -54,13 +54,15 @@ describe('AuthenticateService', () => {
     );
 
     // The session stored in the repository is the one both tokens refer to.
-    const [session] = vi.mocked(sessionRepository.create).mock.calls[0] ?? [];
+    const sessions = vi
+      .mocked(sessionRepository.create)
+      .mock.calls.map(([session]) => session);
     const access = jose.decodeJwt(result);
     const refresh = jose.decodeJwt(access.refreshToken as string);
-    expect(access.sid).toBe(session?.getID());
-    expect(refresh.sid).toBe(session?.getID());
-    expect(refresh.exp).toBe(
-      Math.floor((session?.getExpiresAt().getTime() ?? 0) / 1000),
-    );
+    expect(sessions.map((s) => s.getID())).toStrictEqual([access.sid]);
+    expect(refresh.sid).toBe(access.sid);
+    expect(
+      sessions.map((s) => Math.floor(s.getExpiresAt().getTime() / 1000)),
+    ).toStrictEqual([refresh.exp]);
   });
 });
