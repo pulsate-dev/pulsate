@@ -26,6 +26,10 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Read Node.js version
+        id: versions
+        run: echo "node=$(awk '$1 == "nodejs" {print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
+
       - name: Docker metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
@@ -39,7 +43,7 @@ jobs:
             org.opencontainers.image.title=pulsate
             org.opencontainers.image.licenses=Apache-2.0
             dev.pulsate.version=0.0.1
-            dev.pulsate.node-version=26.3.1
+            dev.pulsate.node-version=${{ steps.versions.outputs.node }}
 
       - name: Build and push
         id: push
@@ -49,6 +53,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           provenance: mode=max
+          sbom: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
