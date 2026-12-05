@@ -39,8 +39,8 @@ importers:
         specifier: 0.6.1
         version: 0.6.1
       '@upyo/smtp':
-        specifier: 0.6.0
-        version: 0.6.0(@upyo/core@0.6.1)
+        specifier: 0.6.1
+        version: 0.6.1(@upyo/core@0.6.1)
       argon2:
         specifier: 0.45.2
         version: 0.45.2
@@ -897,17 +897,17 @@ packages:
     resolution: {integrity: sha512-jaKSnxWEHifWPu4ZUXXkZH488n+tCrKezBGAjKgDFjyqXQcseoyyVNBN0qVbt5x5APeU/TYr+jAU4KsjvLsVPA==}
     engines: {bun: '>=1.2.0', deno: '>=2.3.0', node: '>=20.0.0'}
 
-  '@upyo/mime@0.6.0':
-    resolution: {integrity: sha512-mcRKpQpGEEkVcOGIch0jg9qa8g6D/NoAm7IGieE7+DLUekYC9xpGC7XrRfHFIyXrgKNpPxqVlVKrZm+B2rdaHw==}
+  '@upyo/mime@0.6.1':
+    resolution: {integrity: sha512-ZFMdNNzP/9Yk4jSmEcVdZIrfMLpIopJRz64BCiZMQ1Plx2TNz6wLOCoAOGjK28uD30MEaICeYjscE2wK5M5MAA==}
     engines: {bun: '>=1.2.0', deno: '>=2.3.0', node: '>=20.0.0'}
     peerDependencies:
-      '@upyo/core': 0.6.0
+      '@upyo/core': 0.6.1
 
-  '@upyo/smtp@0.6.0':
-    resolution: {integrity: sha512-0x9IhMYXoQjMDSwe0gu4t6q6IMMUZg9f9zrvTdW57dIwATik8ejp1uv1gyK3zZoSa6IOdWboPgCfvdo9993F/g==}
+  '@upyo/smtp@0.6.1':
+    resolution: {integrity: sha512-S9/oGsET6et0KGA6gNX+0kpSvcvoCbqKSVqlGpL+9okIjQosdKHvWMIxmZj/PP818a/IP0MxNZrQus7swRO3SQ==}
     engines: {bun: '>=1.2.0', deno: '>=2.3.0', node: '>=20.0.0'}
     peerDependencies:
-      '@upyo/core': 0.6.0
+      '@upyo/core': 0.6.1
 
   '@visx/curve@4.0.1-alpha.0':
     resolution: {integrity: sha512-jRu61Uz274pV1zyioXmboyrLutYbnKsgjj4njSGCnhdXj5GkZvZbg+ThDb6oOzoAnJOBRLz4rzPlWvNJOzuVMg==}
@@ -2881,15 +2881,15 @@ snapshots:
 
   '@upyo/core@0.6.1': {}
 
-  '@upyo/mime@0.6.0(@upyo/core@0.6.1)':
+  '@upyo/mime@0.6.1(@upyo/core@0.6.1)':
     dependencies:
       '@noble/hashes': 1.8.0
       '@upyo/core': 0.6.1
 
-  '@upyo/smtp@0.6.0(@upyo/core@0.6.1)':
+  '@upyo/smtp@0.6.1(@upyo/core@0.6.1)':
     dependencies:
       '@upyo/core': 0.6.1
-      '@upyo/mime': 0.6.0(@upyo/core@0.6.1)
+      '@upyo/mime': 0.6.1(@upyo/core@0.6.1)
 
   '@visx/curve@4.0.1-alpha.0':
     dependencies:
