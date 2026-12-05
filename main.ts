@@ -83,7 +83,7 @@ app.use(
   '*',
   cors({
     origin: '*',
-    allowMethods: ['POST', 'GET', 'OPTIONS', 'PUT', 'PATCH'],
+    allowMethods: ['POST', 'GET', 'OPTIONS', 'PUT', 'PATCH', 'DELETE'],
   }),
 );
 

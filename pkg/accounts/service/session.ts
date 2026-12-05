@@ -5,12 +5,14 @@ import {
   type SnowflakeIDGenerator,
   snowflakeIDGeneratorSymbol,
 } from '../../internal/id/mod.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID } from '../model/account.ts';
 import {
   type SessionRepository,
   sessionRepoSymbol,
 } from '../model/repository.ts';
 import { Session, type SessionID } from '../model/session.ts';
+import { SessionAction, SessionPolicy } from '../policy/sessionPolicy.ts';
 
 export class SessionService {
   readonly #repository: SessionRepository;
@@ -69,10 +71,21 @@ export class SessionService {
   }
 
   async revokeSingleSession(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     currentSessionID: SessionID,
     targetSessionID: SessionID,
   ): Promise<Result.Result<Error, void>> {
+    const authorized = SessionPolicy.authorize(
+      principal,
+      SessionAction.revoke,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     return await this.#repository.revokeSingleSession(
       accountID,
       currentSessionID,
@@ -81,9 +94,20 @@ export class SessionService {
   }
 
   async revokeAccountAllSessions(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     currentSessionID: SessionID,
   ): Promise<Result.Result<Error, void>> {
+    const authorized = SessionPolicy.authorize(
+      principal,
+      SessionAction.revokeAll,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     const monad = Promise.resultMonad<Error>();
 
     return await Cat.doT(monad)

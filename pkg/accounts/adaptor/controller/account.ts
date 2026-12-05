@@ -2,9 +2,11 @@ import type { z } from '@hono/zod-openapi';
 import { Cat, Option, Result } from '@mikuroxina/mini-fn';
 
 import type { Medium, MediumID } from '../../../drive/model/medium.ts';
+import type { Principal } from '../../../internal/policy/principal.ts';
 import type { AccountID, AccountName } from '../../model/account.ts';
 import type { AccountFollow } from '../../model/follow.ts';
 import type { AccountFollowCount } from '../../model/repository.ts';
+import type { SessionID } from '../../model/session.ts';
 import type { AuthenticateService } from '../../service/authenticate.ts';
 import type {
   AuthenticationToken,
@@ -20,6 +22,7 @@ import type { AccountHeaderService } from '../../service/header.ts';
 import type { RegisterService } from '../../service/register.ts';
 import type { FetchRelationshipService } from '../../service/relationships.ts';
 import type { ResendVerifyTokenService } from '../../service/resendToken.ts';
+import type { SessionService } from '../../service/session.ts';
 import type { SilenceService } from '../../service/silence.ts';
 import type { UnfollowService } from '../../service/unfollow.ts';
 import type { VerifyAccountTokenService } from '../../service/verifyToken.ts';
@@ -50,6 +53,7 @@ export class AccountController {
   readonly #avatarService: AccountAvatarService;
   readonly #authenticationTokenService: AuthenticationTokenService;
   readonly #fetchRelationshipService: FetchRelationshipService;
+  readonly #sessionService: SessionService;
 
   constructor(args: {
     registerService: RegisterService;
@@ -67,6 +71,7 @@ export class AccountController {
     avatarService: AccountAvatarService;
     authenticationTokenService: AuthenticationTokenService;
     fetchRelationshipService: FetchRelationshipService;
+    sessionService: SessionService;
   }) {
     this.#registerService = args.registerService;
     this.#editService = args.editService;
@@ -83,6 +88,35 @@ export class AccountController {
     this.#avatarService = args.avatarService;
     this.#authenticationTokenService = args.authenticationTokenService;
     this.#fetchRelationshipService = args.fetchRelationshipService;
+    this.#sessionService = args.sessionService;
+  }
+
+  async revokeSession(
+    accountID: AccountID,
+    currentSessionID: SessionID,
+    targetSessionID: SessionID,
+  ): Promise<Result.Result<Error, void>> {
+    return await this.#sessionService.revokeSingleSession(
+      this.#principalOf(accountID),
+      accountID,
+      currentSessionID,
+      targetSessionID,
+    );
+  }
+
+  async revokeAllSessions(
+    accountID: AccountID,
+    currentSessionID: SessionID,
+  ): Promise<Result.Result<Error, void>> {
+    return await this.#sessionService.revokeAccountAllSessions(
+      this.#principalOf(accountID),
+      accountID,
+      currentSessionID,
+    );
+  }
+
+  #principalOf(accountID: AccountID): Principal<AccountID> {
+    return { kind: 'account', accountId: accountID };
   }
 
   async createAccount(
@@ -344,6 +378,22 @@ export class AccountController {
   async refresh(
     token: string,
   ): Promise<Result.Result<Error, z.infer<typeof RefreshResponseSchema>>> {
+    const inspected = await this.#authenticationTokenService.inspect(
+      token as AuthenticationToken,
+    );
+    if (Result.isErr(inspected)) {
+      return inspected;
+    }
+    const { accountID, sessionID } = Result.unwrap(inspected);
+
+    const verified = await this.#sessionService.verify(
+      accountID as AccountID,
+      sessionID as SessionID,
+    );
+    if (Result.isErr(verified)) {
+      return verified;
+    }
+
     const res = await this.#authenticationTokenService.renewAuthToken(
       token as AuthenticationToken,
     );

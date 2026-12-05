@@ -1,5 +1,6 @@
 import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
 
+import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
 import {
   type PasswordEncoder,
   passwordEncoderSymbol,
@@ -18,20 +19,30 @@ import {
   type AuthenticationTokenService,
   authenticateTokenSymbol,
 } from './authenticationTokenService.ts';
+import { type SessionService, sessionServiceSymbol } from './session.ts';
+
+// Note: 30 days. Also the lifetime of the refresh token.
+const SESSION_LIFETIME_MS = 1000 * 60 * 60 * 24 * 30;
 
 export class AuthenticateService {
   readonly #accountRepository: AccountRepository;
   readonly #authenticationTokenService: AuthenticationTokenService;
   readonly #passwordEncoder: PasswordEncoder;
+  readonly #sessionService: SessionService;
+  readonly #clock: Clock;
 
   constructor(args: {
     accountRepository: AccountRepository;
     authenticationTokenService: AuthenticationTokenService;
     passwordEncoder: PasswordEncoder;
+    sessionService: SessionService;
+    clock: Clock;
   }) {
     this.#accountRepository = args.accountRepository;
     this.#authenticationTokenService = args.authenticationTokenService;
     this.#passwordEncoder = args.passwordEncoder;
+    this.#sessionService = args.sessionService;
+    this.#clock = args.clock;
   }
 
   async handle(
@@ -67,9 +78,20 @@ export class AuthenticateService {
             ),
           ),
       )
-      .addMWith('token', ({ account }) =>
+      .addMWith('session', ({ account }) =>
+        this.#sessionService.create(
+          account.getID(),
+          new Date(Number(this.#clock.now()) + SESSION_LIFETIME_MS),
+        ),
+      )
+      .addMWith('token', ({ account, session }) =>
         this.#authenticationTokenService
-          .generate(account.getID(), account.getName())
+          .generate(
+            account.getID(),
+            account.getName(),
+            session.getID(),
+            session.getExpiresAt(),
+          )
           .then(
             Option.okOr(
               new AccountInternalError(
@@ -91,5 +113,7 @@ export const authenticate = Ether.newEther(
     accountRepository: accountRepoSymbol,
     authenticationTokenService: authenticateTokenSymbol,
     passwordEncoder: passwordEncoderSymbol,
+    sessionService: sessionServiceSymbol,
+    clock: clockSymbol,
   },
 );

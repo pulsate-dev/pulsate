@@ -12,6 +12,30 @@ export type AuthenticationToken = string & {
   [authenticationTokenNominal]: unknown;
 };
 
+export interface TokenSession {
+  accountID: string;
+  sessionID: string;
+}
+
+const invalidToken = (message: string): Result.Result<Error, never> =>
+  Result.err(
+    new AccountAuthenticationTokenInvalidError(message, { cause: null }),
+  );
+
+// Note: 900s = 15min. An access token never outlives its session.
+const accessTokenExpiration = (
+  issuedAt: number,
+  sessionExpiresAt: number,
+): number => Math.min(issuedAt + 60 * 15, sessionExpiresAt);
+
+const decodeClaims = (token: string): Option.Option<TokenSession> => {
+  const { sub, sid } = jose.decodeJwt(token);
+  if (typeof sub !== 'string' || typeof sid !== 'string') {
+    return Option.none();
+  }
+  return Option.some({ accountID: sub, sessionID: sid });
+};
+
 export class AuthenticationTokenService {
   readonly #privateKey: CryptoKey;
   readonly #publicKey: CryptoKey;
@@ -41,61 +65,110 @@ export class AuthenticationTokenService {
   public async generate(
     subject: string,
     accountName: string,
+    sessionID: string,
+    sessionExpiresAt: Date,
   ): Promise<Option.Option<AuthenticationToken>> {
     const currentTime = this.#clock.now();
 
+    // The refresh token lives exactly as long as the session so that renewal
+    // can never outlive the session stored in Valkey.
     const refreshToken = await new jose.SignJWT({
       accountName: accountName,
+      sid: sessionID,
     })
       .setProtectedHeader({ alg: 'ES256' })
       .setIssuedAt(Number(currentTime / 1000n))
       .setSubject(subject)
-      // Note: 2592000s = 30days
-      .setExpirationTime(Number(currentTime / 1000n) + 60 * 60 * 24 * 30)
+      .setExpirationTime(Math.floor(sessionExpiresAt.getTime() / 1000))
       .sign(this.#privateKey);
 
     const authToken = await new jose.SignJWT({
       accountName: accountName,
+      sid: sessionID,
       refreshToken,
     })
       .setProtectedHeader({ alg: 'ES256' })
       .setIssuedAt(Number(currentTime / 1000n))
       .setSubject(subject)
-      // Note: 900s = 15min
-      .setExpirationTime(Number(currentTime / 1000n) + 60 * 15)
+      .setExpirationTime(
+        accessTokenExpiration(
+          Number(currentTime / 1000n),
+          Math.floor(sessionExpiresAt.getTime() / 1000),
+        ),
+      )
       .sign(this.#privateKey);
 
     return Option.some(authToken as AuthenticationToken);
   }
 
-  public async renewAuthToken(
+  /**
+   * Verify both the access token and its embedded refresh token, and check
+   * that they belong to the same account and session.
+   */
+  public async inspect(
     token: AuthenticationToken,
-  ): Promise<Result.Result<Error, AuthenticationToken>> {
-    const { refreshToken, accountName, sub } = jose.decodeJwt(token);
-
+  ): Promise<Result.Result<Error, TokenSession>> {
     const authTokenVerifyRes = await this.verify(token);
-    const refreshTokenVerifyRes = await this.verify(refreshToken as string);
     if (Result.isErr(authTokenVerifyRes)) {
       return authTokenVerifyRes;
     }
+    const authClaims = decodeClaims(token);
+    if (Option.isNone(authClaims)) {
+      return invalidToken('Token claims are invalid');
+    }
+    const auth = Option.unwrap(authClaims);
+
+    const refreshToken = jose.decodeJwt(token).refreshToken;
+    if (typeof refreshToken !== 'string') {
+      return invalidToken('Refresh token is missing');
+    }
+    const refreshTokenVerifyRes = await this.verify(refreshToken);
     if (Result.isErr(refreshTokenVerifyRes)) {
       return refreshTokenVerifyRes;
     }
+    const refreshClaims = decodeClaims(refreshToken);
+    if (Option.isNone(refreshClaims)) {
+      return invalidToken('Refresh token claims are invalid');
+    }
+    const refresh = Option.unwrap(refreshClaims);
+
+    if (
+      auth.accountID !== refresh.accountID ||
+      auth.sessionID !== refresh.sessionID
+    ) {
+      return invalidToken('Tokens belong to different sessions');
+    }
+    return Result.ok(auth);
+  }
+
+  public async renewAuthToken(
+    token: AuthenticationToken,
+  ): Promise<Result.Result<Error, AuthenticationToken>> {
+    const inspected = await this.inspect(token);
+    if (Result.isErr(inspected)) {
+      return inspected;
+    }
+    const { accountID, sessionID } = Result.unwrap(inspected);
+    const { refreshToken, accountName } = jose.decodeJwt(token);
+    // inspect() guarantees the refresh token is a verified JWT with an exp.
+    const sessionExpiresAt = jose.decodeJwt(refreshToken as string).exp ?? 0;
 
     const currentTime = this.#clock.now();
 
     const authToken = (await new jose.SignJWT({
       accountName,
+      sid: sessionID,
       refreshToken,
     })
       .setProtectedHeader({ alg: 'ES256' })
       .setIssuedAt(Number(currentTime / 1000n))
-      .setSubject(sub ?? '')
-      // Note: 900s = 15min
-      .setExpirationTime(Number(currentTime / 1000n) + 60 * 15)
+      .setSubject(accountID)
+      .setExpirationTime(
+        accessTokenExpiration(Number(currentTime / 1000n), sessionExpiresAt),
+      )
       .sign(this.#privateKey)) as AuthenticationToken;
 
-    return Result.ok(authToken as AuthenticationToken);
+    return Result.ok(authToken);
   }
 
   public async verify(token: string): Promise<Result.Result<Error, void>> {

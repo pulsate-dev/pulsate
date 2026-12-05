@@ -4,6 +4,7 @@ import { accountHandlers } from './handler/account.ts';
 import { authHandlers } from './handler/auth.ts';
 import { followHandlers } from './handler/follow.ts';
 import { mediaHandlers } from './handler/media.ts';
+import { sessionHandlers } from './handler/session.ts';
 
 export const accounts = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
@@ -20,3 +21,4 @@ accounts.route('/', accountHandlers);
 accounts.route('/', authHandlers);
 accounts.route('/', followHandlers);
 accounts.route('/', mediaHandlers);
+accounts.route('/', sessionHandlers);

@@ -2,13 +2,16 @@ import { Result } from '@mikuroxina/mini-fn';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';
-import type { Account } from '../model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
+import type { Account, AccountID } from '../model/account.ts';
+import { AccountInsufficientPermissionError } from '../model/errors.ts';
 import type { SessionRepository } from '../model/repository.ts';
 import type { Session } from '../model/session.ts';
 import { SessionService } from './session.ts';
 
 const accountID = generateDummyID<Account>();
 const now = new Date('2026-01-01T00:00:00Z');
+const owner: Principal<AccountID> = { kind: 'account', accountId: accountID };
 const expiration = () => new Date(now.getTime() + 10000);
 
 const repository: SessionRepository = {
@@ -75,7 +78,7 @@ describe('SessionService', () => {
       await service.create(accountID, expiration()),
     );
 
-    await service.revokeAccountAllSessions(accountID, session.getID());
+    await service.revokeAccountAllSessions(owner, accountID, session.getID());
 
     expect(repository.revokeAccountAllSessions).toHaveBeenCalledExactlyOnceWith(
       accountID,
@@ -122,6 +125,7 @@ describe('SessionService', () => {
     expect(
       Result.isOk(
         await service.revokeSingleSession(
+          owner,
           accountID,
           currentSessionID,
           targetSessionID,
@@ -134,4 +138,38 @@ describe('SessionService', () => {
       targetSessionID,
     );
   });
+
+  it.each([
+    [
+      'another account',
+      { kind: 'account', accountId: generateDummyID<Account>() },
+    ],
+    ['an anonymous principal', { kind: 'anonymous' }],
+  ] satisfies [string, Principal<AccountID>][])(
+    'rejects revocation by %s without touching the repository',
+    async (_, principal) => {
+      const sessionID = generateDummyID<Session>();
+
+      const single = await service.revokeSingleSession(
+        principal,
+        accountID,
+        sessionID,
+        sessionID,
+      );
+      const all = await service.revokeAccountAllSessions(
+        principal,
+        accountID,
+        sessionID,
+      );
+
+      expect(Result.unwrapErr(single)).toBeInstanceOf(
+        AccountInsufficientPermissionError,
+      );
+      expect(Result.unwrapErr(all)).toBeInstanceOf(
+        AccountInsufficientPermissionError,
+      );
+      expect(repository.revokeSingleSession).not.toHaveBeenCalled();
+      expect(repository.revokeAccountAllSessions).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 
 import { FileNotFound } from '../drive/adaptor/presenter/errors.ts';
+import { IDSchema } from '../internal/id/mod.ts';
 import {
   bearerAuth,
   errorResponse,
@@ -24,7 +25,9 @@ import {
   InvalidRefreshToken,
   InvalidSequence,
   NoPermission,
+  ServiceUnavailable,
   TooLongAccountName,
+  Unauthorized,
   VulnerablePassphrase,
   YouAreBlocked,
   YouAreBot,
@@ -46,6 +49,7 @@ import {
   UpdateAccountResponseSchema,
   VerifyEmailRequestSchema,
 } from './adaptor/validator/schema.ts';
+import type { Session } from './model/session.ts';
 
 const accountInternalErrorSchema = z
   .object({ error: InternalError })
@@ -235,6 +239,11 @@ export const LoginRoute = createRoute({
     400: errorResponse('Bad Request', FailedToLogin, 'failed to login.'),
     403: errorResponse('Forbidden', YouAreFrozen, 'You can not login.'),
     500: internalErrorResponse(accountInternalErrorSchema),
+    503: errorResponse(
+      'Service Unavailable',
+      ServiceUnavailable,
+      'The session store is temporarily unavailable.',
+    ),
   },
 });
 
@@ -265,6 +274,11 @@ export const RefreshRoute = createRoute({
       },
     },
     500: internalErrorResponse(accountInternalErrorSchema),
+    503: errorResponse(
+      'Service Unavailable',
+      ServiceUnavailable,
+      'The session store is temporarily unavailable.',
+    ),
   },
 });
 
@@ -583,6 +597,49 @@ export const GetAccountRelationshipsRoute = createRoute({
   responses: {
     200: okResponse(GetAccountRelationshipsResponseSchema),
     404: errorResponse('Not Found', AccountNotFound, 'account not found'),
+    500: internalErrorResponse(accountInternalErrorSchema),
+  },
+});
+
+const sessionIDParams = () =>
+  z.object({
+    sid: IDSchema<Session>().openapi({
+      example: '650000000000000001',
+      description: 'Session ID',
+    }),
+  });
+
+export const RevokeSessionRoute = createRoute({
+  method: 'delete',
+  tags: ['accounts'],
+  path: '/v0/sessions/:sid',
+  security: bearerAuth(),
+  request: {
+    params: sessionIDParams(),
+  },
+  responses: {
+    204: noContentResponse('No Content'),
+    401: errorResponse(
+      'Unauthorized',
+      Unauthorized,
+      'The current session is not valid.',
+    ),
+    500: internalErrorResponse(accountInternalErrorSchema),
+  },
+});
+
+export const RevokeAllSessionsRoute = createRoute({
+  method: 'delete',
+  tags: ['accounts'],
+  path: '/v0/sessions',
+  security: bearerAuth(),
+  responses: {
+    204: noContentResponse('No Content'),
+    401: errorResponse(
+      'Unauthorized',
+      Unauthorized,
+      'The current session is not valid.',
+    ),
     500: internalErrorResponse(accountInternalErrorSchema),
   },
 });
