@@ -39,7 +39,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@scalar/hono-api-reference": "0.12.28",
-    "@upyo/core": "0.6.0",
+    "@upyo/core": "0.6.1",
     "@upyo/smtp": "0.6.0",
     "argon2": "0.45.2",
     "blurhash": "2.0.5",
