@@ -36,11 +36,11 @@ importers:
         specifier: 0.12.28
         version: 0.12.28(hono@4.13.23)
       '@upyo/core':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.1
+        version: 0.6.1
       '@upyo/smtp':
         specifier: 0.6.0
-        version: 0.6.0(@upyo/core@0.6.0)
+        version: 0.6.0(@upyo/core@0.6.1)
       argon2:
         specifier: 0.45.2
         version: 0.45.2
@@ -893,8 +893,8 @@ packages:
   '@types/ssri@7.1.5':
     resolution: {integrity: sha512-odD/56S3B51liILSk5aXJlnYt99S6Rt9EFDDqGtJM26rKHApHcwyU/UoYHrzKkdkHMAIquGWCuHtQTbes+FRQw==}
 
-  '@upyo/core@0.6.0':
-    resolution: {integrity: sha512-zgNNXOcUe5662vQ5qmGJcwioy7KvrOKUeuDifb6oA23MYz3MvRWmhaMlbjAnZWt6OzutKAP/lR3C9/afTld7EQ==}
+  '@upyo/core@0.6.1':
+    resolution: {integrity: sha512-jaKSnxWEHifWPu4ZUXXkZH488n+tCrKezBGAjKgDFjyqXQcseoyyVNBN0qVbt5x5APeU/TYr+jAU4KsjvLsVPA==}
     engines: {bun: '>=1.2.0', deno: '>=2.3.0', node: '>=20.0.0'}
 
   '@upyo/mime@0.6.0':
@@ -2879,17 +2879,17 @@ snapshots:
     dependencies:
       '@types/node': 26.6.11
 
-  '@upyo/core@0.6.0': {}
+  '@upyo/core@0.6.1': {}
 
-  '@upyo/mime@0.6.0(@upyo/core@0.6.0)':
+  '@upyo/mime@0.6.0(@upyo/core@0.6.1)':
     dependencies:
       '@noble/hashes': 1.8.0
-      '@upyo/core': 0.6.0
+      '@upyo/core': 0.6.1
 
-  '@upyo/smtp@0.6.0(@upyo/core@0.6.0)':
+  '@upyo/smtp@0.6.0(@upyo/core@0.6.1)':
     dependencies:
-      '@upyo/core': 0.6.0
-      '@upyo/mime': 0.6.0(@upyo/core@0.6.0)
+      '@upyo/core': 0.6.1
+      '@upyo/mime': 0.6.0(@upyo/core@0.6.1)
 
   '@visx/curve@4.0.1-alpha.0':
     dependencies:
