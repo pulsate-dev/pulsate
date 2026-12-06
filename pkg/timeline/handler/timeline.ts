@@ -1,18 +1,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
-import { AccountNotFoundError } from '../../accounts/model/errors.ts';
 import type { AuthMiddlewareVariable } from '../../adaptors/authenticateMiddleware.ts';
-import { timelineModuleLogger } from '../adaptor/logger.ts';
 import { AuthMiddleware, controller } from '../deps.ts';
-import {
-  ListNotFoundError,
-  ListTitleLengthInvalidError,
-  ListTooManyMembersError,
-  TimelineBlockedByAccountError,
-  TimelineInsufficientPermissionError,
-  TimelineNoMoreNotesError,
-} from '../model/errors.ts';
 import {
   AppendListMemberRoute,
   CreateListRoute,
@@ -28,6 +18,7 @@ import {
   GetListTimelineRoute,
   GetPublicTimelineRoute,
 } from '../router.ts';
+import { toTimelineErrorResponse } from './errors.ts';
 
 export const timeline = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
@@ -58,15 +49,7 @@ timeline.openapi(GetHomeTimelineRoute, async (c) => {
     after_id,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof TimelineNoMoreNotesError) {
-      return c.json({ error: 'NOTHING_LEFT' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(Result.unwrap(res), 200);
@@ -90,23 +73,7 @@ timeline.openapi(GetAccountTimelineRoute, async (c) => {
     after_id,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof TimelineBlockedByAccountError) {
-      return c.json({ error: 'YOU_ARE_BLOCKED' as const }, 403);
-    }
-
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-
-    if (error instanceof TimelineNoMoreNotesError) {
-      return c.json({ error: 'NOTHING_LEFT' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);
@@ -128,19 +95,7 @@ timeline.openapi(GetListTimelineRoute, async (c) => {
     after_id,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListNotFoundError) {
-      return c.json({ error: 'LIST_NOT_FOUND' as const }, 404);
-    }
-
-    if (error instanceof TimelineNoMoreNotesError) {
-      return c.json({ error: 'NOTHING_LEFT' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);
@@ -157,15 +112,7 @@ timeline.openapi(CreateListRoute, async (c) => {
 
   const res = await controller.createList(req.title, req.public, ownerID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListTitleLengthInvalidError) {
-      return c.json({ error: 'TITLE_TOO_LONG' as const }, 400);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);
@@ -182,19 +129,7 @@ timeline.openapi(EditListRoute, async (c) => {
   const res = await controller.editList(id, req);
 
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListNotFoundError) {
-      return c.json({ error: 'LIST_NOT_FOUND' as const }, 404);
-    }
-
-    if (error instanceof ListTitleLengthInvalidError) {
-      return c.json({ error: 'TITLE_TOO_LONG' as const }, 400);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   const list = Result.unwrap(res);
@@ -210,15 +145,7 @@ timeline.openapi(FetchListRoute, async (c) => {
   const { id } = c.req.valid('param');
   const res = await controller.fetchList(id);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListNotFoundError) {
-      return c.json({ error: 'LIST_NOT_FOUND' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(Result.unwrap(res), 200);
@@ -233,15 +160,7 @@ timeline.openapi(DeleteListRoute, async (c) => {
 
   const res = await controller.deleteList(id);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListNotFoundError) {
-      return c.json({ error: 'LIST_NOT_FOUND' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(undefined, { status: 204 });
@@ -256,15 +175,7 @@ timeline.openapi(GetListMemberRoute, async (c) => {
 
   const res = await controller.getListMembers(id);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListNotFoundError) {
-      return c.json({ error: 'LIST_NOT_FOUND' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   const unwrapped = Result.unwrap(res);
@@ -282,24 +193,7 @@ timeline.openapi(AppendListMemberRoute, async (c) => {
 
   const res = await controller.appendListMember(id, account_id, actorID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListNotFoundError) {
-      return c.json({ error: 'LIST_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof TimelineInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-    if (error instanceof ListTooManyMembersError) {
-      return c.json({ error: 'TOO_MANY_MEMBERS' as const }, 400);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
   return new Response(undefined, { status: 204 });
 });
@@ -315,21 +209,7 @@ timeline.openapi(DeleteListMemberRoute, async (c) => {
 
   const res = await controller.removeListMember(id, account_id, actorID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof ListNotFoundError) {
-      return c.json({ error: 'LIST_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof TimelineInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
   return new Response(undefined, { status: 204 });
 });
@@ -349,15 +229,7 @@ timeline.openapi(GetBookmarkTimelineRoute, async (c) => {
     after_id,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof TimelineNoMoreNotesError) {
-      return c.json({ error: 'NOTHING_LEFT' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);
@@ -371,11 +243,7 @@ timeline.openapi(GetConversationRoute, async (c) => {
   const accountID = Option.unwrap(c.get('accountID'));
   const res = await controller.getConversations(accountID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    timelineModuleLogger.error('Uncaught', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);
@@ -396,15 +264,7 @@ timeline.openapi(GetPublicTimelineRoute, async (c) => {
     after_id,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    timelineModuleLogger.warn(error);
-
-    if (error instanceof TimelineNoMoreNotesError) {
-      return c.json({ error: 'NOTHING_LEFT' as const }, 404);
-    }
-
-    timelineModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(Result.unwrap(res), 200);
