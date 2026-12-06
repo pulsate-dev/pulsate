@@ -500,11 +500,11 @@ export class AccountController {
 
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    const headerAvatarRes = await this.#fetchProfileImages([...accountIDs]);
-    if (Result.isErr(headerAvatarRes)) {
-      return headerAvatarRes;
+    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
+    if (Result.isErr(profileImagesRes)) {
+      return profileImagesRes;
     }
-    const headerAvatarImages = Result.unwrap(headerAvatarRes);
+    const profileImages = Result.unwrap(profileImagesRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
     for (const id of accountIDs) {
@@ -525,7 +525,7 @@ export class AccountController {
 
     return Result.ok(
       accounts.map((v) => {
-        const [header, avatar] = headerAvatarImages.get(v.getID()) ?? ['', ''];
+        const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
         const { following, followers } = followCounts.get(v.getID()) ?? {
           followers: 0,
           following: 0,
@@ -572,11 +572,11 @@ export class AccountController {
     const accounts = Result.unwrap(accountsRes);
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    const headerAvatarRes = await this.#fetchProfileImages([...accountIDs]);
-    if (Result.isErr(headerAvatarRes)) {
-      return headerAvatarRes;
+    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
+    if (Result.isErr(profileImagesRes)) {
+      return profileImagesRes;
     }
-    const headerAvatarImages = Result.unwrap(headerAvatarRes);
+    const profileImages = Result.unwrap(profileImagesRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
     for (const id of accountIDs) {
@@ -597,7 +597,7 @@ export class AccountController {
 
     return Result.ok(
       accounts.map((v) => {
-        const [header, avatar] = headerAvatarImages.get(v.getID()) ?? ['', ''];
+        const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
         const { following, followers } = followCounts.get(v.getID()) ?? {
           followers: 0,
           following: 0,
