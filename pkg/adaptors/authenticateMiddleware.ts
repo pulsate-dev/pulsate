@@ -110,7 +110,7 @@ export class AuthenticateMiddlewareService {
         if (error instanceof AccountSessionInvalidError) {
           return c.json({ error: 'UNAUTHORIZED' }, { status: 401 });
         }
-        return c.json({ error: 'AUTH_STORE_UNAVAILABLE' }, { status: 503 });
+        return c.json({ error: 'INTERNAL_ERROR' }, { status: 500 });
       }
 
       c.set('accountID', Option.some(unwrapped.sub));
