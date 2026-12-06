@@ -500,9 +500,7 @@ export class AccountController {
 
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    const headerAvatarRes = await this.#fetchHeaderAvatarImages([
-      ...accountIDs,
-    ]);
+    const headerAvatarRes = await this.#fetchProfileImages([...accountIDs]);
     if (Result.isErr(headerAvatarRes)) {
       return headerAvatarRes;
     }
@@ -574,9 +572,7 @@ export class AccountController {
     const accounts = Result.unwrap(accountsRes);
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    const headerAvatarRes = await this.#fetchHeaderAvatarImages([
-      ...accountIDs,
-    ]);
+    const headerAvatarRes = await this.#fetchProfileImages([...accountIDs]);
     if (Result.isErr(headerAvatarRes)) {
       return headerAvatarRes;
     }
@@ -631,7 +627,7 @@ export class AccountController {
   /**
    * @returns Map of account ID to [header, avatar] URLs. Accounts without an image map to an empty string.
    */
-  async #fetchHeaderAvatarImages(
+  async #fetchProfileImages(
     ids: readonly AccountID[],
   ): Promise<Result.Result<Error, Map<AccountID, [string, string]>>> {
     const avatarRes = await this.#avatarService.fetchByAccountIDs(ids);
