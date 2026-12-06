@@ -5,23 +5,8 @@ import {
   type AuthMiddlewareVariable,
 } from '../../adaptors/authenticateMiddleware.ts';
 import { newTurnstileCaptchaValidator } from '../adaptor/captcha/turnstile.ts';
-import { accountModuleLogger } from '../adaptor/logger.ts';
 import { captchaMiddleware } from '../adaptor/middileware/captcha.ts';
 import { controller } from '../deps.ts';
-import {
-  AccountAlreadyFrozenError,
-  AccountCaptchaTokenInvalidError,
-  AccountInsufficientPermissionError,
-  AccountMailAddressAlreadyInUseError,
-  AccountMailAddressAlreadyVerifiedError,
-  AccountMailAddressLengthError,
-  AccountMailAddressVerificationTokenInvalidError,
-  AccountNameAlreadyInUseError,
-  AccountNameInvalidUsageError,
-  AccountNameTooLongError,
-  AccountNotFoundError,
-  AccountPassphraseRequirementsNotMetError,
-} from '../model/errors.ts';
 import {
   CreateAccountRoute,
   FreezeAccountRoute,
@@ -34,6 +19,7 @@ import {
   UpdateAccountRoute,
   VerifyEmailRoute,
 } from '../router.ts';
+import { toAccountErrorResponse } from './errors.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 const CaptchaMiddleware = Ether.runEther(
@@ -53,25 +39,7 @@ accountHandlers.openapi(CreateAccountRoute, async (c) => {
 
   const res = await controller.createAccount(name, email, passphrase);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNameInvalidUsageError) {
-      return c.json({ error: 'INVALID_ACCOUNT_NAME' as const }, 400);
-    }
-    if (error instanceof AccountNameTooLongError) {
-      return c.json({ error: 'TOO_LONG_ACCOUNT_NAME' as const }, 400);
-    }
-    if (error instanceof AccountCaptchaTokenInvalidError) {
-      return c.json({ error: 'YOU_ARE_BOT' as const }, 400);
-    }
-    if (error instanceof AccountMailAddressAlreadyInUseError) {
-      return c.json({ error: 'EMAIL_IN_USE' as const }, 409);
-    }
-    if (error instanceof AccountNameAlreadyInUseError) {
-      return c.json({ error: 'ACCOUNT_NAME_IN_USE' as const }, 409);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);
@@ -98,19 +66,7 @@ accountHandlers.openapi(UpdateAccountRoute, async (c) => {
     actorName,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountMailAddressLengthError) {
-      return c.json({ error: 'INVALID_SEQUENCE' as const }, 400);
-    }
-    if (error instanceof AccountPassphraseRequirementsNotMetError) {
-      return c.json({ error: 'VULNERABLE_PASSPHRASE' as const }, 400);
-    }
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);
@@ -127,20 +83,7 @@ accountHandlers.openapi(FreezeAccountRoute, async (c) => {
 
   const res = await controller.freezeAccount(targetName, actor);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountAlreadyFrozenError) {
-      return c.json({ error: 'ALREADY_FROZEN' as const }, 400);
-    }
-    if (error instanceof AccountInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -157,17 +100,7 @@ accountHandlers.openapi(UnFreezeAccountRoute, async (c) => {
 
   const res = await controller.unFreezeAccount(targetName, actor);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -179,17 +112,7 @@ accountHandlers.openapi(VerifyEmailRoute, async (c) => {
 
   const res = await controller.verifyEmail(name, token);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountMailAddressVerificationTokenInvalidError) {
-      return c.json({ error: 'INVALID_TOKEN' as const }, 400);
-    }
-
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -206,13 +129,7 @@ accountHandlers.openapi(GetAccountRoute, async (c) => {
   if (identifier.includes('@')) {
     const res = await controller.getAccountByName(identifier);
     if (Result.isErr(res)) {
-      const error = Result.unwrapErr(res);
-      accountModuleLogger.warn(error);
-      if (error instanceof AccountNotFoundError) {
-        return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-      }
-      accountModuleLogger.error('Uncaught error', error);
-      return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+      return toAccountErrorResponse(c, Result.unwrapErr(res));
     }
     const account = Result.unwrap(res);
     return c.json(
@@ -233,13 +150,7 @@ accountHandlers.openapi(GetAccountRoute, async (c) => {
 
   const res = await controller.getAccount(identifier);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
   const account = Result.unwrap(res);
   return c.json(
@@ -263,16 +174,7 @@ accountHandlers.openapi(ResendVerificationEmailRoute, async (c) => {
 
   const res = await controller.resendVerificationEmail(name);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountMailAddressAlreadyVerifiedError) {
-      return c.json({ error: 'ACCOUNT_ALREADY_VERIFIED' as const }, 400);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -282,13 +184,7 @@ accountHandlers.openapi(GetAccountFollowingRoute, async (c) => {
   const id = c.req.param('id');
   const res = await controller.fetchFollowing(id);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
   const unwrap = Result.unwrap(res);
   return c.json(
@@ -313,13 +209,7 @@ accountHandlers.openapi(GetAccountFollowerRoute, async (c) => {
   const id = c.req.param('id');
   const res = await controller.fetchFollower(id);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
   const unwrap = Result.unwrap(res);
   return c.json(
@@ -354,13 +244,7 @@ accountHandlers.openapi(GetAccountRelationshipsRoute, async (c) => {
     fromAccountID,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(Result.unwrap(res), 200);
