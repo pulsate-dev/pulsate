@@ -1,6 +1,7 @@
 import { Cat, Ether, Promise, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
 import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
+import { NotificationInsufficientPermissionError } from '../model/errors.ts';
 import type {
   Notification,
   NotificationID,
@@ -31,7 +32,14 @@ export class MarkAsReadNotificationService {
       )
       .when(
         ({ notification }) => !this.isAllowed(notification, actorID),
-        () => Promise.resolve(Result.err(new Error('Not allowed'))),
+        () =>
+          Promise.resolve(
+            Result.err(
+              new NotificationInsufficientPermissionError('Not allowed', {
+                cause: null,
+              }),
+            ),
+          ),
       )
       .runWith(({ notification }) =>
         Promise.resolve(

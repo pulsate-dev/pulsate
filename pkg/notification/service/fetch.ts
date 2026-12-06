@@ -1,5 +1,6 @@
 import { Cat, Ether, Promise, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
+import { NotificationInsufficientPermissionError } from '../model/errors.ts';
 import type {
   Notification,
   NotificationID,
@@ -21,7 +22,10 @@ export class FetchNotificationService {
     actorID: AccountID,
   ): Promise<Result.Result<Error, Notification>> {
     const monad = Promise.resultMonad<Error>();
-    const notAllowed = () => new Error('not allowed');
+    const notAllowed = () =>
+      new NotificationInsufficientPermissionError('Not allowed', {
+        cause: null,
+      });
 
     return Cat.doT(monad)
       .addM('notification', this.#notificationRepository.findByID(id))
@@ -37,7 +41,10 @@ export class FetchNotificationService {
     filter: NotificationFilter,
   ): Promise<Result.Result<Error, Notification[]>> {
     const monad = Promise.resultMonad<Error>();
-    const notAllowed = () => new Error('not allowed');
+    const notAllowed = () =>
+      new NotificationInsufficientPermissionError('Not allowed', {
+        cause: null,
+      });
 
     return Cat.doT(monad)
       .addM(

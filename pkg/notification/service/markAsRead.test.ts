@@ -4,6 +4,7 @@ import type { Account } from '../../accounts/model/account.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import { MockClock } from '../../internal/id/mod.ts';
 import { InMemoryNotificationRepository } from '../adaptor/repository/dummy/notification.ts';
+import { NotificationInsufficientPermissionError } from '../model/errors.ts';
 import {
   type CreateFollowedNotificationArgs,
   FollowedNotification,
@@ -57,6 +58,8 @@ describe('MarkAsReadNotificationService', () => {
   it('should return an error if the user is not the recipient', async () => {
     const res = await service.handle(unreadID, otherAccountID);
     expect(Result.isErr(res)).toBe(true);
-    expect(Result.unwrapErr(res)).toStrictEqual(new Error('Not allowed'));
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      NotificationInsufficientPermissionError,
+    );
   });
 });
