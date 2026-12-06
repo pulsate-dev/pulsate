@@ -500,23 +500,16 @@ export class AccountController {
 
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    // [header,avatar]
-    const headerAvatarImages = new Map<AccountID, [string, string]>();
+    const headerAvatarRes = await this.#fetchHeaderAvatarImages([
+      ...accountIDs,
+    ]);
+    if (Result.isErr(headerAvatarRes)) {
+      return headerAvatarRes;
+    }
+    const headerAvatarImages = Result.unwrap(headerAvatarRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
     for (const id of accountIDs) {
-      const avatarRes = await this.#avatarService.fetchByAccountID(id);
-      const avatar = Cat.cat(avatarRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((avatarImage: Medium) => avatarImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      const headerRes = await this.#headerService.fetchByAccountID(id);
-      const header = Cat.cat(headerRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((headerImage: Medium) => headerImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      headerAvatarImages.set(id, [header, avatar]);
-
       const followCountRes =
         await this.#fetchFollowService.fetchFollowCount(id);
       const followingCount = Result.mapOr(0)(
@@ -581,23 +574,16 @@ export class AccountController {
     const accounts = Result.unwrap(accountsRes);
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    // [header,avatar]
-    const headerAvatarImages = new Map<AccountID, [string, string]>();
+    const headerAvatarRes = await this.#fetchHeaderAvatarImages([
+      ...accountIDs,
+    ]);
+    if (Result.isErr(headerAvatarRes)) {
+      return headerAvatarRes;
+    }
+    const headerAvatarImages = Result.unwrap(headerAvatarRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
     for (const id of accountIDs) {
-      const avatarRes = await this.#avatarService.fetchByAccountID(id);
-      const avatar = Cat.cat(avatarRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((avatarImage: Medium) => avatarImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      const headerRes = await this.#headerService.fetchByAccountID(id);
-      const header = Cat.cat(headerRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((headerImage: Medium) => headerImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      headerAvatarImages.set(id, [header, avatar]);
-
       const followCountRes =
         await this.#fetchFollowService.fetchFollowCount(id);
       const followingCount = Result.mapOr(0)(
@@ -639,6 +625,43 @@ export class AccountController {
           silenced: v.isSilenced() ? 'silenced' : 'normal',
         };
       }),
+    );
+  }
+
+  /**
+   * @returns Map of account ID to [header, avatar] URLs. Accounts without an image map to an empty string.
+   */
+  async #fetchHeaderAvatarImages(
+    ids: readonly AccountID[],
+  ): Promise<Result.Result<Error, Map<AccountID, [string, string]>>> {
+    const avatarRes = await this.#avatarService.fetchByAccountIDs(ids);
+    if (Result.isErr(avatarRes)) {
+      return avatarRes;
+    }
+    const headerRes = await this.#headerService.fetchByAccountIDs(ids);
+    if (Result.isErr(headerRes)) {
+      return headerRes;
+    }
+
+    const avatars = new Map(
+      Result.unwrap(avatarRes).map((v) => [
+        v.getAuthorId(),
+        Option.unwrapOr('')(v.getUrl()),
+      ]),
+    );
+    const headers = new Map(
+      Result.unwrap(headerRes).map((v) => [
+        v.getAuthorId(),
+        Option.unwrapOr('')(v.getUrl()),
+      ]),
+    );
+    return Result.ok(
+      new Map(
+        ids.map((id): [AccountID, [string, string]] => [
+          id,
+          [headers.get(id) ?? '', avatars.get(id) ?? ''],
+        ]),
+      ),
     );
   }
 

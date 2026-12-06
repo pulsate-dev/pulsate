@@ -115,29 +115,29 @@ export class AccountModuleFacade {
   async fetchFollowers(
     id: AccountID,
   ): Promise<Result.Result<Error, PartialAccount[]>> {
-    const res = await this.#fetchFollowService.fetchFollowersByID(id);
-    if (Result.isErr(res)) {
-      return res;
+    const followers = Result.map((v: AccountFollow[]) =>
+      v.map((v) => v.getFromID()),
+    )(await this.#fetchFollowService.fetchFollowersByID(id));
+    if (Result.isErr(followers)) {
+      return followers;
     }
 
-    const accounts = await Promise.all(
-      Result.unwrap(res).map((v) =>
-        this.#fetchService.fetchAccountByID(v.getFromID()),
-      ),
+    const accounts = await this.#fetchService.fetchManyAccountsByID(
+      Result.unwrap(followers),
     );
+    if (Result.isErr(accounts)) {
+      return accounts;
+    }
 
     return Result.ok(
-      accounts
-        .filter((v) => Result.isOk(v))
-        .map((v): PartialAccount => {
-          const unwrapped = Result.unwrap(v);
-          return {
-            id: unwrapped.getID(),
-            name: unwrapped.getName(),
-            nickname: unwrapped.getNickname(),
-            bio: unwrapped.getBio(),
-          };
-        }),
+      Result.unwrap(accounts).map((v): PartialAccount => {
+        return {
+          id: v.getID(),
+          name: v.getName(),
+          nickname: v.getNickname(),
+          bio: v.getBio(),
+        };
+      }),
     );
   }
 
