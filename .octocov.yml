@@ -1,0 +1,26 @@
+coverage:
+  paths:
+    - coverage/lcov.info
+codeToTestRatio:
+  code:
+    - "pkg/**/*.ts"
+    - "!pkg/**/*.test.ts"
+  test:
+    - "pkg/**/*.test.ts"
+testExecutionTime:
+  steps:
+    - Run test
+comment:
+  if: is_pull_request
+  updatePrevious: true
+  expandDetails: true
+summary:
+  if: true
+  expandDetails: true
+report:
+  if: is_default_branch
+  datastores:
+    - artifact://${GITHUB_REPOSITORY}
+diff:
+  datastores:
+    - artifact://${GITHUB_REPOSITORY}
