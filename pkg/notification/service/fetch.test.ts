@@ -4,6 +4,7 @@ import type { Account } from '../../accounts/model/account.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import { addDuration } from '../../internal/time/mod.ts';
 import { InMemoryNotificationRepository } from '../adaptor/repository/dummy/notification.ts';
+import { NotificationInsufficientPermissionError } from '../model/errors.ts';
 import {
   FollowedNotification,
   FollowRequestedNotification,
@@ -60,7 +61,9 @@ describe('FetchNotificationService', () => {
     const res = await service.fetchByID(followedToA.getID(), accountB);
 
     expect(Result.isErr(res)).toBeTruthy();
-    expect(Result.unwrapErr(res).message).toBe('not allowed');
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      NotificationInsufficientPermissionError,
+    );
   });
 
   it('can fetch multiple notifications', async () => {

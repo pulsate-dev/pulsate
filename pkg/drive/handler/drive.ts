@@ -6,10 +6,9 @@ import {
   AuthenticateMiddlewareService,
   type AuthMiddlewareVariable,
 } from '../../adaptors/authenticateMiddleware.ts';
-import { driveModuleLogger } from '../adaptor/logger.ts';
 import { driveController } from '../deps.ts';
-import { MediaNotFoundError } from '../model/errors.ts';
 import { GetMediaRoute } from '../router.ts';
+import { toDriveErrorResponse } from './errors.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 
@@ -44,13 +43,7 @@ drive.openapi(GetMediaRoute, async (c) => {
   const accountID = Option.unwrap(c.get('accountID'));
   const res = await driveController.getMediaByAuthorId(accountID as AccountID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    driveModuleLogger.warn(error);
-    if (error instanceof MediaNotFoundError) {
-      return c.json({ error: 'FILE_NOT_FOUND' as const }, 404);
-    }
-    driveModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toDriveErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(res[1], 200);

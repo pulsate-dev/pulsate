@@ -4,12 +4,11 @@ import {
   AuthenticateMiddlewareService,
   type AuthMiddlewareVariable,
 } from '../../adaptors/authenticateMiddleware.ts';
-import { accountModuleLogger } from '../adaptor/logger.ts';
 import { controller } from '../deps.ts';
 import type { AccountID } from '../model/account.ts';
-import { AccountSessionInvalidError } from '../model/session.errors.ts';
 import type { SessionID } from '../model/session.ts';
 import { RevokeAllSessionsRoute, RevokeSessionRoute } from '../router.ts';
+import { toAccountErrorResponse } from './errors.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 
@@ -54,13 +53,7 @@ sessionHandlers.openapi(RevokeSessionRoute, async (c) => {
     sid as SessionID,
   );
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountSessionInvalidError) {
-      return c.json({ error: 'UNAUTHORIZED' as const }, 401);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -75,13 +68,7 @@ sessionHandlers.openapi(RevokeAllSessionsRoute, async (c) => {
 
   const res = await controller.revokeAllSessions(accountID, sessionID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountSessionInvalidError) {
-      return c.json({ error: 'UNAUTHORIZED' as const }, 401);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });

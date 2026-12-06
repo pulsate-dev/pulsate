@@ -4,19 +4,14 @@ import {
   AuthenticateMiddlewareService,
   type AuthMiddlewareVariable,
 } from '../../adaptors/authenticateMiddleware.ts';
-import { MediaNotFoundError } from '../../drive/model/errors.ts';
-import { accountModuleLogger } from '../adaptor/logger.ts';
 import { controller } from '../deps.ts';
-import {
-  AccountInsufficientPermissionError,
-  AccountNotFoundError,
-} from '../model/errors.ts';
 import {
   SetAccountAvatarRoute,
   SetAccountHeaderRoute,
   UnsetAccountAvatarRoute,
   UnsetAccountHeaderRoute,
 } from '../router.ts';
+import { toAccountErrorResponse } from './errors.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 
@@ -36,19 +31,7 @@ mediaHandlers.openapi(SetAccountAvatarRoute, async (c) => {
 
   const res = await controller.setAvatar(name, actorID, medium_id);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-    if (error instanceof MediaNotFoundError) {
-      return c.json({ error: 'FILE_NOT_FOUND' as const }, 404);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -65,16 +48,7 @@ mediaHandlers.openapi(UnsetAccountAvatarRoute, async (c) => {
 
   const res = await controller.unsetAvatar(name, actorID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -92,19 +66,7 @@ mediaHandlers.openapi(SetAccountHeaderRoute, async (c) => {
 
   const res = await controller.setHeader(name, actorID, medium_id);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-    accountModuleLogger.warn(error);
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-    if (error instanceof MediaNotFoundError) {
-      return c.json({ error: 'FILE_NOT_FOUND' as const }, 404);
-    }
-    accountModuleLogger.error('Uncaught error', error);
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });
@@ -121,15 +83,7 @@ mediaHandlers.openapi(UnsetAccountHeaderRoute, async (c) => {
 
   const res = await controller.unsetHeader(name, actorID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-
-    if (error instanceof AccountNotFoundError) {
-      return c.json({ error: 'ACCOUNT_NOT_FOUND' as const }, 404);
-    }
-    if (error instanceof AccountInsufficientPermissionError) {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(null, { status: 204 });

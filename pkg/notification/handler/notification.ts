@@ -10,6 +10,7 @@ import {
   GetNotificationsRoute,
   PostMakeAsReadNotificationRoute,
 } from '../routes.ts';
+import { toNotificationErrorResponse } from './errors.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 
@@ -41,13 +42,7 @@ notification.openapi(GetNotificationsRoute, async (c) => {
     afterID: after_id,
   });
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-
-    if (error.message === 'Nothing left') {
-      return c.json({ error: 'NOTHING_LEFT' as const }, 404);
-    }
-
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toNotificationErrorResponse(c, Result.unwrapErr(res));
   }
 
   return c.json(Result.unwrap(res), 200);
@@ -63,13 +58,7 @@ notification.openapi(PostMakeAsReadNotificationRoute, async (c) => {
 
   const res = await notificationController.markAsRead(id, actorID);
   if (Result.isErr(res)) {
-    const error = Result.unwrapErr(res);
-
-    if (error.message === 'Not allowed') {
-      return c.json({ error: 'NO_PERMISSION' as const }, 403);
-    }
-
-    return c.json({ error: 'INTERNAL_ERROR' as const }, 500);
+    return toNotificationErrorResponse(c, Result.unwrapErr(res));
   }
 
   return new Response(undefined, { status: 204 });
