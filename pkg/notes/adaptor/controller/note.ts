@@ -10,8 +10,11 @@ import type { CreateService } from '../../service/create.ts';
 import type { FetchService } from '../../service/fetch.ts';
 import type { RenoteService } from '../../service/renote.ts';
 import type {
+  CreateNoteRequestSchema,
   CreateNoteResponseSchema,
   GetNoteResponseSchema,
+  NoteIDParamsSchema,
+  RenoteRequestSchema,
   RenoteResponseSchema,
 } from '../validator/schema.ts';
 
@@ -32,19 +35,16 @@ export class NoteController {
     this.#accountModule = accountModule;
   }
 
-  async createNote(args: {
-    authorID: string;
-    content: string;
-    visibility: string;
-    contentsWarningComment: string;
-    attachmentFileID: string[];
-  }): Promise<Result.Result<Error, z.infer<typeof CreateNoteResponseSchema>>> {
+  async createNote(
+    authorID: AccountID,
+    body: z.infer<typeof CreateNoteRequestSchema>,
+  ): Promise<Result.Result<Error, z.infer<typeof CreateNoteResponseSchema>>> {
     const noteRes = await this.#createService.handle(
-      args.content,
-      args.contentsWarningComment,
-      args.authorID as AccountID,
-      args.attachmentFileID as MediumID[],
-      args.visibility as NoteVisibility,
+      body.content,
+      body.contents_warning_comment,
+      authorID,
+      body.attachment_file_ids as MediumID[],
+      body.visibility as NoteVisibility,
     );
     if (Result.isErr(noteRes)) {
       return noteRes;
@@ -82,11 +82,11 @@ export class NoteController {
   }
 
   async getNoteByID(
-    noteID: string,
     principal: Principal<AccountID>,
+    { id }: z.infer<typeof NoteIDParamsSchema>,
   ): Promise<Result.Result<Error, z.infer<typeof GetNoteResponseSchema>>> {
     const scopeRes = await this.#fetchService.authorizeNoteRead(
-      noteID as NoteID,
+      id as NoteID,
       principal,
     );
     if (Result.isErr(scopeRes)) {
@@ -169,21 +169,18 @@ export class NoteController {
     });
   }
 
-  async renote(args: {
-    originalNoteID: string;
-    authorID: string;
-    content: string;
-    visibility: string;
-    contentsWarningComment: string;
-    attachmentFileID: string[];
-  }): Promise<Result.Result<Error, z.infer<typeof RenoteResponseSchema>>> {
+  async renote(
+    authorID: AccountID,
+    { id }: z.infer<typeof NoteIDParamsSchema>,
+    body: z.infer<typeof RenoteRequestSchema>,
+  ): Promise<Result.Result<Error, z.infer<typeof RenoteResponseSchema>>> {
     const renoteRes = await this.#renoteService.handle(
-      args.originalNoteID as NoteID,
-      args.content,
-      args.contentsWarningComment,
-      args.authorID as AccountID,
-      args.attachmentFileID as MediumID[],
-      args.visibility as NoteVisibility,
+      id as NoteID,
+      body.content,
+      body.contents_warning_comment,
+      authorID,
+      body.attachment_file_ids as MediumID[],
+      body.visibility as NoteVisibility,
     );
     if (Result.isErr(renoteRes)) {
       return renoteRes;

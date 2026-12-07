@@ -27,14 +27,25 @@ import type { SilenceService } from '../../service/silence.ts';
 import type { UnfollowService } from '../../service/unfollow.ts';
 import type { VerifyAccountTokenService } from '../../service/verifyToken.ts';
 import type {
+  AccountFollowParamsSchema,
+  AccountIdentifierParamsSchema,
+  AccountNameParamsSchema,
+  AccountRelationshipsParamsSchema,
+  CreateAccountRequestSchema,
   CreateAccountResponseSchema,
   GetAccountFollowerSchema,
   GetAccountFollowingSchema,
   GetAccountRelationshipsResponseSchema,
   GetAccountResponseSchema,
+  LoginRequestSchema,
   LoginResponseSchema,
   RefreshResponseSchema,
+  SessionIDParamsSchema,
+  SetAccountAvatarRequestSchema,
+  SetAccountHeaderRequestSchema,
+  UpdateAccountRequestSchema,
   UpdateAccountResponseSchema,
+  VerifyEmailRequestSchema,
 } from '../validator/schema.ts';
 
 export class AccountController {
@@ -92,26 +103,25 @@ export class AccountController {
   }
 
   async revokeSession(
-    accountID: AccountID,
-    currentSessionID: SessionID,
-    targetSessionID: SessionID,
+    current: { accountID: AccountID; sessionID: SessionID },
+    { sid }: z.infer<typeof SessionIDParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     return await this.#sessionService.revokeSingleSession(
-      this.#principalOf(accountID),
-      accountID,
-      currentSessionID,
-      targetSessionID,
+      this.#principalOf(current.accountID),
+      current.accountID,
+      current.sessionID,
+      sid as SessionID,
     );
   }
 
-  async revokeAllSessions(
-    accountID: AccountID,
-    currentSessionID: SessionID,
-  ): Promise<Result.Result<Error, void>> {
+  async revokeAllSessions(current: {
+    accountID: AccountID;
+    sessionID: SessionID;
+  }): Promise<Result.Result<Error, void>> {
     return await this.#sessionService.revokeAccountAllSessions(
-      this.#principalOf(accountID),
-      accountID,
-      currentSessionID,
+      this.#principalOf(current.accountID),
+      current.accountID,
+      current.sessionID,
     );
   }
 
@@ -119,11 +129,11 @@ export class AccountController {
     return { kind: 'account', accountId: accountID };
   }
 
-  async createAccount(
-    name: string,
-    email: string,
-    passphrase: string,
-  ): Promise<
+  async createAccount({
+    name,
+    email,
+    passphrase,
+  }: z.infer<typeof CreateAccountRequestSchema>): Promise<
     Result.Result<Error, z.infer<typeof CreateAccountResponseSchema>>
   > {
     const res = await this.#registerService.handle(
@@ -145,42 +155,37 @@ export class AccountController {
   }
 
   async updateAccount(
-    target: string,
-    args: {
-      nickname?: string;
-      email?: string;
-      passphrase?: string;
-      bio: string;
-    },
-    actorName: string,
+    actorName: AccountName,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
+    body: z.infer<typeof UpdateAccountRequestSchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof UpdateAccountResponseSchema>>
   > {
-    if (args.nickname) {
+    if (body.nickname) {
       const res = await this.#editService.editNickname(
-        target as AccountName,
-        args.nickname,
-        actorName as AccountName,
+        name as AccountName,
+        body.nickname,
+        actorName,
       );
       if (Result.isErr(res)) {
         return res;
       }
     }
-    if (args.passphrase) {
+    if (body.passphrase) {
       const res = await this.#editService.editPassphrase(
-        target as AccountName,
-        args.passphrase,
-        actorName as AccountName,
+        name as AccountName,
+        body.passphrase,
+        actorName,
       );
       if (Result.isErr(res)) {
         return res;
       }
     }
-    if (args.email) {
+    if (body.email) {
       const res = await this.#editService.editEmail(
-        target as AccountName,
-        args.email,
-        actorName as AccountName,
+        name as AccountName,
+        body.email,
+        actorName,
       );
       if (Result.isErr(res)) {
         return res;
@@ -188,15 +193,15 @@ export class AccountController {
     }
 
     const editedBioResp = await this.#editService.editBio(
-      target as AccountName,
-      args.bio,
-      actorName as AccountName,
+      name as AccountName,
+      body.bio,
+      actorName,
     );
     if (Result.isErr(editedBioResp)) {
       return Result.err(editedBioResp[1]);
     }
 
-    const res = await this.#fetchService.fetchAccount(target as AccountName);
+    const res = await this.#fetchService.fetchAccount(name as AccountName);
     if (Result.isErr(res)) {
       return res;
     }
@@ -211,12 +216,12 @@ export class AccountController {
   }
 
   async freezeAccount(
-    target: string,
-    actor: string,
+    actorName: AccountName,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#freezeService.setFreeze(
-      target as AccountName,
-      actor as AccountName,
+      name as AccountName,
+      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -226,12 +231,12 @@ export class AccountController {
   }
 
   async unFreezeAccount(
-    name: string,
-    actor: string,
+    actorName: AccountName,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#freezeService.undoFreeze(
       name as AccountName,
-      actor as AccountName,
+      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -241,8 +246,8 @@ export class AccountController {
   }
 
   async verifyEmail(
-    name: string,
-    token: string,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
+    { token }: z.infer<typeof VerifyEmailRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#verifyAccountTokenService.verify(
       name as AccountName,
@@ -255,10 +260,14 @@ export class AccountController {
     return Result.ok(undefined);
   }
 
-  async getAccount(
-    id: string,
-  ): Promise<Result.Result<Error, z.infer<typeof GetAccountResponseSchema>>> {
-    const res = await this.#fetchService.fetchAccountByID(id as AccountID);
+  async getAccount({
+    identifier,
+  }: z.infer<typeof AccountIdentifierParamsSchema>): Promise<
+    Result.Result<Error, z.infer<typeof GetAccountResponseSchema>>
+  > {
+    const res = await this.#fetchService.fetchAccountByID(
+      identifier as AccountID,
+    );
     if (Result.isErr(res)) {
       return res;
     }
@@ -308,10 +317,14 @@ export class AccountController {
     });
   }
 
-  async getAccountByName(
-    name: string,
-  ): Promise<Result.Result<Error, z.infer<typeof GetAccountResponseSchema>>> {
-    const res = await this.#fetchService.fetchAccount(name as AccountName);
+  async getAccountByName({
+    identifier,
+  }: z.infer<typeof AccountIdentifierParamsSchema>): Promise<
+    Result.Result<Error, z.infer<typeof GetAccountResponseSchema>>
+  > {
+    const res = await this.#fetchService.fetchAccount(
+      identifier as AccountName,
+    );
     if (Result.isErr(res)) {
       return res;
     }
@@ -361,10 +374,12 @@ export class AccountController {
     });
   }
 
-  async login(
-    email: string,
-    passphrase: string,
-  ): Promise<Result.Result<Error, z.infer<typeof LoginResponseSchema>>> {
+  async login({
+    email,
+    passphrase,
+  }: z.infer<typeof LoginRequestSchema>): Promise<
+    Result.Result<Error, z.infer<typeof LoginResponseSchema>>
+  > {
     const res = await this.#authenticateService.handle(email, passphrase);
     if (Result.isErr(res)) {
       return res;
@@ -407,12 +422,12 @@ export class AccountController {
   }
 
   async silenceAccount(
-    targetName: string,
-    actorName: string,
+    actorName: AccountName,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#silenceService.setSilence(
-      targetName as AccountName,
-      actorName as AccountName,
+      name as AccountName,
+      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -422,13 +437,13 @@ export class AccountController {
   }
 
   async unSilenceAccount(
-    targetName: string,
-    actorName: string,
+    actorName: AccountName,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     // ToDo: check user's permission
     const res = await this.#silenceService.undoSilence(
-      targetName as AccountName,
-      actorName as AccountName,
+      name as AccountName,
+      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -438,12 +453,12 @@ export class AccountController {
   }
 
   async followAccount(
-    fromName: string,
-    targetName: string,
+    actorName: AccountName,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#followService.handle(
-      fromName as AccountName,
-      targetName as AccountName,
+      actorName,
+      name as AccountName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -453,12 +468,12 @@ export class AccountController {
   }
 
   async unFollowAccount(
-    fromName: string,
-    targetName: string,
+    actorName: AccountName,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#unFollowService.handle(
-      fromName as AccountName,
-      targetName as AccountName,
+      actorName,
+      name as AccountName,
     );
 
     if (Option.isSome(res)) {
@@ -468,9 +483,11 @@ export class AccountController {
     return Result.ok(undefined);
   }
 
-  async resendVerificationEmail(
-    name: string,
-  ): Promise<Result.Result<Error, void>> {
+  async resendVerificationEmail({
+    name,
+  }: z.infer<typeof AccountNameParamsSchema>): Promise<
+    Result.Result<Error, void>
+  > {
     const res = await this.#resendTokenService.handle(name as AccountName);
     if (Option.isSome(res)) {
       return Result.err(res[1]);
@@ -479,9 +496,11 @@ export class AccountController {
     return Result.ok(undefined);
   }
 
-  async fetchFollowing(
-    id: string,
-  ): Promise<Result.Result<Error, z.infer<typeof GetAccountFollowingSchema>>> {
+  async fetchFollowing({
+    id,
+  }: z.infer<typeof AccountFollowParamsSchema>): Promise<
+    Result.Result<Error, z.infer<typeof GetAccountFollowingSchema>>
+  > {
     const followings = Result.map((v: AccountFollow[]) =>
       v.map((v) => v.getTargetID()),
     )(await this.#fetchFollowService.fetchFollowingsByID(id as AccountID));
@@ -552,9 +571,11 @@ export class AccountController {
     );
   }
 
-  async fetchFollower(
-    id: string,
-  ): Promise<Result.Result<Error, z.infer<typeof GetAccountFollowerSchema>>> {
+  async fetchFollower({
+    id,
+  }: z.infer<typeof AccountFollowParamsSchema>): Promise<
+    Result.Result<Error, z.infer<typeof GetAccountFollowerSchema>>
+  > {
     const followers = Result.map((v: AccountFollow[]) =>
       v.map((v) => v.getFromID()),
     )(await this.#fetchFollowService.fetchFollowersByID(id as AccountID));
@@ -664,12 +685,12 @@ export class AccountController {
   }
 
   async setAvatar(
-    targetAccountName: string,
-    actorID: string,
-    medium: string,
+    actorID: AccountID,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
+    { medium_id }: z.infer<typeof SetAccountAvatarRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     const accountRes = await this.#fetchService.fetchAccount(
-      targetAccountName as AccountName,
+      name as AccountName,
     );
     if (Result.isErr(accountRes)) {
       return accountRes;
@@ -678,18 +699,18 @@ export class AccountController {
 
     return await this.#avatarService.create(
       account.getID(),
-      medium as MediumID,
-      actorID as AccountID,
+      medium_id as MediumID,
+      actorID,
     );
   }
 
   async setHeader(
-    targetAccountName: string,
-    actorID: string,
-    medium: string,
+    actorID: AccountID,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
+    { medium_id }: z.infer<typeof SetAccountHeaderRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     const accountRes = await this.#fetchService.fetchAccount(
-      targetAccountName as AccountName,
+      name as AccountName,
     );
     if (Result.isErr(accountRes)) {
       return accountRes;
@@ -698,45 +719,39 @@ export class AccountController {
 
     return await this.#headerService.create(
       account.getID(),
-      medium as MediumID,
-      actorID as AccountID,
+      medium_id as MediumID,
+      actorID,
     );
   }
 
   async unsetAvatar(
-    targetAccountName: string,
-    actorID: string,
+    actorID: AccountID,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const accountRes = await this.#fetchService.fetchAccount(
-      targetAccountName as AccountName,
+      name as AccountName,
     );
     if (Result.isErr(accountRes)) {
       return accountRes;
     }
     const account = Result.unwrap(accountRes);
 
-    return await this.#avatarService.delete(
-      account.getID(),
-      actorID as AccountID,
-    );
+    return await this.#avatarService.delete(account.getID(), actorID);
   }
 
   async unsetHeader(
-    targetAccountName: string,
-    actorID: string,
+    actorID: AccountID,
+    { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const accountRes = await this.#fetchService.fetchAccount(
-      targetAccountName as AccountID,
+      name as AccountName,
     );
     if (Result.isErr(accountRes)) {
       return accountRes;
     }
     const account = Result.unwrap(accountRes);
 
-    return await this.#headerService.delete(
-      account.getID(),
-      actorID as AccountID,
-    );
+    return await this.#headerService.delete(account.getID(), actorID);
   }
 
   async verifyAuthToken(token: string): Promise<Result.Result<Error, void>> {
@@ -744,15 +759,15 @@ export class AccountController {
   }
 
   async getAccountRelationships(
-    targetAccountID: string,
-    fromAccountID: string,
+    actorID: AccountID,
+    { id }: z.infer<typeof AccountRelationshipsParamsSchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetAccountRelationshipsResponseSchema>>
   > {
     const relationships =
       await this.#fetchRelationshipService.checkRelationships(
-        targetAccountID as AccountID,
-        fromAccountID as AccountID,
+        id as AccountID,
+        actorID,
       );
 
     if (Result.isErr(relationships)) {

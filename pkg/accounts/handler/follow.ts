@@ -25,9 +25,8 @@ followHandlers[SilenceAccountRoute.method](
 );
 
 followHandlers.openapi(SilenceAccountRoute, async (c) => {
-  const actor = Option.unwrap(c.get('accountName'));
-  const name = c.req.param('name');
-  const res = await controller.silenceAccount(name, actor);
+  const actorName = Option.unwrap(c.get('accountName'));
+  const res = await controller.silenceAccount(actorName, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -41,9 +40,11 @@ followHandlers[UnSilenceAccountRoute.method](
 );
 
 followHandlers.openapi(UnSilenceAccountRoute, async (c) => {
-  const actor = Option.unwrap(c.get('accountName'));
-  const name = c.req.param('name');
-  const res = await controller.unSilenceAccount(name, actor);
+  const actorName = Option.unwrap(c.get('accountName'));
+  const res = await controller.unSilenceAccount(
+    actorName,
+    c.req.valid('param'),
+  );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -57,10 +58,9 @@ followHandlers[FollowAccountRoute.method](
 );
 
 followHandlers.openapi(FollowAccountRoute, async (c) => {
-  const targetName = c.req.param('name');
-  const fromName = Option.unwrap(c.get('accountName'));
+  const actorName = Option.unwrap(c.get('accountName'));
 
-  const res = await controller.followAccount(fromName, targetName);
+  const res = await controller.followAccount(actorName, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -74,10 +74,9 @@ followHandlers[UnFollowAccountRoute.method](
 );
 
 followHandlers.openapi(UnFollowAccountRoute, async (c) => {
-  const targetName = c.req.param('name');
-  const fromName = Option.unwrap(c.get('accountName'));
+  const actorName = Option.unwrap(c.get('accountName'));
 
-  const res = await controller.unFollowAccount(fromName, targetName);
+  const res = await controller.unFollowAccount(actorName, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }

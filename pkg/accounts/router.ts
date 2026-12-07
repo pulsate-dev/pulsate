@@ -1,7 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 
 import { FileNotFound } from '../drive/adaptor/presenter/errors.ts';
-import { IDSchema } from '../internal/id/mod.ts';
 import {
   bearerAuth,
   errorResponse,
@@ -34,6 +33,10 @@ import {
   YouAreNotFollowing,
 } from './adaptor/presenter/errors.ts';
 import {
+  AccountFollowParamsSchema,
+  AccountIdentifierParamsSchema,
+  AccountNameParamsSchema,
+  AccountRelationshipsParamsSchema,
   CreateAccountRequestSchema,
   CreateAccountResponseSchema,
   GetAccountFollowingSchema,
@@ -43,25 +46,17 @@ import {
   LoginResponseSchema,
   RefreshResponseSchema,
   ResendVerificationEmailRequestSchema,
+  SessionIDParamsSchema,
   SetAccountAvatarRequestSchema,
+  SetAccountHeaderRequestSchema,
   UpdateAccountRequestSchema,
   UpdateAccountResponseSchema,
   VerifyEmailRequestSchema,
 } from './adaptor/validator/schema.ts';
-import type { Session } from './model/session.ts';
 
 const accountInternalErrorSchema = z
   .object({ error: InternalError })
   .openapi('InternalErrorResponse');
-
-const accountNameParams = () =>
-  z.object({
-    name: z.string().min(3).max(64).openapi({
-      example: 'example_man',
-      description:
-        'Characters must be [A-Za-z0-9-.] The first and last characters must be [A-Za-z0-9-.]',
-    }),
-  });
 
 export const CreateAccountRoute = createRoute({
   method: 'post',
@@ -110,7 +105,7 @@ export const UpdateAccountRoute = createRoute({
   path: '/v0/accounts/:name',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: jsonBody(UpdateAccountRequestSchema),
   },
   responses: {
@@ -146,7 +141,7 @@ export const FreezeAccountRoute = createRoute({
   path: '/v0/accounts/:name/freeze',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
   },
   responses: {
     204: noContentResponse('No Content'),
@@ -167,7 +162,7 @@ export const UnFreezeAccountRoute = createRoute({
   path: '/v0/accounts/:name/freeze',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
   },
   responses: {
     204: noContentResponse('No Content'),
@@ -186,7 +181,7 @@ export const ResendVerificationEmailRoute = createRoute({
   tags: ['accounts'],
   path: '/v0/accounts/:name/resend_verify_email',
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: jsonBody(ResendVerificationEmailRequestSchema),
   },
   responses: {
@@ -211,7 +206,7 @@ export const VerifyEmailRoute = createRoute({
   tags: ['accounts'],
   path: '/v0/accounts/:name/verify_email',
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: jsonBody(VerifyEmailRequestSchema),
   },
   responses: {
@@ -276,23 +271,7 @@ export const GetAccountRoute = createRoute({
   tags: ['accounts'],
   path: '/v0/accounts/:identifier',
   request: {
-    params: z.object({
-      identifier: z
-        .union([
-          z.string().openapi({
-            example: '@johndoe@example.com',
-            description: 'account name',
-          }),
-          z.string().openapi({
-            example: '31644833000002',
-            description: 'account id',
-          }),
-        ])
-        .openapi({
-          example: '@johndoe@example.com',
-          description: 'account name or id',
-        }),
-    }),
+    params: AccountIdentifierParamsSchema,
   },
   responses: {
     200: okResponse(GetAccountResponseSchema),
@@ -307,7 +286,7 @@ export const SilenceAccountRoute = createRoute({
   path: '/v0/accounts/:name/silence',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: {
       content: {
         'application/json': {
@@ -335,7 +314,7 @@ export const UnSilenceAccountRoute = createRoute({
   path: '/v0/accounts/:name/silence',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: {
       content: {
         'application/json': {
@@ -363,7 +342,7 @@ export const FollowAccountRoute = createRoute({
   path: '/v0/accounts/:name/follow',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: {
       content: {
         'application/json': {
@@ -400,7 +379,7 @@ export const UnFollowAccountRoute = createRoute({
   path: '/v0/accounts/:name/follow',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: {
       content: {
         'application/json': {
@@ -427,13 +406,7 @@ export const GetAccountFollowingRoute = createRoute({
   tags: ['accounts'],
   path: '/v0/accounts/:id/following',
   request: {
-    params: z.object({
-      id: z.string().min(3).max(64).openapi({
-        example: 'example_man',
-        description:
-          'Characters must be [A-Za-z0-9-.] The first and last characters must be [A-Za-z0-9-.]',
-      }),
-    }),
+    params: AccountFollowParamsSchema,
   },
   responses: {
     200: okResponse(GetAccountFollowingSchema),
@@ -447,13 +420,7 @@ export const GetAccountFollowerRoute = createRoute({
   tags: ['accounts'],
   path: '/v0/accounts/:id/follower',
   request: {
-    params: z.object({
-      id: z.string().min(3).max(64).openapi({
-        example: 'example_man',
-        description:
-          'Characters must be [A-Za-z0-9-.] The first and last characters must be [A-Za-z0-9-.]',
-      }),
-    }),
+    params: AccountFollowParamsSchema,
   },
   responses: {
     200: okResponse(GetAccountFollowingSchema),
@@ -468,7 +435,7 @@ export const SetAccountAvatarRoute = createRoute({
   path: '/v0/accounts/:name/avatar',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
     body: jsonBody(SetAccountAvatarRequestSchema),
   },
   responses: {
@@ -502,7 +469,7 @@ export const UnsetAccountAvatarRoute = createRoute({
   path: '/v0/accounts/:name/avatar',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
   },
   responses: {
     204: noContentResponse('No Content'),
@@ -522,8 +489,8 @@ export const SetAccountHeaderRoute = createRoute({
   path: '/v0/accounts/:name/header',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
-    body: jsonBody(SetAccountAvatarRequestSchema),
+    params: AccountNameParamsSchema,
+    body: jsonBody(SetAccountHeaderRequestSchema),
   },
   responses: {
     204: noContentResponse('No Content'),
@@ -556,7 +523,7 @@ export const UnsetAccountHeaderRoute = createRoute({
   path: '/v0/accounts/:name/header',
   security: bearerAuth(),
   request: {
-    params: accountNameParams(),
+    params: AccountNameParamsSchema,
   },
   responses: {
     204: noContentResponse('No Content'),
@@ -576,12 +543,7 @@ export const GetAccountRelationshipsRoute = createRoute({
   path: '/v0/accounts/:id/relationships',
   security: bearerAuth(),
   request: {
-    params: z.object({
-      id: z.string().openapi({
-        example: '31415926535',
-        description: 'Account ID',
-      }),
-    }),
+    params: AccountRelationshipsParamsSchema,
   },
   responses: {
     200: okResponse(GetAccountRelationshipsResponseSchema),
@@ -590,21 +552,13 @@ export const GetAccountRelationshipsRoute = createRoute({
   },
 });
 
-const sessionIDParams = () =>
-  z.object({
-    sid: IDSchema<Session>().openapi({
-      example: '650000000000000001',
-      description: 'Session ID',
-    }),
-  });
-
 export const RevokeSessionRoute = createRoute({
   method: 'delete',
   tags: ['accounts'],
   path: '/v0/sessions/:sid',
   security: bearerAuth(),
   request: {
-    params: sessionIDParams(),
+    params: SessionIDParamsSchema,
   },
   responses: {
     204: noContentResponse('No Content'),

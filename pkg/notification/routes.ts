@@ -3,7 +3,11 @@ import {
   NothingLeft,
   TimelineInternalError,
 } from '../timeline/adaptor/presenter/errors.ts';
-import { GetNotificationsResponseSchema } from './adaptor/validator/schemas.ts';
+import {
+  GetNotificationsQuerySchema,
+  GetNotificationsResponseSchema,
+  NotificationIDParamsSchema,
+} from './adaptor/validator/schemas.ts';
 
 export const GetNotificationsRoute = createRoute({
   method: 'get',
@@ -11,14 +15,7 @@ export const GetNotificationsRoute = createRoute({
   description: 'Get notifications',
   tags: ['notification'],
   request: {
-    query: z.object({
-      limit: z.coerce.number().min(1).max(50).default(30).optional(),
-      after_id: z.string().optional().openapi({
-        description:
-          'Return notes after this notification ID. Specified notification is not included.',
-      }),
-      include_read: z.coerce.boolean().default(false).optional(),
-    }),
+    query: GetNotificationsQuerySchema,
   },
   responses: {
     200: {
@@ -57,11 +54,7 @@ export const PostMakeAsReadNotificationRoute = createRoute({
   tags: ['notification'],
   path: '/v0/notifications/:id/read',
   request: {
-    params: z.object({
-      id: z.string().openapi({
-        description: 'Notification ID',
-      }),
-    }),
+    params: NotificationIDParamsSchema,
   },
   responses: {
     204: {

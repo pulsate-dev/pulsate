@@ -5,7 +5,11 @@ import type { NoteID } from '../../model/note.ts';
 import type { CreateReactionService } from '../../service/createReaction.ts';
 import type { DeleteReactionService } from '../../service/deleteReaction.ts';
 import type { FetchService } from '../../service/fetch.ts';
-import type { CreateReactionResponseSchema } from '../validator/schema.ts';
+import type {
+  CreateReactionRequestSchema,
+  CreateReactionResponseSchema,
+  NoteIDParamsSchema,
+} from '../validator/schema.ts';
 
 export class ReactionController {
   readonly #createReactionService: CreateReactionService;
@@ -22,16 +26,16 @@ export class ReactionController {
   }
 
   async create(
-    noteID: string,
-    accountID: string,
-    body: string,
+    accountID: AccountID,
+    { id }: z.infer<typeof NoteIDParamsSchema>,
+    { emoji }: z.infer<typeof CreateReactionRequestSchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof CreateReactionResponseSchema>>
   > {
     const reactionRes = await this.#createReactionService.handle(
-      noteID as NoteID,
-      accountID as AccountID,
-      body,
+      id as NoteID,
+      accountID,
+      emoji,
     );
 
     if (Result.isErr(reactionRes)) {
@@ -70,12 +74,9 @@ export class ReactionController {
   }
 
   async delete(
-    noteID: string,
-    accountID: string,
+    accountID: AccountID,
+    { id }: z.infer<typeof NoteIDParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    return this.#deleteReactionService.handle(
-      noteID as NoteID,
-      accountID as AccountID,
-    );
+    return this.#deleteReactionService.handle(id as NoteID, accountID);
   }
 }

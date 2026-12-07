@@ -1,4 +1,6 @@
 import { z } from '@hono/zod-openapi';
+import { IDSchema } from '../../../internal/id/mod.ts';
+import type { Session } from '../../model/session.ts';
 
 export const CommonErrorResponseSchema = z.object({
   // ToDo: define error code list (oneOf)
@@ -278,3 +280,51 @@ export const GetAccountRelationshipsResponseSchema = z
     }),
   })
   .openapi('GetAccountRelationshipsResponse');
+
+export const AccountNameParamsSchema = z.object({
+  name: z.string().min(3).max(64).openapi({
+    example: 'example_man',
+    description:
+      'Characters must be [A-Za-z0-9-.] The first and last characters must be [A-Za-z0-9-.]',
+  }),
+});
+
+export const AccountIdentifierParamsSchema = z.object({
+  identifier: z
+    .union([
+      z.string().openapi({
+        example: '@johndoe@example.com',
+        description: 'account name',
+      }),
+      z.string().openapi({
+        example: '31644833000002',
+        description: 'account id',
+      }),
+    ])
+    .openapi({
+      example: '@johndoe@example.com',
+      description: 'account name or id',
+    }),
+});
+
+export const AccountFollowParamsSchema = z.object({
+  id: z.string().min(3).max(64).openapi({
+    example: 'example_man',
+    description:
+      'Characters must be [A-Za-z0-9-.] The first and last characters must be [A-Za-z0-9-.]',
+  }),
+});
+
+export const AccountRelationshipsParamsSchema = z.object({
+  id: z.string().openapi({
+    example: '31415926535',
+    description: 'Account ID',
+  }),
+});
+
+export const SessionIDParamsSchema = z.object({
+  sid: IDSchema<Session>().openapi({
+    example: '650000000000000001',
+    description: 'Session ID',
+  }),
+});

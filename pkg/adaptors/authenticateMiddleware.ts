@@ -6,7 +6,7 @@ import {
   authenticationTokenService,
   sessionService,
 } from '../accounts/deps.ts';
-import type { AccountID } from '../accounts/model/account.ts';
+import type { AccountID, AccountName } from '../accounts/model/account.ts';
 import { AccountSessionInvalidError } from '../accounts/model/session.errors.ts';
 import type { SessionID } from '../accounts/model/session.ts';
 
@@ -19,15 +19,15 @@ export type AuthMiddlewareVariable = {
   /*
    * @description account id, or none if not authorized
    */
-  accountID: Option.Option<string>;
+  accountID: Option.Option<AccountID>;
   /*
    * @description account name, or none if not authorized
    */
-  accountName: Option.Option<string>;
+  accountName: Option.Option<AccountName>;
   /*
    * @description session id (`sid` claim), or none if not authorized
    */
-  sessionID: Option.Option<string>;
+  sessionID: Option.Option<SessionID>;
 };
 
 const tokenPayloadSchema = z.object({
@@ -113,9 +113,9 @@ export class AuthenticateMiddlewareService {
         return c.json({ error: 'INTERNAL_ERROR' }, { status: 500 });
       }
 
-      c.set('accountID', Option.some(unwrapped.sub));
-      c.set('accountName', Option.some(unwrapped.accountName));
-      c.set('sessionID', Option.some(unwrapped.sid));
+      c.set('accountID', Option.some(unwrapped.sub as AccountID));
+      c.set('accountName', Option.some(unwrapped.accountName as AccountName));
+      c.set('sessionID', Option.some(unwrapped.sid as SessionID));
       return await next();
     });
   }

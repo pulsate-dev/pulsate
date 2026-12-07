@@ -19,6 +19,7 @@ import {
   YouAreBlocked,
 } from './adaptor/presenter/errors.ts';
 import {
+  AccountTimelineParamsSchema,
   CreateListRequestSchema,
   CreateListResponseSchema,
   EditListRequestSchema,
@@ -30,49 +31,22 @@ import {
   GetListMemberResponseSchema,
   GetListTimelineResponseSchema,
   GetPublicTimelineResponseSchema,
+  ListIDParamsSchema,
+  ListMemberRequestSchema,
+  TimelineFilterQuerySchema,
 } from './adaptor/validator/timeline.ts';
-
-/* NOTE: query params must use z.string() \
- cf. https://zenn.dev/loglass/articles/c237d89e238d42 (Japanese)\
- cf. https://github.com/honojs/middleware/issues/200#issuecomment-1773428171 (GitHub Issue)
-*/
-const timelineFilterQuerySchema = z
-  .object({
-    has_attachment: z.coerce.boolean().optional().default(false).openapi({
-      type: 'boolean',
-      description: 'If true, only return notes with attachment',
-    }),
-    no_nsfw: z.coerce.boolean().optional().default(false).openapi({
-      type: 'boolean',
-      description: 'If true, only return notes without sensitive content',
-    }),
-    before_id: z.string().optional().openapi({
-      description:
-        'Return notes before this note ID. specified note ID is not included. NOTE: after_id and before_id are exclusive.',
-    }),
-    after_id: z.string().optional().openapi({
-      description:
-        'Return notes after this note ID. Specified note is not included. NOTE: after_id and before_id are exclusive.',
-    }),
-  })
-  .openapi('TimelineFilterQuerySchema');
 
 const timelineInternalErrorSchema = z.object({ error: TimelineInternalError });
 const timelineInternalErrorSchemaWithDesc = z
   .object({ error: TimelineInternalError })
   .openapi({ description: 'Internal server error' });
 
-const listIDParams = () =>
-  z.object({
-    id: z.string().openapi('List ID'),
-  });
-
 export const GetHomeTimelineRoute = createRoute({
   method: 'get',
   tags: ['timeline'],
   path: '/v0/timeline/home',
   request: {
-    query: timelineFilterQuerySchema,
+    query: TimelineFilterQuerySchema,
   },
   responses: {
     200: okResponse(GetHomeTimelineResponseSchema),
@@ -86,7 +60,7 @@ export const GetPublicTimelineRoute = createRoute({
   tags: ['timeline'],
   path: '/v0/timeline/public',
   request: {
-    query: timelineFilterQuerySchema,
+    query: TimelineFilterQuerySchema,
   },
   responses: {
     200: okResponse(GetPublicTimelineResponseSchema),
@@ -100,10 +74,8 @@ export const GetAccountTimelineRoute = createRoute({
   tags: ['timeline'],
   path: '/v0/timeline/accounts/:id',
   request: {
-    params: z.object({
-      id: z.string().openapi('Account ID'),
-    }),
-    query: timelineFilterQuerySchema,
+    params: AccountTimelineParamsSchema,
+    query: TimelineFilterQuerySchema,
   },
   responses: {
     200: okResponse(GetAccountTimelineResponseSchema),
@@ -137,8 +109,8 @@ export const GetListTimelineRoute = createRoute({
   tags: ['timeline'],
   path: '/v0/lists/:id/notes',
   request: {
-    params: listIDParams(),
-    query: timelineFilterQuerySchema,
+    params: ListIDParamsSchema,
+    query: TimelineFilterQuerySchema,
   },
   responses: {
     200: okResponse(GetListTimelineResponseSchema),
@@ -186,7 +158,7 @@ export const EditListRoute = createRoute({
   path: '/v0/lists/:id',
   security: bearerAuth(),
   request: {
-    params: listIDParams(),
+    params: ListIDParamsSchema,
     body: jsonBody(EditListRequestSchema),
   },
   responses: {
@@ -210,7 +182,7 @@ export const FetchListRoute = createRoute({
   path: '/v0/lists/:id',
   security: bearerAuth(),
   request: {
-    params: listIDParams(),
+    params: ListIDParamsSchema,
   },
   responses: {
     200: okResponse(FetchListResponseSchema),
@@ -228,7 +200,7 @@ export const DeleteListRoute = createRoute({
   path: '/v0/lists',
   security: bearerAuth(),
   request: {
-    params: listIDParams(),
+    params: ListIDParamsSchema,
   },
   responses: {
     204: noContentResponse('OK'),
@@ -244,6 +216,9 @@ export const GetListMemberRoute = createRoute({
   method: 'get',
   tags: ['timeline'],
   path: '/v0/lists/:id/members',
+  request: {
+    params: ListIDParamsSchema,
+  },
   responses: {
     200: okResponse(GetListMemberResponseSchema),
     404: errorResponse('List not found', ListNotFound, 'List not found'),
@@ -260,12 +235,8 @@ export const AppendListMemberRoute = createRoute({
   path: '/v0/lists/:id/members',
   security: bearerAuth(),
   request: {
-    params: listIDParams(),
-    body: jsonBody(
-      z.object({
-        account_id: z.string().openapi('Account ID'),
-      }),
-    ),
+    params: ListIDParamsSchema,
+    body: jsonBody(ListMemberRequestSchema),
   },
   responses: {
     204: noContentResponse('OK'),
@@ -299,12 +270,8 @@ export const DeleteListMemberRoute = createRoute({
   path: '/v0/lists/:id/members',
   security: bearerAuth(),
   request: {
-    params: listIDParams(),
-    body: jsonBody(
-      z.object({
-        account_id: z.string().openapi('Account ID'),
-      }),
-    ),
+    params: ListIDParamsSchema,
+    body: jsonBody(ListMemberRequestSchema),
   },
   responses: {
     204: noContentResponse('OK'),
@@ -336,7 +303,7 @@ export const GetBookmarkTimelineRoute = createRoute({
   tags: ['timeline'],
   path: '/v0/timeline/bookmarks',
   request: {
-    query: timelineFilterQuerySchema,
+    query: TimelineFilterQuerySchema,
   },
   responses: {
     200: okResponse(GetHomeTimelineResponseSchema),

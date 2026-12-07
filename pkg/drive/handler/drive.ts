@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Option, Result } from '@mikuroxina/mini-fn';
 
-import type { AccountID } from '../../accounts/model/account.ts';
 import {
   AuthenticateMiddlewareService,
   type AuthMiddlewareVariable,
@@ -41,7 +40,7 @@ drive[GetMediaRoute.method](
 );
 drive.openapi(GetMediaRoute, async (c) => {
   const accountID = Option.unwrap(c.get('accountID'));
-  const res = await driveController.getMediaByAuthorId(accountID as AccountID);
+  const res = await driveController.getMediaByAuthorId(accountID);
   if (Result.isErr(res)) {
     return toDriveErrorResponse(c, Result.unwrapErr(res));
   }
