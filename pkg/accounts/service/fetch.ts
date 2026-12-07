@@ -36,7 +36,7 @@ export class FetchService {
 
   async fetchManyAccountsByID(
     id: readonly AccountID[],
-  ): Promise<Result.Result<Error, Map<AccountID, Account>>> {
+  ): Promise<Result.Result<Error, Account[]>> {
     return await this.#accountRepository.findManyByID(id);
   }
 }

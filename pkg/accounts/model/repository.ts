@@ -11,10 +11,9 @@ export interface AccountRepository {
   create(account: Account): Promise<Result.Result<Error, void>>;
   findByName(name: string): Promise<Option.Option<Account>>;
   findByID(id: AccountID): Promise<Option.Option<Account>>;
-  /** @returns {Promise<Result.Result<Error, Map<AccountID, Account>>>} IDs of accounts not found have no entry. */
   findManyByID(
     id: readonly AccountID[],
-  ): Promise<Result.Result<Error, Map<AccountID, Account>>>;
+  ): Promise<Result.Result<Error, Account[]>>;
   findByMail(mail: string): Promise<Option.Option<Account>>;
   edit(account: Account): Promise<Result.Result<Error, void>>;
 }

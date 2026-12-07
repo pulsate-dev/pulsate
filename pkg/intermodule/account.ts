@@ -69,7 +69,7 @@ export class AccountModuleFacade {
 
   async fetchAccounts(
     id: readonly AccountID[],
-  ): Promise<Result.Result<Error, Map<AccountID, Account>>> {
+  ): Promise<Result.Result<Error, Account[]>> {
     return await this.#fetchService.fetchManyAccountsByID(id);
   }
 
@@ -93,7 +93,7 @@ export class AccountModuleFacade {
     }
 
     return Result.ok(
-      [...Result.unwrap(accounts).values()].map((v): PartialAccount => {
+      Result.unwrap(accounts).map((v): PartialAccount => {
         return {
           id: v.getID(),
           name: v.getName(),
@@ -133,7 +133,7 @@ export class AccountModuleFacade {
     }
 
     return Result.ok(
-      [...Result.unwrap(accounts).values()].map((v): PartialAccount => {
+      Result.unwrap(accounts).map((v): PartialAccount => {
         return {
           id: v.getID(),
           name: v.getName(),

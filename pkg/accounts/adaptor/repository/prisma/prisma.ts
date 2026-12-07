@@ -69,7 +69,7 @@ export class PrismaAccountRepository implements AccountRepository {
 
   async findManyByID(
     id: readonly AccountID[],
-  ): Promise<Result.Result<Error, Map<AccountID, Account>>> {
+  ): Promise<Result.Result<Error, Account[]>> {
     const res = await this.#prisma.account.findMany({
       where: {
         id: {
@@ -79,9 +79,7 @@ export class PrismaAccountRepository implements AccountRepository {
       },
     });
 
-    return Result.ok(
-      new Map(res.map((a) => [a.id as AccountID, this.fromPrismaArgs(a)])),
-    );
+    return Result.ok(res.map((a) => this.fromPrismaArgs(a)));
   }
 
   async findByMail(mail: string): Promise<Option.Option<Account>> {

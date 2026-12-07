@@ -71,6 +71,6 @@ describe('FetchService', () => {
     ]);
 
     expect(Result.isOk(accounts)).toBe(true);
-    expect(Result.unwrap(accounts).size).toBe(2);
+    expect(Result.unwrap(accounts).length).toBe(2);
   });
 });

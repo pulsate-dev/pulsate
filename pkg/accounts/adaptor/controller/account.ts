@@ -517,16 +517,16 @@ export class AccountController {
     }
     const accounts = Result.unwrap(accountsRes);
 
-    const profileImagesRes = await this.#fetchProfileImages([
-      ...accounts.keys(),
-    ]);
+    // Note: remove duplicated accounts
+    const accountIDs = new Set(accounts.map((v) => v.getID()));
+    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
     if (Result.isErr(profileImagesRes)) {
       return profileImagesRes;
     }
     const profileImages = Result.unwrap(profileImagesRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
-    for (const id of accounts.keys()) {
+    for (const id of accountIDs) {
       const followCountRes =
         await this.#fetchFollowService.fetchFollowCount(id);
       const followingCount = Result.mapOr(0)(
@@ -543,7 +543,7 @@ export class AccountController {
     }
 
     return Result.ok(
-      [...accounts.values()].map((v) => {
+      accounts.map((v) => {
         const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
         const { following, followers } = followCounts.get(v.getID()) ?? {
           followers: 0,
@@ -591,16 +591,16 @@ export class AccountController {
       return accountsRes;
     }
     const accounts = Result.unwrap(accountsRes);
-    const profileImagesRes = await this.#fetchProfileImages([
-      ...accounts.keys(),
-    ]);
+    // Note: remove duplicated accounts
+    const accountIDs = new Set(accounts.map((v) => v.getID()));
+    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
     if (Result.isErr(profileImagesRes)) {
       return profileImagesRes;
     }
     const profileImages = Result.unwrap(profileImagesRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
-    for (const id of accounts.keys()) {
+    for (const id of accountIDs) {
       const followCountRes =
         await this.#fetchFollowService.fetchFollowCount(id);
       const followingCount = Result.mapOr(0)(
@@ -617,7 +617,7 @@ export class AccountController {
     }
 
     return Result.ok(
-      [...accounts.values()].map((v) => {
+      accounts.map((v) => {
         const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
         const { following, followers } = followCounts.get(v.getID()) ?? {
           followers: 0,

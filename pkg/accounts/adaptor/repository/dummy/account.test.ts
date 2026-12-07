@@ -13,8 +13,6 @@ describe('InMemoryAccountRepository', () => {
       dummyInput.slice(0, 2).map((a) => a.getID()),
     );
     expect(Result.isOk(result)).toBe(true);
-    expect(Result.unwrap(result)).toStrictEqual(
-      new Map(dummyInput.slice(0, 2).map((a) => [a.getID(), a])),
-    );
+    expect(Result.unwrap(result)).toStrictEqual([dummyInput[0], dummyInput[1]]);
   });
 });

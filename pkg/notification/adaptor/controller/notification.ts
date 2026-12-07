@@ -75,7 +75,9 @@ export class NotificationController {
     if (Result.isErr(accountsRes)) {
       return accountsRes;
     }
-    const accounts = Result.unwrap(accountsRes);
+    const accounts = new Map(
+      Result.unwrap(accountsRes).map((v) => [v.getID(), v]),
+    );
 
     const avatarRes = await this.#accountModule.fetchAccountAvatarHeaders(
       notifications.map((v) => v.getActorID()),

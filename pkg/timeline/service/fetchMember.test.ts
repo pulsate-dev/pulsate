@@ -24,7 +24,7 @@ describe('FetchListMemberService', () => {
   it('should fetch list members', async () => {
     vi.spyOn(dummyAccountModuleFacade, 'fetchAccounts').mockImplementation(
       async () => {
-        return Result.ok(new Map(dummyAccounts.map((v) => [v.getID(), v])));
+        return Result.ok(dummyAccounts);
       },
     );
 
