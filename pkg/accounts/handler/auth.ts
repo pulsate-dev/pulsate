@@ -12,9 +12,7 @@ export const authHandlers = new OpenAPIHono<{
 }>();
 
 authHandlers.openapi(LoginRoute, async (c) => {
-  const { email, passphrase } = c.req.valid('json');
-
-  const res = await controller.login(email, passphrase);
+  const res = await controller.login(c.req.valid('json'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res), {
       400: { FAILED_TO_LOGIN: AccountNotFoundError },

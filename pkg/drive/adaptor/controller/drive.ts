@@ -12,13 +12,11 @@ export class DriveController {
   }
 
   async getMediaByAuthorId(
-    authorId: string,
+    authorId: AccountID,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetDriveMediaResponseSchema>>
   > {
-    const res = await this.#fetchService.fetchMediaByAuthorID(
-      authorId as AccountID,
-    );
+    const res = await this.#fetchService.fetchMediaByAuthorID(authorId);
     if (Result.isErr(res)) {
       return res;
     }

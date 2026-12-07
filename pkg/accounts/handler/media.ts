@@ -25,11 +25,13 @@ mediaHandlers[SetAccountAvatarRoute.method](
 );
 
 mediaHandlers.openapi(SetAccountAvatarRoute, async (c) => {
-  const { name } = c.req.valid('param');
-  const { medium_id } = c.req.valid('json');
   const actorID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.setAvatar(name, actorID, medium_id);
+  const res = await controller.setAvatar(
+    actorID,
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -43,10 +45,9 @@ mediaHandlers[UnsetAccountAvatarRoute.method](
 );
 
 mediaHandlers.openapi(UnsetAccountAvatarRoute, async (c) => {
-  const { name } = c.req.valid('param');
   const actorID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.unsetAvatar(name, actorID);
+  const res = await controller.unsetAvatar(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -60,11 +61,13 @@ mediaHandlers[SetAccountHeaderRoute.method](
 );
 
 mediaHandlers.openapi(SetAccountHeaderRoute, async (c) => {
-  const { name } = c.req.valid('param');
-  const { medium_id } = c.req.valid('json');
   const actorID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.setHeader(name, actorID, medium_id);
+  const res = await controller.setHeader(
+    actorID,
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -79,9 +82,8 @@ mediaHandlers[UnsetAccountHeaderRoute.method](
 
 mediaHandlers.openapi(UnsetAccountHeaderRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
-  const { name } = c.req.valid('param');
 
-  const res = await controller.unsetHeader(name, actorID);
+  const res = await controller.unsetHeader(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }

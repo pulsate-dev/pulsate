@@ -6,7 +6,10 @@ import type { NoteID } from '../../model/note.ts';
 import type { CreateBookmarkService } from '../../service/createBookmark.ts';
 import type { DeleteBookmarkService } from '../../service/deleteBookmark.ts';
 import type { FetchService } from '../../service/fetch.ts';
-import type { CreateBookmarkResponseSchema } from '../validator/schema.ts';
+import type {
+  CreateBookmarkResponseSchema,
+  NoteIDParamsSchema,
+} from '../validator/schema.ts';
 
 export class BookmarkController {
   readonly #createBookmarkService: CreateBookmarkService;
@@ -23,14 +26,14 @@ export class BookmarkController {
   }
 
   async createBookmark(
-    noteID: string,
-    accountID: string,
+    accountID: AccountID,
+    { id }: z.infer<typeof NoteIDParamsSchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof CreateBookmarkResponseSchema>>
   > {
     const bookmarkRes = await this.#createBookmarkService.handle(
-      noteID as NoteID,
-      accountID as AccountID,
+      id as NoteID,
+      accountID,
     );
     if (Result.isErr(bookmarkRes)) {
       return bookmarkRes;
@@ -68,12 +71,12 @@ export class BookmarkController {
   }
 
   async deleteBookmark(
-    noteID: string,
-    accountID: string,
+    accountID: AccountID,
+    { id }: z.infer<typeof NoteIDParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#deleteBookmarkService.handle(
-      noteID as NoteID,
-      accountID as AccountID,
+      id as NoteID,
+      accountID,
     );
 
     return Result.map(() => undefined)(res);

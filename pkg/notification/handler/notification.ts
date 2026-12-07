@@ -35,12 +35,11 @@ notification[GetNotificationsRoute.method](
 );
 notification.openapi(GetNotificationsRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
-  const { limit, after_id } = c.req.valid('query');
 
-  const res = await notificationController.fetchNotifications(actorID, {
-    limit,
-    afterID: after_id,
-  });
+  const res = await notificationController.fetchNotifications(
+    actorID,
+    c.req.valid('query'),
+  );
   if (Result.isErr(res)) {
     return toNotificationErrorResponse(c, Result.unwrapErr(res));
   }
@@ -54,9 +53,11 @@ notification[PostMakeAsReadNotificationRoute.method](
 );
 notification.openapi(PostMakeAsReadNotificationRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
-  const { id } = c.req.valid('param');
 
-  const res = await notificationController.markAsRead(id, actorID);
+  const res = await notificationController.markAsRead(
+    actorID,
+    c.req.valid('param'),
+  );
   if (Result.isErr(res)) {
     return toNotificationErrorResponse(c, Result.unwrapErr(res));
   }

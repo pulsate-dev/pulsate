@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Option, Result } from '@mikuroxina/mini-fn';
-import type { AccountID } from '../../accounts/model/account.ts';
 import type { AuthMiddlewareVariable } from '../../adaptors/authenticateMiddleware.ts';
+import { principalFromAccountID } from '../../internal/policy/principal.ts';
 import { AuthMiddleware, controller } from '../deps.ts';
 import {
   AppendListMemberRoute,
@@ -40,14 +40,7 @@ timeline[GetHomeTimelineRoute.method](
 );
 timeline.openapi(GetHomeTimelineRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
-  const { has_attachment, no_nsfw, before_id, after_id } = c.req.valid('query');
-  const res = await controller.getHomeTimeline(
-    actorID,
-    has_attachment,
-    no_nsfw,
-    before_id,
-    after_id,
-  );
+  const res = await controller.getHomeTimeline(actorID, c.req.valid('query'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -61,16 +54,11 @@ timeline[GetAccountTimelineRoute.method](
 );
 timeline.openapi(GetAccountTimelineRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
-  const { id } = c.req.param();
-  const { has_attachment, no_nsfw, before_id, after_id } = c.req.valid('query');
 
   const res = await controller.getAccountTimeline(
-    id,
     actorID,
-    has_attachment,
-    no_nsfw,
-    before_id,
-    after_id,
+    c.req.valid('param'),
+    c.req.valid('query'),
   );
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
@@ -84,15 +72,9 @@ timeline[GetListTimelineRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(GetListTimelineRoute, async (c) => {
-  const { id } = c.req.param();
-  const { has_attachment, no_nsfw, before_id, after_id } = c.req.valid('query');
-
   const res = await controller.getListTimeline(
-    id,
-    has_attachment,
-    no_nsfw,
-    before_id,
-    after_id,
+    c.req.valid('param'),
+    c.req.valid('query'),
   );
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
@@ -106,11 +88,9 @@ timeline[CreateListRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(CreateListRoute, async (c) => {
-  // NOTE: `public` is a reserved keyword
-  const req = c.req.valid('json');
   const ownerID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.createList(req.title, req.public, ownerID);
+  const res = await controller.createList(ownerID, c.req.valid('json'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -123,10 +103,10 @@ timeline[EditListRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(EditListRoute, async (c) => {
-  const { id } = c.req.valid('param');
-  const req = c.req.valid('json');
-
-  const res = await controller.editList(id, req);
+  const res = await controller.editList(
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
 
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
@@ -142,8 +122,7 @@ timeline[FetchListRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(FetchListRoute, async (c) => {
-  const { id } = c.req.valid('param');
-  const res = await controller.fetchList(id);
+  const res = await controller.fetchList(c.req.valid('param'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -156,9 +135,7 @@ timeline[DeleteListRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(DeleteListRoute, async (c) => {
-  const { id } = c.req.valid('param');
-
-  const res = await controller.deleteList(id);
+  const res = await controller.deleteList(c.req.valid('param'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -171,9 +148,7 @@ timeline[GetListMemberRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(GetListMemberRoute, async (c) => {
-  const { id } = c.req.param();
-
-  const res = await controller.getListMembers(id);
+  const res = await controller.getListMembers(c.req.valid('param'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -188,10 +163,12 @@ timeline[AppendListMemberRoute.method](
 );
 timeline.openapi(AppendListMemberRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
-  const { id } = c.req.valid('param');
-  const { account_id } = c.req.valid('json');
 
-  const res = await controller.appendListMember(id, account_id, actorID);
+  const res = await controller.appendListMember(
+    actorID,
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -204,10 +181,12 @@ timeline[DeleteListMemberRoute.method](
 );
 timeline.openapi(DeleteListMemberRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
-  const { id } = c.req.valid('param');
-  const { account_id } = c.req.valid('json');
 
-  const res = await controller.removeListMember(id, account_id, actorID);
+  const res = await controller.removeListMember(
+    actorID,
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -220,13 +199,9 @@ timeline[GetBookmarkTimelineRoute.method](
 );
 timeline.openapi(GetBookmarkTimelineRoute, async (c) => {
   const accountID = Option.unwrap(c.get('accountID'));
-  const { has_attachment, no_nsfw, before_id, after_id } = c.req.valid('query');
   const res = await controller.getBookmarkTimeline(
     accountID,
-    has_attachment,
-    no_nsfw,
-    before_id,
-    after_id,
+    c.req.valid('query'),
   );
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
@@ -254,14 +229,10 @@ timeline[GetPublicTimelineRoute.method](
   AuthMiddleware.handle({ forceAuthorized: false }),
 );
 timeline.openapi(GetPublicTimelineRoute, async (c) => {
-  const accountId = c.get('accountID') as Option.Option<AccountID>;
-  const { has_attachment, no_nsfw, before_id, after_id } = c.req.valid('query');
+  const principal = principalFromAccountID(c.get('accountID'));
   const res = await controller.getPublicTimeline(
-    accountId,
-    has_attachment,
-    no_nsfw,
-    before_id,
-    after_id,
+    principal,
+    c.req.valid('query'),
   );
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));

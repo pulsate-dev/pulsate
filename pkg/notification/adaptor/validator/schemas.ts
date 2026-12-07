@@ -52,3 +52,18 @@ export const notificationSchema = z.union([
 ]);
 
 export const GetNotificationsResponseSchema = z.array(notificationSchema);
+
+export const GetNotificationsQuerySchema = z.object({
+  limit: z.coerce.number().min(1).max(50).default(30).optional(),
+  after_id: z.string().optional().openapi({
+    description:
+      'Return notes after this notification ID. Specified notification is not included.',
+  }),
+  include_read: z.coerce.boolean().default(false).optional(),
+});
+
+export const NotificationIDParamsSchema = z.object({
+  id: z.string().openapi({
+    description: 'Notification ID',
+  }),
+});

@@ -30,6 +30,7 @@ import {
   CreateReactionRequestSchema,
   CreateReactionResponseSchema,
   GetNoteResponseSchema,
+  NoteIDParamsSchema,
   RenoteRequestSchema,
   RenoteResponseSchema,
 } from './adaptor/validator/schema.ts';
@@ -37,14 +38,6 @@ import {
 const noteInternalErrorSchema = z
   .object({ error: NoteInternal })
   .openapi({ description: 'Internal Error' });
-
-const noteIDParams = () =>
-  z.object({
-    id: z.string().openapi({
-      description: 'Note ID',
-      example: '1',
-    }),
-  });
 
 export const CreateNoteRoute = createRoute({
   method: 'post',
@@ -112,7 +105,7 @@ export const GetNoteRoute = createRoute({
   tags: ['notes'],
   path: '/v0/notes/:id',
   request: {
-    params: noteIDParams(),
+    params: NoteIDParamsSchema,
   },
   responses: {
     200: okResponse(GetNoteResponseSchema),
@@ -127,7 +120,7 @@ export const RenoteRoute = createRoute({
   path: '/v0/notes/:id/renote',
   security: bearerAuth(),
   request: {
-    params: noteIDParams(),
+    params: NoteIDParamsSchema,
     body: jsonBody(RenoteRequestSchema),
   },
   responses: {
@@ -189,7 +182,7 @@ export const CreateReactionRoute = createRoute({
   path: '/v0/notes/:id/reaction',
   security: bearerAuth(),
   request: {
-    params: noteIDParams(),
+    params: NoteIDParamsSchema,
     body: jsonBody(CreateReactionRequestSchema),
   },
   responses: {
@@ -218,7 +211,7 @@ export const DeleteReactionRoute = createRoute({
   path: '/v0/notes/:id/reaction',
   security: bearerAuth(),
   request: {
-    params: noteIDParams(),
+    params: NoteIDParamsSchema,
   },
   responses: {
     204: noContentResponse('OK'),
@@ -233,7 +226,7 @@ export const CreateBookmarkRoute = createRoute({
   path: '/v0/notes/:id/bookmark',
   security: bearerAuth(),
   request: {
-    params: noteIDParams(),
+    params: NoteIDParamsSchema,
   },
   responses: {
     200: okResponse(CreateBookmarkResponseSchema),
@@ -248,7 +241,7 @@ export const DeleteBookmarkRoute = createRoute({
   path: '/v0/notes/:id/bookmark',
   security: bearerAuth(),
   request: {
-    params: noteIDParams(),
+    params: NoteIDParamsSchema,
   },
   responses: {
     204: noContentResponse('OK'),

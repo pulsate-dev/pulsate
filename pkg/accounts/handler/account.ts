@@ -35,9 +35,7 @@ export const accountHandlers = new OpenAPIHono<{
 accountHandlers.post('/accounts', CaptchaMiddleware.handle());
 
 accountHandlers.openapi(CreateAccountRoute, async (c) => {
-  const { name, email, passphrase } = c.req.valid('json');
-
-  const res = await controller.createAccount(name, email, passphrase);
+  const res = await controller.createAccount(c.req.valid('json'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -52,18 +50,11 @@ accountHandlers[UpdateAccountRoute.method](
 
 accountHandlers.openapi(UpdateAccountRoute, async (c) => {
   const actorName = Option.unwrap(c.get('accountName'));
-  const name = c.req.param('name');
-  const { email, passphrase, bio, nickname } = c.req.valid('json');
 
   const res = await controller.updateAccount(
-    name,
-    {
-      email: email,
-      passphrase: passphrase,
-      bio: bio,
-      nickname: nickname,
-    },
     actorName,
+    c.req.valid('param'),
+    c.req.valid('json'),
   );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
@@ -78,10 +69,9 @@ accountHandlers[FreezeAccountRoute.method](
 );
 
 accountHandlers.openapi(FreezeAccountRoute, async (c) => {
-  const targetName = c.req.param('name');
-  const actor = Option.unwrap(c.get('accountName'));
+  const actorName = Option.unwrap(c.get('accountName'));
 
-  const res = await controller.freezeAccount(targetName, actor);
+  const res = await controller.freezeAccount(actorName, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -95,10 +85,9 @@ accountHandlers[UnFreezeAccountRoute.method](
 );
 
 accountHandlers.openapi(UnFreezeAccountRoute, async (c) => {
-  const targetName = c.req.param('name');
-  const actor = Option.unwrap(c.get('accountName'));
+  const actorName = Option.unwrap(c.get('accountName'));
 
-  const res = await controller.unFreezeAccount(targetName, actor);
+  const res = await controller.unFreezeAccount(actorName, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -107,10 +96,10 @@ accountHandlers.openapi(UnFreezeAccountRoute, async (c) => {
 });
 
 accountHandlers.openapi(VerifyEmailRoute, async (c) => {
-  const name = c.req.param('name');
-  const { token } = c.req.valid('json');
-
-  const res = await controller.verifyEmail(name, token);
+  const res = await controller.verifyEmail(
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -124,10 +113,10 @@ accountHandlers[GetAccountRoute.method](
 );
 
 accountHandlers.openapi(GetAccountRoute, async (c) => {
-  const { identifier } = c.req.valid('param');
+  const params = c.req.valid('param');
 
-  if (identifier.includes('@')) {
-    const res = await controller.getAccountByName(identifier);
+  if (params.identifier.includes('@')) {
+    const res = await controller.getAccountByName(params);
     if (Result.isErr(res)) {
       return toAccountErrorResponse(c, Result.unwrapErr(res));
     }
@@ -148,7 +137,7 @@ accountHandlers.openapi(GetAccountRoute, async (c) => {
     );
   }
 
-  const res = await controller.getAccount(identifier);
+  const res = await controller.getAccount(params);
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -170,9 +159,7 @@ accountHandlers.openapi(GetAccountRoute, async (c) => {
 });
 
 accountHandlers.openapi(ResendVerificationEmailRoute, async (c) => {
-  const name = c.req.param('name');
-
-  const res = await controller.resendVerificationEmail(name);
+  const res = await controller.resendVerificationEmail(c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -181,8 +168,7 @@ accountHandlers.openapi(ResendVerificationEmailRoute, async (c) => {
 });
 
 accountHandlers.openapi(GetAccountFollowingRoute, async (c) => {
-  const id = c.req.param('id');
-  const res = await controller.fetchFollowing(id);
+  const res = await controller.fetchFollowing(c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -206,8 +192,7 @@ accountHandlers.openapi(GetAccountFollowingRoute, async (c) => {
 });
 
 accountHandlers.openapi(GetAccountFollowerRoute, async (c) => {
-  const id = c.req.param('id');
-  const res = await controller.fetchFollower(id);
+  const res = await controller.fetchFollower(c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -236,12 +221,11 @@ accountHandlers[GetAccountRelationshipsRoute.method](
 );
 
 accountHandlers.openapi(GetAccountRelationshipsRoute, async (c) => {
-  const targetAccountID = c.req.param('id');
-  const fromAccountID = Option.unwrap(c.get('accountID'));
+  const actorID = Option.unwrap(c.get('accountID'));
 
   const res = await controller.getAccountRelationships(
-    targetAccountID,
-    fromAccountID,
+    actorID,
+    c.req.valid('param'),
   );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));

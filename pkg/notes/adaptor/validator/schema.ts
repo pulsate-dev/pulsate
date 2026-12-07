@@ -306,3 +306,10 @@ export const CreateBookmarkResponseSchema = z.object({
     description: 'Note Attachment Media',
   }),
 });
+
+export const NoteIDParamsSchema = z.object({
+  id: z.string().openapi({
+    description: 'Note ID',
+    example: '1',
+  }),
+});

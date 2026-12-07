@@ -1,11 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Option, Result } from '@mikuroxina/mini-fn';
-import type { AccountID } from '../../accounts/model/account.ts';
 import {
   AuthenticateMiddlewareService,
   type AuthMiddlewareVariable,
 } from '../../adaptors/authenticateMiddleware.ts';
-import type { Principal } from '../../internal/policy/principal.ts';
+import { principalFromAccountID } from '../../internal/policy/principal.ts';
 import {
   bookmarkController,
   noteController,
@@ -45,17 +44,9 @@ noteHandlers[CreateNoteRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 noteHandlers.openapi(CreateNoteRoute, async (c) => {
-  const { content, visibility, contents_warning_comment, attachment_file_ids } =
-    c.req.valid('json');
   const accountID = Option.unwrap(c.get('accountID'));
 
-  const res = await noteController.createNote({
-    authorID: accountID,
-    content,
-    visibility,
-    contentsWarningComment: contents_warning_comment,
-    attachmentFileID: attachment_file_ids,
-  });
+  const res = await noteController.createNote(accountID, c.req.valid('json'));
   if (Result.isErr(res)) {
     return toNoteErrorResponse(c, Result.unwrapErr(res));
   }
@@ -68,14 +59,10 @@ noteHandlers[GetNoteRoute.method](
   AuthMiddleware.handle({ forceAuthorized: false }),
 );
 noteHandlers.openapi(GetNoteRoute, async (c) => {
-  const { id } = c.req.param();
   // NOTE: Invalid tokens are rejected by the middleware, so a missing account ID here means an anonymous request.
-  const principal: Principal<AccountID> = Option.mapOr<Principal<AccountID>>({
-    kind: 'anonymous',
-  })((accountId: AccountID) => ({ kind: 'account', accountId }))(
-    c.get('accountID') as Option.Option<AccountID>,
-  );
-  const res = await noteController.getNoteByID(id, principal);
+  const principal = principalFromAccountID(c.get('accountID'));
+
+  const res = await noteController.getNoteByID(principal, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toNoteErrorResponse(c, Result.unwrapErr(res));
   }
@@ -88,18 +75,13 @@ noteHandlers[RenoteRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 noteHandlers.openapi(RenoteRoute, async (c) => {
-  const { id } = c.req.param();
-  const req = c.req.valid('json');
   const authorID = Option.unwrap(c.get('accountID'));
 
-  const res = await noteController.renote({
-    originalNoteID: id,
-    content: req.content,
-    contentsWarningComment: req.contents_warning_comment,
-    authorID: authorID,
-    visibility: req.visibility,
-    attachmentFileID: req.attachment_file_ids,
-  });
+  const res = await noteController.renote(
+    authorID,
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
 
   if (Result.isErr(res)) {
     return toNoteErrorResponse(c, Result.unwrapErr(res));
@@ -113,11 +95,13 @@ noteHandlers[CreateReactionRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 noteHandlers.openapi(CreateReactionRoute, async (c) => {
-  const { id } = c.req.valid('param');
-  const req = c.req.valid('json');
   const accountID = Option.unwrap(c.get('accountID'));
 
-  const res = await reactionController.create(id, accountID, req.emoji);
+  const res = await reactionController.create(
+    accountID,
+    c.req.valid('param'),
+    c.req.valid('json'),
+  );
   if (Result.isErr(res)) {
     return toNoteErrorResponse(c, Result.unwrapErr(res));
   }
@@ -130,10 +114,9 @@ noteHandlers[DeleteReactionRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 noteHandlers.openapi(DeleteReactionRoute, async (c) => {
-  const { id } = c.req.valid('param');
   const accountID = Option.unwrap(c.get('accountID'));
 
-  const res = await reactionController.delete(id, accountID);
+  const res = await reactionController.delete(accountID, c.req.valid('param'));
 
   if (Result.isErr(res)) {
     return toNoteErrorResponse(c, Result.unwrapErr(res));
@@ -147,10 +130,12 @@ noteHandlers[CreateBookmarkRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 noteHandlers.openapi(CreateBookmarkRoute, async (c) => {
-  const { id: noteID } = c.req.valid('param');
   const accountID = Option.unwrap(c.get('accountID'));
 
-  const res = await bookmarkController.createBookmark(noteID, accountID);
+  const res = await bookmarkController.createBookmark(
+    accountID,
+    c.req.valid('param'),
+  );
 
   if (Result.isErr(res)) {
     return toNoteErrorResponse(c, Result.unwrapErr(res));
@@ -164,10 +149,12 @@ noteHandlers[DeleteBookmarkRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 noteHandlers.openapi(DeleteBookmarkRoute, async (c) => {
-  const { id: noteID } = c.req.valid('param');
   const accountID = Option.unwrap(c.get('accountID'));
 
-  const res = await bookmarkController.deleteBookmark(noteID, accountID);
+  const res = await bookmarkController.deleteBookmark(
+    accountID,
+    c.req.valid('param'),
+  );
 
   if (Result.isErr(res)) {
     return toNoteErrorResponse(c, Result.unwrapErr(res));

@@ -5,6 +5,7 @@ import type { Account, AccountID } from '../../../accounts/model/account.ts';
 import type { Medium } from '../../../drive/model/medium.ts';
 import type { AccountModuleFacade } from '../../../intermodule/account.ts';
 import type { NoteModuleFacade } from '../../../intermodule/note.ts';
+import type { Principal } from '../../../internal/policy/principal.ts';
 import type { Note, NoteID } from '../../../notes/model/note.ts';
 import type { Reaction } from '../../../notes/model/reaction.ts';
 import {
@@ -26,6 +27,8 @@ import type { ListTimelineService } from '../../service/list.ts';
 import type { PublicTimelineService } from '../../service/public.ts';
 import type { RemoveListMemberService } from '../../service/removeMember.ts';
 import type {
+  AccountTimelineParamsSchema,
+  CreateListRequestSchema,
   CreateListResponseSchema,
   EditListRequestSchema,
   EditListResponseSchema,
@@ -36,6 +39,9 @@ import type {
   GetListMemberResponseSchema,
   GetListTimelineResponseSchema,
   GetPublicTimelineResponseSchema,
+  ListIDParamsSchema,
+  ListMemberRequestSchema,
+  TimelineFilterQuerySchema,
 } from '../validator/timeline.ts';
 
 export class TimelineController {
@@ -183,23 +189,17 @@ export class TimelineController {
   }
 
   async getHomeTimeline(
-    actorID: string,
-    hasAttachment: boolean,
-    noNsfw: boolean,
-    beforeId?: string,
-    afterId?: string,
+    actorID: AccountID,
+    query: z.infer<typeof TimelineFilterQuerySchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetHomeTimelineResponseSchema>>
   > {
-    const res = await this.#homeTimeline.fetchHomeTimeline(
-      actorID as AccountID,
-      {
-        hasAttachment,
-        noNsfw,
-        beforeId: beforeId as NoteID | undefined,
-        afterId: afterId as NoteID | undefined,
-      },
-    );
+    const res = await this.#homeTimeline.fetchHomeTimeline(actorID, {
+      hasAttachment: query.has_attachment,
+      noNsfw: query.no_nsfw,
+      beforeId: query.before_id as NoteID | undefined,
+      afterId: query.after_id as NoteID | undefined,
+    });
     if (Result.isErr(res)) {
       return res;
     }
@@ -215,7 +215,7 @@ export class TimelineController {
     // Check renoted status for all notes
     const noteIDs = noteAdditionalData.map((v) => v.note.getID());
     const renotedStatuses = await this.#noteModule.fetchRenoteStatus(
-      actorID as AccountID,
+      actorID,
       noteIDs,
     );
 
@@ -264,25 +264,19 @@ export class TimelineController {
   }
 
   async getAccountTimeline(
-    targetId: string,
-    fromId: string,
-    hasAttachment: boolean,
-    noNsfw: boolean,
-    beforeId?: string,
-    afterID?: string,
+    actorID: AccountID,
+    { id }: z.infer<typeof AccountTimelineParamsSchema>,
+    query: z.infer<typeof TimelineFilterQuerySchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetAccountTimelineResponseSchema>>
   > {
-    const res = await this.#accountTimelineService.handle(
-      targetId as AccountID,
-      {
-        id: fromId as AccountID,
-        hasAttachment,
-        noNsfw,
-        beforeId: beforeId as NoteID,
-        afterId: afterID as NoteID,
-      },
-    );
+    const res = await this.#accountTimelineService.handle(id as AccountID, {
+      id: actorID,
+      hasAttachment: query.has_attachment,
+      noNsfw: query.no_nsfw,
+      beforeId: query.before_id as NoteID,
+      afterId: query.after_id as NoteID,
+    });
     if (Result.isErr(res)) {
       return res;
     }
@@ -297,7 +291,7 @@ export class TimelineController {
     // Check renoted status for all notes
     const noteIDs = noteAdditionalData.map((v) => v.note.getID());
     const renotedStatuses = await this.#noteModule.fetchRenoteStatus(
-      fromId as AccountID,
+      actorID,
       noteIDs,
     );
 
@@ -346,19 +340,16 @@ export class TimelineController {
   }
 
   async getListTimeline(
-    listID: string,
-    hasAttachment: boolean,
-    noNsfw: boolean,
-    beforeId?: string,
-    afterID?: string,
+    { id }: z.infer<typeof ListIDParamsSchema>,
+    query: z.infer<typeof TimelineFilterQuerySchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetListTimelineResponseSchema>>
   > {
-    const notesRes = await this.#listTimelineService.handle(listID as ListID, {
-      hasAttachment,
-      noNsfw,
-      beforeId: beforeId as NoteID,
-      afterId: afterID as NoteID,
+    const notesRes = await this.#listTimelineService.handle(id as ListID, {
+      hasAttachment: query.has_attachment,
+      noNsfw: query.no_nsfw,
+      beforeId: query.before_id as NoteID,
+      afterId: query.after_id as NoteID,
     });
     if (Result.isErr(notesRes)) {
       return notesRes;
@@ -416,14 +407,13 @@ export class TimelineController {
   }
 
   async createList(
-    title: string,
-    isPublic: boolean,
-    ownerId: string,
+    ownerID: AccountID,
+    body: z.infer<typeof CreateListRequestSchema>,
   ): Promise<Result.Result<Error, z.infer<typeof CreateListResponseSchema>>> {
     const res = await this.#createListService.handle(
-      title,
-      isPublic,
-      ownerId as AccountID,
+      body.title,
+      body.public,
+      ownerID,
     );
     if (Result.isErr(res)) {
       return res;
@@ -438,7 +428,7 @@ export class TimelineController {
   }
 
   async editList(
-    id: string,
+    { id }: z.infer<typeof ListIDParamsSchema>,
     data: z.infer<typeof EditListRequestSchema>,
   ): Promise<Result.Result<Error, z.infer<typeof EditListResponseSchema>>> {
     if (data.title) {
@@ -478,9 +468,11 @@ export class TimelineController {
     });
   }
 
-  async fetchList(
-    id: string,
-  ): Promise<Result.Result<Error, z.infer<typeof FetchListResponseSchema>>> {
+  async fetchList({
+    id,
+  }: z.infer<typeof ListIDParamsSchema>): Promise<
+    Result.Result<Error, z.infer<typeof FetchListResponseSchema>>
+  > {
     const res = await this.#fetchListService.handle(id as ListID);
     if (Result.isErr(res)) {
       return res;
@@ -495,13 +487,15 @@ export class TimelineController {
     });
   }
 
-  async deleteList(id: string): Promise<Result.Result<Error, void>> {
+  async deleteList({
+    id,
+  }: z.infer<typeof ListIDParamsSchema>): Promise<Result.Result<Error, void>> {
     return await this.#deleteListService.handle(id as ListID);
   }
 
-  async getListMembers(
-    id: string,
-  ): Promise<
+  async getListMembers({
+    id,
+  }: z.infer<typeof ListIDParamsSchema>): Promise<
     Result.Result<Error, z.infer<typeof GetListMemberResponseSchema>>
   > {
     const accounts = await this.#fetchMemberService.handle(id as ListID);
@@ -524,46 +518,43 @@ export class TimelineController {
   }
 
   async appendListMember(
-    listID: string,
-    memberID: string,
-    actorID: string,
+    actorID: AccountID,
+    { id }: z.infer<typeof ListIDParamsSchema>,
+    { account_id }: z.infer<typeof ListMemberRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     return this.#appendListMemberService.handle(
-      listID as ListID,
-      memberID as AccountID,
-      actorID as AccountID,
+      id as ListID,
+      account_id as AccountID,
+      actorID,
     );
   }
 
   async removeListMember(
-    listID: string,
-    memberID: string,
-    actorID: string,
+    actorID: AccountID,
+    { id }: z.infer<typeof ListIDParamsSchema>,
+    { account_id }: z.infer<typeof ListMemberRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     return this.#removeListMemberService.handle(
-      listID as ListID,
-      memberID as AccountID,
-      actorID as AccountID,
+      id as ListID,
+      account_id as AccountID,
+      actorID,
     );
   }
 
   async getBookmarkTimeline(
-    accountID: string,
-    hasAttachment: boolean,
-    noNsfw: boolean,
-    beforeId?: string,
-    afterId?: string,
+    accountID: AccountID,
+    query: z.infer<typeof TimelineFilterQuerySchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetAccountTimelineResponseSchema>>
   > {
     const res =
       await this.#fetchBookmarkTimelineService.fetchBookmarkByAccountID(
-        accountID as AccountID,
+        accountID,
         {
-          hasAttachment,
-          noNsfw,
-          beforeId: beforeId as NoteID,
-          afterId: afterId as NoteID,
+          hasAttachment: query.has_attachment,
+          noNsfw: query.no_nsfw,
+          beforeId: query.before_id as NoteID,
+          afterId: query.after_id as NoteID,
         },
       );
     if (Result.isErr(res)) {
@@ -589,7 +580,7 @@ export class TimelineController {
     // Check renoted status for all notes
     const noteIDsToCheck = noteAdditionalData.map((v) => v.note.getID());
     const renotedStatuses = await this.#noteModule.fetchRenoteStatus(
-      accountID as AccountID,
+      accountID,
       noteIDsToCheck,
     );
 
@@ -636,13 +627,12 @@ export class TimelineController {
   }
 
   async getConversations(
-    accountID: string,
+    accountID: AccountID,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetConversationsResponseSchema>>
   > {
-    const res = await this.#fetchConversationService.fetchConversation(
-      accountID as AccountID,
-    );
+    const res =
+      await this.#fetchConversationService.fetchConversation(accountID);
     if (Result.isErr(res)) {
       return res;
     }
@@ -690,19 +680,16 @@ export class TimelineController {
   }
 
   async getPublicTimeline(
-    accountID: Option.Option<AccountID>,
-    hasAttachment: boolean,
-    noNsfw: boolean,
-    beforeId?: string,
-    afterId?: string,
+    principal: Principal<AccountID>,
+    query: z.infer<typeof TimelineFilterQuerySchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetPublicTimelineResponseSchema>>
   > {
     const res = await this.#publicTimelineService.fetchPublicTimeline({
-      hasAttachment,
-      noNsfw,
-      beforeId: beforeId as NoteID | undefined,
-      afterId: afterId as NoteID | undefined,
+      hasAttachment: query.has_attachment,
+      noNsfw: query.no_nsfw,
+      beforeId: query.before_id as NoteID | undefined,
+      afterId: query.after_id as NoteID | undefined,
     });
     if (Result.isErr(res)) {
       return res;
@@ -716,12 +703,13 @@ export class TimelineController {
     const noteAdditionalData = Result.unwrap(noteAdditionalDataRes);
 
     // Check renoted status if user is logged in
-    const renotedStatuses: RenoteStatus[] = Option.isSome(accountID)
-      ? await this.#noteModule.fetchRenoteStatus(
-          Option.unwrap(accountID),
-          noteAdditionalData.map((v) => v.note.getID()),
-        )
-      : [];
+    const renotedStatuses: RenoteStatus[] =
+      principal.kind === 'account'
+        ? await this.#noteModule.fetchRenoteStatus(
+            principal.accountId,
+            noteAdditionalData.map((v) => v.note.getID()),
+          )
+        : [];
 
     const result = noteAdditionalData.map((v) => {
       return {

@@ -27,15 +27,15 @@ sessionHandlers[RevokeAllSessionsRoute.method](
 
 // The middleware guarantees `sid` for authorized requests; this narrows the Option types.
 const currentSession = (
-  accountID: Option.Option<string>,
-  sessionID: Option.Option<string>,
+  accountID: Option.Option<AccountID>,
+  sessionID: Option.Option<SessionID>,
 ): Option.Option<{ accountID: AccountID; sessionID: SessionID }> => {
   if (Option.isNone(accountID) || Option.isNone(sessionID)) {
     return Option.none();
   }
   return Option.some({
-    accountID: Option.unwrap(accountID) as AccountID,
-    sessionID: Option.unwrap(sessionID) as SessionID,
+    accountID: Option.unwrap(accountID),
+    sessionID: Option.unwrap(sessionID),
   });
 };
 
@@ -44,13 +44,10 @@ sessionHandlers.openapi(RevokeSessionRoute, async (c) => {
   if (Option.isNone(current)) {
     return c.json({ error: 'UNAUTHORIZED' as const }, 401);
   }
-  const { accountID, sessionID } = Option.unwrap(current);
-  const { sid } = c.req.valid('param');
 
   const res = await controller.revokeSession(
-    accountID,
-    sessionID,
-    sid as SessionID,
+    Option.unwrap(current),
+    c.req.valid('param'),
   );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
@@ -64,9 +61,8 @@ sessionHandlers.openapi(RevokeAllSessionsRoute, async (c) => {
   if (Option.isNone(current)) {
     return c.json({ error: 'UNAUTHORIZED' as const }, 401);
   }
-  const { accountID, sessionID } = Option.unwrap(current);
 
-  const res = await controller.revokeAllSessions(accountID, sessionID);
+  const res = await controller.revokeAllSessions(Option.unwrap(current));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }

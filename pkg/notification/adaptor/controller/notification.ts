@@ -11,11 +11,12 @@ import type {
   Notification,
   NotificationID,
 } from '../../model/notificationBase.ts';
-import type { NotificationCursor } from '../../model/repository/notification.ts';
 import type { FetchNotificationService } from '../../service/fetch.ts';
 import type { MarkAsReadNotificationService } from '../../service/markAsRead.ts';
 import type {
+  GetNotificationsQuerySchema,
   GetNotificationsResponseSchema,
+  NotificationIDParamsSchema,
   notificationBaseSchema,
   notificationSchema,
 } from '../validator/schemas.ts';
@@ -36,12 +37,12 @@ export class NotificationController {
   }
 
   async markAsRead(
-    id: string,
-    actorID: string,
+    actorID: AccountID,
+    { id }: z.infer<typeof NotificationIDParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#markAsReadService.handle(
       id as NotificationID,
-      actorID as AccountID,
+      actorID,
     );
     if (Result.isErr(res)) {
       return res;
@@ -51,41 +52,18 @@ export class NotificationController {
   }
 
   async fetchNotifications(
-    actorID: string,
-    options: { limit?: number; afterID?: string; beforeID?: string } = {},
+    actorID: AccountID,
+    { limit, after_id }: z.infer<typeof GetNotificationsQuerySchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetNotificationsResponseSchema>>
   > {
-    if (options.afterID && options.beforeID) {
-      return Result.err(
-        new Error('Cannot specify both after_id and before_id'),
-      );
-    }
-
     const notificationsRes =
-      await this.#fetchNotificationService.fetchByRecipientID(
-        actorID as AccountID,
-        {
-          limit: !options.limit ? Option.none() : Option.some(options.limit),
-          cursor: ((): Option.Option<NotificationCursor> => {
-            if (!options.afterID && !options.beforeID) {
-              return Option.none();
-            }
-
-            if (options.afterID) {
-              return Option.some({
-                type: 'after',
-                id: options.afterID as NotificationID,
-              });
-            }
-
-            return Option.some({
-              type: 'before',
-              id: options.beforeID as NotificationID,
-            });
-          })(),
-        },
-      );
+      await this.#fetchNotificationService.fetchByRecipientID(actorID, {
+        limit: !limit ? Option.none() : Option.some(limit),
+        cursor: after_id
+          ? Option.some({ type: 'after', id: after_id as NotificationID })
+          : Option.none(),
+      });
     if (Result.isErr(notificationsRes)) {
       return notificationsRes;
     }
