@@ -118,15 +118,12 @@ export class TimelineController {
     if (Result.isErr(accountData)) {
       return accountData;
     }
-    const accounts = Result.unwrap(accountData);
-    const accountsMap = new Map<AccountID, Account>(
-      accounts.map((v) => [v.getID(), v]),
-    );
+    const accountsMap = Result.unwrap(accountData);
 
     const headerAvatarImagesRes =
-      await this.#accountModule.fetchAccountAvatarHeaders(
-        accounts.map((v) => v.getID()),
-      );
+      await this.#accountModule.fetchAccountAvatarHeaders([
+        ...accountsMap.keys(),
+      ]);
     if (Result.isErr(headerAvatarImagesRes)) {
       return headerAvatarImagesRes;
     }
@@ -644,7 +641,7 @@ export class TimelineController {
     if (Result.isErr(accountRes)) {
       return accountRes;
     }
-    const account = Result.unwrap(accountRes);
+    const accountsMap = Result.unwrap(accountRes);
 
     const accountProfileImagesRes =
       await this.#accountModule.fetchAccountAvatarHeaders(
@@ -654,7 +651,6 @@ export class TimelineController {
       return accountProfileImagesRes;
     }
     const accountProfileImages = Result.unwrap(accountProfileImagesRes);
-    const accountsMap = new Map(account.map((v) => [v.getID(), v]));
 
     return Result.ok(
       conversations.map((v) => {

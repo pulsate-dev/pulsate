@@ -26,7 +26,7 @@ export class FetchListMemberService {
       .addMWith('accounts', ({ memberIDs }) =>
         this.#accountModule.fetchAccounts(memberIDs),
       )
-      .finish(({ accounts }) => accounts);
+      .finish(({ accounts }) => [...accounts.values()]);
   }
 }
 

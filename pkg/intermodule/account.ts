@@ -43,6 +43,9 @@ export interface PartialAccount {
   bio: string;
 }
 
+const toURL = (medium: Medium | undefined): string =>
+  medium ? Option.unwrapOr('')(medium.getUrl()) : '';
+
 export class AccountModuleFacade {
   readonly #fetchService: FetchService;
   readonly #fetchFollowService: FetchFollowService;
@@ -66,7 +69,7 @@ export class AccountModuleFacade {
 
   async fetchAccounts(
     id: readonly AccountID[],
-  ): Promise<Result.Result<Error, Account[]>> {
+  ): Promise<Result.Result<Error, Map<AccountID, Account>>> {
     return await this.#fetchService.fetchManyAccountsByID(id);
   }
 
@@ -90,7 +93,7 @@ export class AccountModuleFacade {
     }
 
     return Result.ok(
-      Result.unwrap(accounts).map((v): PartialAccount => {
+      [...Result.unwrap(accounts).values()].map((v): PartialAccount => {
         return {
           id: v.getID(),
           name: v.getName(),
@@ -130,7 +133,7 @@ export class AccountModuleFacade {
     }
 
     return Result.ok(
-      Result.unwrap(accounts).map((v): PartialAccount => {
+      [...Result.unwrap(accounts).values()].map((v): PartialAccount => {
         return {
           id: v.getID(),
           name: v.getName(),
@@ -182,28 +185,19 @@ export class AccountModuleFacade {
       return headerRes;
     }
     const header = Result.unwrap(headerRes);
-    const res = new Map<AccountID, { avatarURL: string; headerURL: string }>();
+    const accountIDs = new Set([...avatar.keys(), ...header.keys()]);
 
-    for (const v of avatar) {
-      res.set(v.getAuthorId(), {
-        avatarURL: Option.unwrapOr('')(v.getUrl()),
-        headerURL: '',
-      });
-    }
-    for (const v of header) {
-      const headerURL = Option.unwrapOr('')(v.getUrl());
-      const avatarURL = res.get(v.getAuthorId())?.avatarURL;
-      if (avatarURL) {
-        res.set(v.getAuthorId(), {
-          avatarURL,
-          headerURL,
-        });
-        continue;
-      }
-      res.set(v.getAuthorId(), { avatarURL: '', headerURL });
-    }
-
-    return Result.ok(res);
+    return Result.ok(
+      new Map(
+        [...accountIDs].map((accountID) => [
+          accountID,
+          {
+            avatarURL: toURL(avatar.get(accountID)),
+            headerURL: toURL(header.get(accountID)),
+          },
+        ]),
+      ),
+    );
   }
 
   async fetchFollowCount(

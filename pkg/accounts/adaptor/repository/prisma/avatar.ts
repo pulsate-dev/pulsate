@@ -71,7 +71,7 @@ export class PrismaAccountAvatarRepository implements AccountAvatarRepository {
 
   async findByIDs(
     accountIDs: readonly AccountID[],
-  ): Promise<Result.Result<Error, Medium[]>> {
+  ): Promise<Result.Result<Error, Map<AccountID, Medium>>> {
     try {
       const res = await this.#prisma.accountAvatar.findMany({
         where: {
@@ -83,7 +83,11 @@ export class PrismaAccountAvatarRepository implements AccountAvatarRepository {
           medium: true,
         },
       });
-      return Result.ok(res.map((v) => this.fromPrismaData([v])));
+      return Result.ok(
+        new Map(
+          res.map((v) => [v.accountId as AccountID, this.fromPrismaData([v])]),
+        ),
+      );
     } catch (e) {
       return Result.err(parsePrismaError(e));
     }

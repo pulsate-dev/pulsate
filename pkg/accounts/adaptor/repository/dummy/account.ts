@@ -41,10 +41,12 @@ export class InMemoryAccountRepository implements AccountRepository {
 
   findManyByID(
     id: readonly AccountID[],
-  ): Promise<Result.Result<Error, Account[]>> {
+  ): Promise<Result.Result<Error, Map<AccountID, Account>>> {
     const set = new Set(id);
     const accounts = Array.from(this.#data).filter((a) => set.has(a.getID()));
-    return Promise.resolve(Result.ok(accounts));
+    return Promise.resolve(
+      Result.ok(new Map(accounts.map((a) => [a.getID(), a]))),
+    );
   }
 
   findByMail(mail: string): Promise<Option.Option<Account>> {
