@@ -76,6 +76,10 @@ export interface AccountFollowRepository {
   followCount(
     accountID: AccountID,
   ): Promise<Result.Result<Error, AccountFollowCount>>;
+  /** The result has an entry for every given ID, including accounts without follows. */
+  followCounts(
+    accountIDs: readonly AccountID[],
+  ): Promise<Result.Result<Error, Map<AccountID, AccountFollowCount>>>;
 }
 export const followRepoSymbol = Ether.newEtherSymbol<AccountFollowRepository>();
 

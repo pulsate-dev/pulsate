@@ -420,6 +420,50 @@ export class PrismaAccountFollowRepository implements AccountFollowRepository {
     }
   }
 
+  async followCounts(
+    accountIDs: readonly AccountID[],
+  ): Promise<Result.Result<Error, Map<AccountID, AccountFollowCount>>> {
+    try {
+      const followers = await this.#prisma.following.groupBy({
+        by: ['toId'],
+        where: {
+          toId: { in: accountIDs as AccountID[] },
+          deletedAt: null,
+        },
+        _count: { _all: true },
+      });
+      const following = await this.#prisma.following.groupBy({
+        by: ['fromId'],
+        where: {
+          fromId: { in: accountIDs as AccountID[] },
+          deletedAt: null,
+        },
+        _count: { _all: true },
+      });
+
+      const followersByID = new Map(
+        followers.map((v) => [v.toId, v._count._all]),
+      );
+      const followingByID = new Map(
+        following.map((v) => [v.fromId, v._count._all]),
+      );
+
+      return Result.ok(
+        new Map(
+          accountIDs.map((id) => [
+            id,
+            {
+              followers: followersByID.get(id) ?? 0,
+              following: followingByID.get(id) ?? 0,
+            },
+          ]),
+        ),
+      );
+    } catch (e) {
+      return Result.err(parsePrismaError(e));
+    }
+  }
+
   private fromPrismaArgs(args: AccountFollowPrismaArgs): AccountFollow {
     return AccountFollow.reconstruct({
       fromID: args.fromId as AccountID,

@@ -72,4 +72,20 @@ describe('FetchFollowService', () => {
       following: 1,
     });
   });
+
+  it('follow counts of multiple accounts', async () => {
+    const stranger = generateDummyAccount({ name: '@stranger@example.com' });
+
+    const countRes = await service.fetchFollowCounts([
+      user.getID(),
+      stranger.getID(),
+    ]);
+
+    expect(Result.unwrap(countRes)).toStrictEqual(
+      new Map([
+        [user.getID(), { followers: 1, following: 1 }],
+        [stranger.getID(), { followers: 0, following: 0 }],
+      ]),
+    );
+  });
 });
