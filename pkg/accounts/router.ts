@@ -48,6 +48,7 @@ import {
   ResendVerificationEmailRequestSchema,
   SessionIDParamsSchema,
   SetAccountAvatarRequestSchema,
+  SetAccountHeaderRequestSchema,
   UpdateAccountRequestSchema,
   UpdateAccountResponseSchema,
   VerifyEmailRequestSchema,
@@ -489,7 +490,7 @@ export const SetAccountHeaderRoute = createRoute({
   security: bearerAuth(),
   request: {
     params: AccountNameParamsSchema,
-    body: jsonBody(SetAccountAvatarRequestSchema),
+    body: jsonBody(SetAccountHeaderRequestSchema),
   },
   responses: {
     204: noContentResponse('No Content'),

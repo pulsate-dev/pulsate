@@ -42,6 +42,7 @@ import type {
   RefreshResponseSchema,
   SessionIDParamsSchema,
   SetAccountAvatarRequestSchema,
+  SetAccountHeaderRequestSchema,
   UpdateAccountRequestSchema,
   UpdateAccountResponseSchema,
   VerifyEmailRequestSchema,
@@ -706,7 +707,7 @@ export class AccountController {
   async setHeader(
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
-    { medium_id }: z.infer<typeof SetAccountAvatarRequestSchema>,
+    { medium_id }: z.infer<typeof SetAccountHeaderRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     const accountRes = await this.#fetchService.fetchAccount(
       name as AccountName,
