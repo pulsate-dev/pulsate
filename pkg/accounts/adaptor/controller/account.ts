@@ -500,23 +500,14 @@ export class AccountController {
 
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    // [header,avatar]
-    const headerAvatarImages = new Map<AccountID, [string, string]>();
+    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
+    if (Result.isErr(profileImagesRes)) {
+      return profileImagesRes;
+    }
+    const profileImages = Result.unwrap(profileImagesRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
     for (const id of accountIDs) {
-      const avatarRes = await this.#avatarService.fetchByAccountID(id);
-      const avatar = Cat.cat(avatarRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((avatarImage: Medium) => avatarImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      const headerRes = await this.#headerService.fetchByAccountID(id);
-      const header = Cat.cat(headerRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((headerImage: Medium) => headerImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      headerAvatarImages.set(id, [header, avatar]);
-
       const followCountRes =
         await this.#fetchFollowService.fetchFollowCount(id);
       const followingCount = Result.mapOr(0)(
@@ -534,7 +525,7 @@ export class AccountController {
 
     return Result.ok(
       accounts.map((v) => {
-        const [header, avatar] = headerAvatarImages.get(v.getID()) ?? ['', ''];
+        const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
         const { following, followers } = followCounts.get(v.getID()) ?? {
           followers: 0,
           following: 0,
@@ -581,23 +572,14 @@ export class AccountController {
     const accounts = Result.unwrap(accountsRes);
     // Note: remove duplicated accounts
     const accountIDs = new Set(accounts.map((v) => v.getID()));
-    // [header,avatar]
-    const headerAvatarImages = new Map<AccountID, [string, string]>();
+    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
+    if (Result.isErr(profileImagesRes)) {
+      return profileImagesRes;
+    }
+    const profileImages = Result.unwrap(profileImagesRes);
     const followCounts = new Map<AccountID, AccountFollowCount>();
 
     for (const id of accountIDs) {
-      const avatarRes = await this.#avatarService.fetchByAccountID(id);
-      const avatar = Cat.cat(avatarRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((avatarImage: Medium) => avatarImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      const headerRes = await this.#headerService.fetchByAccountID(id);
-      const header = Cat.cat(headerRes)
-        .feed(Result.optionOk)
-        .feed(Option.andThen((headerImage: Medium) => headerImage.getUrl()))
-        .feed(Option.unwrapOr('')).value;
-      headerAvatarImages.set(id, [header, avatar]);
-
       const followCountRes =
         await this.#fetchFollowService.fetchFollowCount(id);
       const followingCount = Result.mapOr(0)(
@@ -615,7 +597,7 @@ export class AccountController {
 
     return Result.ok(
       accounts.map((v) => {
-        const [header, avatar] = headerAvatarImages.get(v.getID()) ?? ['', ''];
+        const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
         const { following, followers } = followCounts.get(v.getID()) ?? {
           followers: 0,
           following: 0,
@@ -639,6 +621,45 @@ export class AccountController {
           silenced: v.isSilenced() ? 'silenced' : 'normal',
         };
       }),
+    );
+  }
+
+  /**
+   * @returns Map of account ID to [header, avatar] URLs. Accounts without an image map to an empty string.
+   */
+  async #fetchProfileImages(
+    ids: readonly AccountID[],
+  ): Promise<Result.Result<Error, Map<AccountID, [string, string]>>> {
+    const imagesRes = Result.collect(
+      await Promise.all([
+        this.#avatarService.fetchByAccountIDs(ids),
+        this.#headerService.fetchByAccountIDs(ids),
+      ] as const),
+    );
+    if (Result.isErr(imagesRes)) {
+      return imagesRes;
+    }
+    const [avatarsSource, headersSource] = Result.unwrap(imagesRes);
+
+    const avatars = new Map(
+      avatarsSource.map((v) => [
+        v.getAuthorId(),
+        Option.unwrapOr('')(v.getUrl()),
+      ]),
+    );
+    const headers = new Map(
+      headersSource.map((v) => [
+        v.getAuthorId(),
+        Option.unwrapOr('')(v.getUrl()),
+      ]),
+    );
+    return Result.ok(
+      new Map(
+        ids.map((id): [AccountID, [string, string]] => [
+          id,
+          [headers.get(id) ?? '', avatars.get(id) ?? ''],
+        ]),
+      ),
     );
   }
 
