@@ -630,23 +630,25 @@ export class AccountController {
   async #fetchProfileImages(
     ids: readonly AccountID[],
   ): Promise<Result.Result<Error, Map<AccountID, [string, string]>>> {
-    const avatarRes = await this.#avatarService.fetchByAccountIDs(ids);
-    if (Result.isErr(avatarRes)) {
-      return avatarRes;
+    const imagesRes = Result.collect(
+      await Promise.all([
+        this.#avatarService.fetchByAccountIDs(ids),
+        this.#headerService.fetchByAccountIDs(ids),
+      ] as const),
+    );
+    if (Result.isErr(imagesRes)) {
+      return imagesRes;
     }
-    const headerRes = await this.#headerService.fetchByAccountIDs(ids);
-    if (Result.isErr(headerRes)) {
-      return headerRes;
-    }
+    const [avatarsSource, headersSource] = Result.unwrap(imagesRes);
 
     const avatars = new Map(
-      Result.unwrap(avatarRes).map((v) => [
+      avatarsSource.map((v) => [
         v.getAuthorId(),
         Option.unwrapOr('')(v.getUrl()),
       ]),
     );
     const headers = new Map(
-      Result.unwrap(headerRes).map((v) => [
+      headersSource.map((v) => [
         v.getAuthorId(),
         Option.unwrapOr('')(v.getUrl()),
       ]),
