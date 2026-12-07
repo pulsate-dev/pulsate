@@ -212,7 +212,7 @@ export class AccountModuleFacade {
     return await this.#fetchFollowService.fetchFollowCount(id);
   }
 
-  /** The result has an entry for every given ID, including accounts without follows. */
+  /** @returns {Promise<Result.Result<Error, Map<AccountID, { followers: number; following: number }>>>} The result has an entry for every given ID, including accounts without follows. */
   async fetchFollowCounts(
     ids: readonly AccountID[],
   ): Promise<

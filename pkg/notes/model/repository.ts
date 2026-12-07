@@ -63,7 +63,7 @@ export interface NoteAttachmentRepository {
     attachmentFileID: readonly MediumID[],
   ): Promise<Result.Result<Error, void>>;
   findByNoteID(noteID: NoteID): Promise<Result.Result<Error, Medium[]>>;
-  /** The result has an entry for every given ID, including notes without attachments. */
+  /** @returns {Promise<Result.Result<Error, Map<NoteID, Medium[]>>>} The result has an entry for every given ID, including notes without attachments. */
   findByNoteIDs(
     noteIDs: readonly NoteID[],
   ): Promise<Result.Result<Error, Map<NoteID, Medium[]>>>;
@@ -83,7 +83,7 @@ export interface ReactionRepository {
   }): Promise<Result.Result<Error, Reaction>>;
   reactionsByAccount(id: AccountID): Promise<Result.Result<Error, Reaction[]>>;
   findByNoteID(id: NoteID): Promise<Result.Result<Error, Reaction[]>>;
-  /** The result has an entry for every given ID, including notes without reactions. */
+  /** @returns {Promise<Result.Result<Error, Map<NoteID, Reaction[]>>>} The result has an entry for every given ID, including notes without reactions. */
   findByNoteIDs(
     noteIDs: readonly NoteID[],
   ): Promise<Result.Result<Error, Map<NoteID, Reaction[]>>>;
