@@ -5,6 +5,7 @@
     "includes": [
       "**/pkg/**",
       "**/scripts/**",
+      "**/tests/**",
       "!**/build",
       "!!**/pkg/adaptors/prisma"
     ]
