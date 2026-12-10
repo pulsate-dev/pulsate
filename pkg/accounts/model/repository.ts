@@ -95,9 +95,10 @@ export interface AccountAvatarRepository {
     mediumID: MediumID,
   ): Promise<Result.Result<Error, void>>;
   findByID(accountID: AccountID): Promise<Result.Result<Error, Medium>>;
+  /** @returns {Promise<Result.Result<Error, Map<AccountID, Medium>>>} IDs of accounts without an image have no entry. */
   findByIDs(
     accountIDs: readonly AccountID[],
-  ): Promise<Result.Result<Error, Medium[]>>;
+  ): Promise<Result.Result<Error, Map<AccountID, Medium>>>;
   delete(accountID: AccountID): Promise<Result.Result<Error, void>>;
 }
 export const accountAvatarRepoSymbol =
@@ -115,9 +116,10 @@ export interface AccountHeaderRepository {
     mediumID: MediumID,
   ): Promise<Result.Result<Error, void>>;
   findByID(accountID: AccountID): Promise<Result.Result<Error, Medium>>;
+  /** @returns {Promise<Result.Result<Error, Map<AccountID, Medium>>>} IDs of accounts without an image have no entry. */
   findByIDs(
     accountIDs: readonly AccountID[],
-  ): Promise<Result.Result<Error, Medium[]>>;
+  ): Promise<Result.Result<Error, Map<AccountID, Medium>>>;
   delete(accountID: AccountID): Promise<Result.Result<Error, void>>;
 }
 export const accountHeaderRepoSymbol =

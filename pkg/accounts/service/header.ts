@@ -109,7 +109,7 @@ export class AccountHeaderService {
 
   async fetchByAccountIDs(
     accountIDs: readonly AccountID[],
-  ): Promise<Result.Result<Error, Medium[]>> {
+  ): Promise<Result.Result<Error, Map<AccountID, Medium>>> {
     return await this.#headerRepository.findByIDs(accountIDs);
   }
 

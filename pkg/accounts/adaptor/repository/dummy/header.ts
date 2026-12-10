@@ -70,14 +70,14 @@ export class InMemoryAccountHeaderRepository
 
   async findByIDs(
     accountIDs: readonly AccountID[],
-  ): Promise<Result.Result<Error, Medium[]>> {
-    const media = accountIDs
-      .map((accountID) => this.#data.get(accountID))
-      .filter((mediumID): mediumID is MediumID => mediumID !== undefined)
-      .map((mediumID) => this.#media.get(mediumID))
-      .filter((medium): medium is Medium => medium !== undefined);
+  ): Promise<Result.Result<Error, Map<AccountID, Medium>>> {
+    const entries = accountIDs.flatMap((accountID): [AccountID, Medium][] => {
+      const mediumID = this.#data.get(accountID);
+      const medium = mediumID && this.#media.get(mediumID);
+      return medium ? [[accountID, medium]] : [];
+    });
 
-    return Result.ok(media);
+    return Result.ok(new Map(entries));
   }
 }
 export const inMemoryAccountHeaderRepo = (
