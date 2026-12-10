@@ -465,6 +465,33 @@ export class PrismaNoteAttachmentRepository
     }
   }
 
+  async findByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Medium[]>>> {
+    try {
+      const res = await this.#client.noteAttachment.findMany({
+        where: {
+          noteId: { in: noteIDs as NoteID[] },
+          deletedAt: null,
+        },
+        include: {
+          medium: true,
+        },
+      });
+      const attachments = Map.groupBy(res, (v) => v.noteId as NoteID);
+      return Result.ok(
+        new Map(
+          noteIDs.map((id) => [
+            id,
+            this.deserialize(attachments.get(id) ?? []),
+          ]),
+        ),
+      );
+    } catch (e) {
+      return Result.err(e as Error);
+    }
+  }
+
   async scopedFindByNoteID(
     scope: NoteReadScope,
   ): Promise<Result.Result<Error, Medium[]>> {
@@ -596,6 +623,30 @@ export class PrismaReactionRepository implements ReactionRepository {
       });
 
       return Result.ok(res.map((v) => this.deserialize(v)));
+    } catch (e) {
+      return Result.err(e as Error);
+    }
+  }
+
+  async findByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Reaction[]>>> {
+    try {
+      const res = await this.#client.reaction.findMany({
+        where: {
+          reactedToId: { in: noteIDs as NoteID[] },
+          deletedAt: null,
+        },
+      });
+      const reactions = Map.groupBy(res, (v) => v.reactedToId as NoteID);
+      return Result.ok(
+        new Map(
+          noteIDs.map((id) => [
+            id,
+            (reactions.get(id) ?? []).map((v) => this.deserialize(v)),
+          ]),
+        ),
+      );
     } catch (e) {
       return Result.err(e as Error);
     }

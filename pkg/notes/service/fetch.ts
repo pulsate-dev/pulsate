@@ -157,6 +157,18 @@ export class FetchService {
     return await this.#reactionRepository.findByNoteID(noteID);
   }
 
+  async fetchNoteAttachmentsByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Medium[]>>> {
+    return await this.#noteAttachmentRepository.findByNoteIDs(noteIDs);
+  }
+
+  async fetchNoteReactionsByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Reaction[]>>> {
+    return await this.#reactionRepository.findByNoteIDs(noteIDs);
+  }
+
   async fetchRenoteStatus(
     accountID: AccountID,
     noteIDs: readonly NoteID[],

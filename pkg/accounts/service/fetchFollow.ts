@@ -77,6 +77,12 @@ export class FetchFollowService {
   ): Promise<Result.Result<Error, AccountFollowCount>> {
     return this.#accountFollowRepository.followCount(accountID);
   }
+
+  async fetchFollowCounts(
+    accountIDs: readonly AccountID[],
+  ): Promise<Result.Result<Error, Map<AccountID, AccountFollowCount>>> {
+    return this.#accountFollowRepository.followCounts(accountIDs);
+  }
 }
 
 export const fetchFollowSymbol = Ether.newEtherSymbol<FetchFollowService>();
