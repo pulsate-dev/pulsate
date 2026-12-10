@@ -6,10 +6,12 @@ import sharp from 'sharp';
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import type { SnowflakeIDGenerator } from '../../internal/id/mod.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import { DriveInternalError, MediaTypeInvalidError } from '../model/errors.ts';
 import { Medium } from '../model/medium.ts';
 import type { MediaRepository } from '../model/repository.ts';
 import type { Storage } from '../model/storage.ts';
+import { MediumAction, MediumPolicy } from '../policy/mediumPolicy.ts';
 
 type ProcessedImage = {
   resized: Uint8Array;
@@ -45,11 +47,22 @@ export class UploadMediaService {
    *  4. images must be resized and thumbnails must be generated
    */
   async handle(args: {
+    principal: Principal<AccountID>;
     name: string;
     authorId: AccountID;
     nsfw: boolean;
     file: Uint8Array;
   }): Promise<Result.Result<Error, Medium>> {
+    const authorized = MediumPolicy.authorize(
+      args.principal,
+      MediumAction.upload,
+      args.authorId,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     const monad = Promise.resultMonad<Error>();
     const invalidType = () =>
       new MediaTypeInvalidError('Invalid file type', { cause: null });
