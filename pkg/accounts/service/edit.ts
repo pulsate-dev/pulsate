@@ -8,12 +8,14 @@ import {
   type PasswordEncoder,
   passwordEncoderSymbol,
 } from '../../internal/password/mod.ts';
-import { Account, type AccountName } from '../model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
+import { Account, type AccountID, type AccountName } from '../model/account.ts';
 import { AccountInternalError, AccountNotFoundError } from '../model/errors.ts';
 import {
   type AccountRepository,
   accountRepoSymbol,
 } from '../model/repository.ts';
+import { AccountAction, AccountPolicy } from '../policy/accountPolicy.ts';
 
 export class EditService {
   #accountRepository: AccountRepository;
@@ -29,23 +31,25 @@ export class EditService {
     this.#eventPublisher = eventPublisher;
   }
 
+  // NOTE: The policy only allows editing one's own account, so the target ID is also the ID of the editor passed to the model.
   async editNickname(
+    principal: Principal<AccountID>,
     target: AccountName,
     nickname: string,
-    actorName: AccountName,
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.findAccount(actorName, 'actor not found'))
-      .when(
-        ({ account, actor }) => !this.isAllowed('edit', actor, account),
-        () => Promise.resolve(Result.err(new Error('not allowed'))),
-      )
+      .addM('actor', this.#findActor(principal))
       .runWith(({ account, actor }) =>
+        Promise.resolve(this.#authorize(principal, actor, account)).then(
+          Result.map(() => []),
+        ),
+      )
+      .runWith(({ account }) =>
         monad.map(() => [])(
-          Promise.resolve(account.setNickName(nickname, actor.getID())),
+          Promise.resolve(account.setNickName(nickname, account.getID())),
         ),
       )
       .runWith(({ account }) =>
@@ -56,18 +60,19 @@ export class EditService {
   }
 
   async editPassphrase(
+    principal: Principal<AccountID>,
     target: AccountName,
     newPassphrase: string,
-    actorName: AccountName,
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.findAccount(actorName, 'actor not found'))
-      .when(
-        ({ account, actor }) => !this.isAllowed('edit', actor, account),
-        () => Promise.resolve(Result.err(new Error('not allowed'))),
+      .addM('actor', this.#findActor(principal))
+      .runWith(({ account, actor }) =>
+        Promise.resolve(this.#authorize(principal, actor, account)).then(
+          Result.map(() => []),
+        ),
       )
       .runWith(() =>
         monad.map(() => [])(
@@ -99,23 +104,24 @@ export class EditService {
   }
 
   async editEmail(
+    principal: Principal<AccountID>,
     target: AccountName,
     newEmail: string,
-    actorName: AccountName,
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
     // TODO: add a process to check the email is active
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.findAccount(actorName, 'actor not found'))
-      .when(
-        ({ account, actor }) => !this.isAllowed('edit', actor, account),
-        () => Promise.resolve(Result.err(new Error('not allowed'))),
-      )
+      .addM('actor', this.#findActor(principal))
       .runWith(({ account, actor }) =>
+        Promise.resolve(this.#authorize(principal, actor, account)).then(
+          Result.map(() => []),
+        ),
+      )
+      .runWith(({ account }) =>
         monad.map(() => [])(
-          Promise.resolve(account.setMail(newEmail, actor.getID())),
+          Promise.resolve(account.setMail(newEmail, account.getID())),
         ),
       )
       .runWith(({ account }) =>
@@ -126,22 +132,23 @@ export class EditService {
   }
 
   async editBio(
+    principal: Principal<AccountID>,
     target: AccountName,
     bio: string,
-    actorName: AccountName,
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.findAccount(actorName, 'actor not found'))
-      .when(
-        ({ account, actor }) => !this.isAllowed('edit', actor, account),
-        () => Promise.resolve(Result.err(new Error('not allowed'))),
-      )
+      .addM('actor', this.#findActor(principal))
       .runWith(({ account, actor }) =>
+        Promise.resolve(this.#authorize(principal, actor, account)).then(
+          Result.map(() => []),
+        ),
+      )
+      .runWith(({ account }) =>
         monad.map(() => [])(
-          Promise.resolve(account.setBio(bio, actor.getID())),
+          Promise.resolve(account.setBio(bio, account.getID())),
         ),
       )
       .runWith(({ account }) =>
@@ -166,23 +173,40 @@ export class EditService {
       );
   }
 
-  private isAllowed(
-    action: 'edit',
-    actor: Account,
-    resource: Account,
-  ): boolean {
-    switch (action) {
-      case 'edit':
-        // NOTE: Frozen account or notActivated account can't edit account information
-        if (actor.isFrozen() || !actor.isActivated()) {
-          return false;
-        }
-
-        // NOTE: Account can't edit other account information
-        return actor.getID() === resource.getID();
-      default:
-        return false;
+  // NOTE: An anonymous principal has no account to fetch, so the decision is left to the policy.
+  #findActor(
+    principal: Principal<AccountID>,
+  ): Promise<Result.Result<Error, Option.Option<Account>>> {
+    if (principal.kind === 'anonymous') {
+      return Promise.resolve(Result.ok(Option.none()));
     }
+    return this.#accountRepository
+      .findByID(principal.accountId)
+      .then(
+        Option.okOr(
+          new AccountNotFoundError('actor not found', { cause: null }),
+        ),
+      )
+      .then(Result.map(Option.some));
+  }
+
+  #authorize(
+    principal: Principal<AccountID>,
+    actor: Option.Option<Account>,
+    account: Account,
+  ): Result.Result<Error, void> {
+    return AccountPolicy.authorize(
+      principal,
+      AccountAction.edit,
+      account.getID(),
+      {
+        actor: Option.map((a: Account) => ({
+          id: a.getID(),
+          isFrozen: a.isFrozen(),
+          isActivated: a.isActivated(),
+        }))(actor),
+      },
+    );
   }
 }
 

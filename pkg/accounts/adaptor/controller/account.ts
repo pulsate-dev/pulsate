@@ -155,7 +155,7 @@ export class AccountController {
   }
 
   async updateAccount(
-    actorName: AccountName,
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
     body: z.infer<typeof UpdateAccountRequestSchema>,
   ): Promise<
@@ -163,9 +163,9 @@ export class AccountController {
   > {
     if (body.nickname) {
       const res = await this.#editService.editNickname(
+        this.#principalOf(actorID),
         name as AccountName,
         body.nickname,
-        actorName,
       );
       if (Result.isErr(res)) {
         return res;
@@ -173,9 +173,9 @@ export class AccountController {
     }
     if (body.passphrase) {
       const res = await this.#editService.editPassphrase(
+        this.#principalOf(actorID),
         name as AccountName,
         body.passphrase,
-        actorName,
       );
       if (Result.isErr(res)) {
         return res;
@@ -183,9 +183,9 @@ export class AccountController {
     }
     if (body.email) {
       const res = await this.#editService.editEmail(
+        this.#principalOf(actorID),
         name as AccountName,
         body.email,
-        actorName,
       );
       if (Result.isErr(res)) {
         return res;
@@ -193,9 +193,9 @@ export class AccountController {
     }
 
     const editedBioResp = await this.#editService.editBio(
+      this.#principalOf(actorID),
       name as AccountName,
       body.bio,
-      actorName,
     );
     if (Result.isErr(editedBioResp)) {
       return Result.err(editedBioResp[1]);

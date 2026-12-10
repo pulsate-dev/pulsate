@@ -49,10 +49,10 @@ accountHandlers[UpdateAccountRoute.method](
 );
 
 accountHandlers.openapi(UpdateAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
+  const actorID = Option.unwrap(c.get('accountID'));
 
   const res = await controller.updateAccount(
-    actorName,
+    actorID,
     c.req.valid('param'),
     c.req.valid('json'),
   );
