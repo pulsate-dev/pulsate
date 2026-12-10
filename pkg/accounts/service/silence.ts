@@ -1,4 +1,4 @@
-import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
+import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
 
 import {
   type EventPublisher,
@@ -65,24 +65,26 @@ export class SilenceService {
       .addM('account', this.#findAccount(targetName))
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
-        Promise.resolve(
-          AccountModerationPolicy.authorize(
-            principal,
-            action,
-            account.getID(),
-            {
-              ...actorContextOf(actor),
-              target: { role: account.getRole() },
-            },
+        monad.map(() => [])(
+          Promise.resolve(
+            AccountModerationPolicy.authorize(
+              principal,
+              action,
+              account.getID(),
+              {
+                ...actorContextOf(actor),
+                target: { role: account.getRole() },
+              },
+            ),
           ),
-        ).then(Result.map(() => [])),
+        ),
       )
       .addMWith('actorAccount', ({ actor }) =>
         Promise.resolve(authorizedActor(actor)),
       )
       .runWith(({ account, actorAccount }) =>
-        Promise.resolve(apply(account, actorAccount.getID())).then(
-          Result.map(() => []),
+        monad.map(() => [])(
+          Promise.resolve(apply(account, actorAccount.getID())),
         ),
       )
       .runWith(({ account }) =>

@@ -45,8 +45,8 @@ export class EditService {
       .addM('account', this.findAccount(target, 'account not found'))
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
-        Promise.resolve(this.#authorize(principal, actor, account)).then(
-          Result.map(() => []),
+        monad.map(() => [])(
+          Promise.resolve(this.#authorize(principal, actor, account)),
         ),
       )
       .runWith(({ account }) =>
@@ -72,8 +72,8 @@ export class EditService {
       .addM('account', this.findAccount(target, 'account not found'))
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
-        Promise.resolve(this.#authorize(principal, actor, account)).then(
-          Result.map(() => []),
+        monad.map(() => [])(
+          Promise.resolve(this.#authorize(principal, actor, account)),
         ),
       )
       .runWith(() =>
@@ -117,8 +117,8 @@ export class EditService {
       .addM('account', this.findAccount(target, 'account not found'))
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
-        Promise.resolve(this.#authorize(principal, actor, account)).then(
-          Result.map(() => []),
+        monad.map(() => [])(
+          Promise.resolve(this.#authorize(principal, actor, account)),
         ),
       )
       .runWith(({ account }) =>
@@ -144,8 +144,8 @@ export class EditService {
       .addM('account', this.findAccount(target, 'account not found'))
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
-        Promise.resolve(this.#authorize(principal, actor, account)).then(
-          Result.map(() => []),
+        monad.map(() => [])(
+          Promise.resolve(this.#authorize(principal, actor, account)),
         ),
       )
       .runWith(({ account }) =>

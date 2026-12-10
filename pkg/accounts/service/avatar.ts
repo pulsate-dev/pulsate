@@ -67,12 +67,14 @@ export class AccountAvatarService {
       )
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ medium, actor }) =>
-        Promise.resolve(
-          AvatarPolicy.authorize(principal, AvatarAction.set, accountID, {
-            ...actorContextOf(actor),
-            mediumAuthorID: Option.some(medium.getAuthorId()),
-          }),
-        ).then(Result.map(() => [])),
+        monad.map(() => [])(
+          Promise.resolve(
+            AvatarPolicy.authorize(principal, AvatarAction.set, accountID, {
+              ...actorContextOf(actor),
+              mediumAuthorID: Option.some(medium.getAuthorId()),
+            }),
+          ),
+        ),
       )
       .runWith(() =>
         monad.map(() => [])(this.#avatarRepository.create(accountID, mediumID)),
@@ -94,12 +96,14 @@ export class AccountAvatarService {
     return Cat.doT(monad)
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ actor }) =>
-        Promise.resolve(
-          AvatarPolicy.authorize(principal, AvatarAction.unset, accountID, {
-            ...actorContextOf(actor),
-            mediumAuthorID: Option.none(),
-          }),
-        ).then(Result.map(() => [])),
+        monad.map(() => [])(
+          Promise.resolve(
+            AvatarPolicy.authorize(principal, AvatarAction.unset, accountID, {
+              ...actorContextOf(actor),
+              mediumAuthorID: Option.none(),
+            }),
+          ),
+        ),
       )
       .runWith(() =>
         monad.map(() => [])(this.#avatarRepository.delete(accountID)),

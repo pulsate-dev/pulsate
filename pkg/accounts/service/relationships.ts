@@ -1,4 +1,4 @@
-import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
+import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
 
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID } from '../model/account.ts';
@@ -54,14 +54,16 @@ export class FetchRelationshipService {
       )
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ actor }) =>
-        Promise.resolve(
-          RelationshipPolicy.authorize(
-            principal,
-            RelationshipAction.read,
-            targetAccountID,
-            actorContextOf(actor),
+        monad.map(() => [])(
+          Promise.resolve(
+            RelationshipPolicy.authorize(
+              principal,
+              RelationshipAction.read,
+              targetAccountID,
+              actorContextOf(actor),
+            ),
           ),
-        ).then(Result.map(() => [])),
+        ),
       )
       .addMWith('fromAccount', ({ actor }) =>
         Promise.resolve(authorizedActor(actor)),

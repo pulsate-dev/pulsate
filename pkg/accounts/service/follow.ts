@@ -1,4 +1,4 @@
-import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
+import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
 
 import {
   type EventPublisher,
@@ -55,14 +55,16 @@ export class FollowService {
       )
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ targetAccount, actor }) =>
-        Promise.resolve(
-          FollowPolicy.authorize(
-            principal,
-            FollowAction.follow,
-            targetAccount.getID(),
-            actorContextOf(actor),
+        monad.map(() => [])(
+          Promise.resolve(
+            FollowPolicy.authorize(
+              principal,
+              FollowAction.follow,
+              targetAccount.getID(),
+              actorContextOf(actor),
+            ),
           ),
-        ).then(Result.map(() => [])),
+        ),
       )
       .addMWith('fromAccount', ({ actor }) =>
         Promise.resolve(authorizedActor(actor)),

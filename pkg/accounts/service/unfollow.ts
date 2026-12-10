@@ -54,14 +54,16 @@ export class UnfollowService {
       )
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ targetAccount, actor }) =>
-        Promise.resolve(
-          FollowPolicy.authorize(
-            principal,
-            FollowAction.unfollow,
-            targetAccount.getID(),
-            actorContextOf(actor),
+        monad.map(() => [])(
+          Promise.resolve(
+            FollowPolicy.authorize(
+              principal,
+              FollowAction.unfollow,
+              targetAccount.getID(),
+              actorContextOf(actor),
+            ),
           ),
-        ).then(Result.map(() => [])),
+        ),
       )
       .addMWith('fromAccount', ({ actor }) =>
         Promise.resolve(authorizedActor(actor)),

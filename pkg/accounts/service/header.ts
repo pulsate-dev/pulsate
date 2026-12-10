@@ -67,12 +67,14 @@ export class AccountHeaderService {
       )
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ medium, actor }) =>
-        Promise.resolve(
-          HeaderPolicy.authorize(principal, HeaderAction.set, accountID, {
-            ...actorContextOf(actor),
-            mediumAuthorID: Option.some(medium.getAuthorId()),
-          }),
-        ).then(Result.map(() => [])),
+        monad.map(() => [])(
+          Promise.resolve(
+            HeaderPolicy.authorize(principal, HeaderAction.set, accountID, {
+              ...actorContextOf(actor),
+              mediumAuthorID: Option.some(medium.getAuthorId()),
+            }),
+          ),
+        ),
       )
       .runWith(() =>
         monad.map(() => [])(this.#headerRepository.create(accountID, mediumID)),
@@ -94,12 +96,14 @@ export class AccountHeaderService {
     return Cat.doT(monad)
       .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ actor }) =>
-        Promise.resolve(
-          HeaderPolicy.authorize(principal, HeaderAction.unset, accountID, {
-            ...actorContextOf(actor),
-            mediumAuthorID: Option.none(),
-          }),
-        ).then(Result.map(() => [])),
+        monad.map(() => [])(
+          Promise.resolve(
+            HeaderPolicy.authorize(principal, HeaderAction.unset, accountID, {
+              ...actorContextOf(actor),
+              mediumAuthorID: Option.none(),
+            }),
+          ),
+        ),
       )
       .runWith(() =>
         monad.map(() => [])(this.#headerRepository.delete(accountID)),
