@@ -256,6 +256,20 @@ export class InMemoryNoteAttachmentRepository
     return Result.ok(res);
   }
 
+  async findByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Medium[]>>> {
+    const res = new Map<NoteID, Medium[]>();
+    for (const noteID of noteIDs) {
+      const attachments = await this.findByNoteID(noteID);
+      if (Result.isErr(attachments)) {
+        return attachments;
+      }
+      res.set(noteID, Result.unwrap(attachments));
+    }
+    return Result.ok(res);
+  }
+
   // NOTE: The in-memory store keeps no deletion state and removes records physically, so filtering by note ID is enough.
   async scopedFindByNoteID(
     scope: NoteReadScope,
@@ -338,6 +352,15 @@ export class InMemoryReactionRepository implements ReactionRepository {
       .filter((v) => v[1].getNoteID() === id)
       .map((v) => v[1]);
     return Result.ok(reactions);
+  }
+  async findByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Reaction[]>>> {
+    const res = new Map<NoteID, Reaction[]>(noteIDs.map((id) => [id, []]));
+    for (const reaction of this.#reactions.values()) {
+      res.get(reaction.getNoteID())?.push(reaction);
+    }
+    return Result.ok(res);
   }
   // NOTE: The in-memory store removes reactions physically, so filtering by note ID is enough.
   async scopedFindByNoteID(

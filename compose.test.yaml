@@ -1,0 +1,27 @@
+# Overlay on compose.yaml for `pnpm run test:integration`:
+#   docker compose -f compose.yaml -f compose.test.yaml up db kv
+# A separate project name, container names and volumes keep tests away from the development data.
+name: pulsate-test
+services:
+  db:
+    container_name: !reset null
+    ports: !override
+      - "54329:5432"
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pulsate"]
+      # The data directory is on tmpfs, so Postgres is ready within seconds even with initdb.
+      # 15 retries at 1s gives about 3x that startup time to tolerate slow CI runners.
+      interval: 1s
+      retries: 15
+  kv:
+    container_name: !reset null
+    # The application connects to Valkey on the fixed port 6379, so this cannot be moved off the development port.
+    volumes: !reset []
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      # Valkey starts in well under a second, so a short budget is enough and a hang is reported early.
+      interval: 1s
+      retries: 5

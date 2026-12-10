@@ -123,7 +123,7 @@ export class AccountAvatarService {
    */
   async fetchByAccountIDs(
     accountIDs: readonly AccountID[],
-  ): Promise<Result.Result<Error, Medium[]>> {
+  ): Promise<Result.Result<Error, Map<AccountID, Medium>>> {
     return await this.#avatarRepository.findByIDs(accountIDs);
   }
 }

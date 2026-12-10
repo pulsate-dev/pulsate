@@ -63,6 +63,28 @@ export class NoteModuleFacade {
   }
 
   /**
+   * @description Fetch reactions of multiple notes at once
+   * @param noteIDs note IDs
+   * @returns reactions keyed by note ID. Every given ID has an entry.
+   */
+  async fetchReactionsByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Reaction[]>>> {
+    return await this.#fetchService.fetchNoteReactionsByNoteIDs(noteIDs);
+  }
+
+  /**
+   * @description Fetch attachments of multiple notes at once
+   * @param noteIDs note IDs
+   * @returns attachments keyed by note ID. Every given ID has an entry.
+   */
+  async fetchAttachmentsByNoteIDs(
+    noteIDs: readonly NoteID[],
+  ): Promise<Result.Result<Error, Map<NoteID, Medium[]>>> {
+    return await this.#fetchService.fetchNoteAttachmentsByNoteIDs(noteIDs);
+  }
+
+  /**
    * @description Check if the specified account has renoted each of the given notes
    * @param accountID account ID to check
    * @param noteIDs note IDs to check

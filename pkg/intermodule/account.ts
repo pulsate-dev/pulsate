@@ -43,6 +43,9 @@ export interface PartialAccount {
   bio: string;
 }
 
+const toURL = (medium: Medium | undefined): string =>
+  medium ? Option.unwrapOr('')(medium.getUrl()) : '';
+
 export class AccountModuleFacade {
   readonly #fetchService: FetchService;
   readonly #fetchFollowService: FetchFollowService;
@@ -182,34 +185,37 @@ export class AccountModuleFacade {
       return headerRes;
     }
     const header = Result.unwrap(headerRes);
-    const res = new Map<AccountID, { avatarURL: string; headerURL: string }>();
+    const accountIDs = new Set([...avatar.keys(), ...header.keys()]);
 
-    for (const v of avatar) {
-      res.set(v.getAuthorId(), {
-        avatarURL: Option.unwrapOr('')(v.getUrl()),
-        headerURL: '',
-      });
-    }
-    for (const v of header) {
-      const headerURL = Option.unwrapOr('')(v.getUrl());
-      const avatarURL = res.get(v.getAuthorId())?.avatarURL;
-      if (avatarURL) {
-        res.set(v.getAuthorId(), {
-          avatarURL,
-          headerURL,
-        });
-        continue;
-      }
-      res.set(v.getAuthorId(), { avatarURL: '', headerURL });
-    }
-
-    return Result.ok(res);
+    return Result.ok(
+      new Map(
+        [...accountIDs].map((accountID) => [
+          accountID,
+          {
+            avatarURL: toURL(avatar.get(accountID)),
+            headerURL: toURL(header.get(accountID)),
+          },
+        ]),
+      ),
+    );
   }
 
   async fetchFollowCount(
     id: AccountID,
   ): Promise<Result.Result<Error, { followers: number; following: number }>> {
     return await this.#fetchFollowService.fetchFollowCount(id);
+  }
+
+  /** @returns {Promise<Result.Result<Error, Map<AccountID, { followers: number; following: number }>>>} The result has an entry for every given ID, including accounts without follows. */
+  async fetchFollowCounts(
+    ids: readonly AccountID[],
+  ): Promise<
+    Result.Result<
+      Error,
+      Map<AccountID, { followers: number; following: number }>
+    >
+  > {
+    return await this.#fetchFollowService.fetchFollowCounts(ids);
   }
 }
 

@@ -87,6 +87,27 @@ export class InMemoryAccountFollowRepository
 
     return Result.ok(count);
   }
+
+  async followCounts(
+    accountIDs: readonly AccountID[],
+  ): Promise<Result.Result<Error, Map<AccountID, AccountFollowCount>>> {
+    const counts = new Map<AccountID, AccountFollowCount>(
+      accountIDs.map((id) => [id, { followers: 0, following: 0 }]),
+    );
+
+    for (const v of this.#data) {
+      const target = counts.get(v.getTargetID());
+      if (target) {
+        target.followers += 1;
+      }
+      const from = counts.get(v.getFromID());
+      if (from) {
+        from.following += 1;
+      }
+    }
+
+    return Result.ok(counts);
+  }
 }
 
 export const newFollowRepo = (data?: AccountFollow[]) =>

@@ -129,6 +129,42 @@ describe('FetchService', () => {
     expect(Result.unwrap(res)).toStrictEqual([dummyMedium, dummyNSFWMedium]);
     expect(Result.unwrap(res)).toHaveLength(2);
   });
+
+  it('should fetch attachments of multiple notes', async () => {
+    const res = await service.fetchNoteAttachmentsByNoteIDs([
+      testNote.getID(),
+      deletedNote.getID(),
+    ]);
+
+    expect(Result.unwrap(res)).toStrictEqual(
+      new Map([
+        [testNote.getID(), [dummyMedium, dummyNSFWMedium]],
+        [deletedNote.getID(), []],
+      ]),
+    );
+  });
+
+  it('should fetch reactions of multiple notes', async () => {
+    const reaction = Reaction.reconstruct({
+      id: generateDummyID<Reaction>() as ReactionID,
+      accountID: testAccount.getID(),
+      noteID: testNote.getID(),
+      body: '🎉',
+    });
+    await reactionRepository.create(reaction);
+
+    const res = await service.fetchNoteReactionsByNoteIDs([
+      testNote.getID(),
+      deletedNote.getID(),
+    ]);
+
+    expect(Result.unwrap(res)).toStrictEqual(
+      new Map([
+        [testNote.getID(), [reaction]],
+        [deletedNote.getID(), []],
+      ]),
+    );
+  });
 });
 const author = generateDummyAccount({
   createdAt: new Date('2024-01-01T00:00:00Z'),

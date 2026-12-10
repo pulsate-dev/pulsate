@@ -659,25 +659,15 @@ export class AccountController {
     if (Result.isErr(imagesRes)) {
       return imagesRes;
     }
-    const [avatarsSource, headersSource] = Result.unwrap(imagesRes);
+    const [avatars, headers] = Result.unwrap(imagesRes);
 
-    const avatars = new Map(
-      avatarsSource.map((v) => [
-        v.getAuthorId(),
-        Option.unwrapOr('')(v.getUrl()),
-      ]),
-    );
-    const headers = new Map(
-      headersSource.map((v) => [
-        v.getAuthorId(),
-        Option.unwrapOr('')(v.getUrl()),
-      ]),
-    );
+    const toURL = (medium: Medium | undefined): string =>
+      medium ? Option.unwrapOr('')(medium.getUrl()) : '';
     return Result.ok(
       new Map(
         ids.map((id): [AccountID, [string, string]] => [
           id,
-          [headers.get(id) ?? '', avatars.get(id) ?? ''],
+          [toURL(headers.get(id)), toURL(avatars.get(id))],
         ]),
       ),
     );

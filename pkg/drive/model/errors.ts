@@ -10,6 +10,17 @@ export class DriveInternalError extends Error {
 }
 
 /**
+ * The principal is not allowed to do the action
+ */
+export class DriveInsufficientPermissionError extends Error {
+  constructor(message: string, options: { cause: unknown }) {
+    super(message);
+    this.name = 'DriveInsufficientPermissionError';
+    this.cause = options.cause;
+  }
+}
+
+/**
  * Media not found
  */
 export class MediaNotFoundError extends Error {
