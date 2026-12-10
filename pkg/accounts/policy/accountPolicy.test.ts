@@ -1,47 +1,34 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
 import { describe, expect, it } from 'vitest';
 
-import { generateDummyID } from '../../internal/id/dummy.ts';
-import type { Principal } from '../../internal/policy/principal.ts';
-import type { Account, AccountID } from '../model/account.ts';
 import { AccountInsufficientPermissionError } from '../model/errors.ts';
-import {
-  AccountAction,
-  type AccountEditContext,
-  AccountPolicy,
-} from './accountPolicy.ts';
+import { generateDummyAccount, principalOf } from '../testData/testData.ts';
+import { AccountAction, AccountPolicy } from './accountPolicy.ts';
+import { actorContextOf } from './actorState.ts';
 
-const ownerID = generateDummyID<Account>(new Date('2024-01-01T00:00:00Z'));
-const otherID = generateDummyID<Account>(new Date('2024-01-02T00:00:00Z'));
-
-const principalOf = (accountId: AccountID): Principal<AccountID> => ({
-  kind: 'account',
-  accountId,
+const owner = generateDummyAccount({ name: '@owner@example.com' });
+const other = generateDummyAccount({ name: '@other@example.com' });
+const admin = generateDummyAccount({
+  name: '@admin@example.com',
+  role: 'admin',
 });
-
-const contextOf = (
-  overrides: Partial<{
-    id: AccountID;
-    isFrozen: boolean;
-    isActivated: boolean;
-  }> = {},
-): AccountEditContext => ({
-  actor: Option.some({
-    id: ownerID,
-    isFrozen: false,
-    isActivated: true,
-    ...overrides,
-  }),
+const frozen = generateDummyAccount({
+  name: '@frozen@example.com',
+  frozen: 'frozen',
+});
+const notActivated = generateDummyAccount({
+  name: '@inactive@example.com',
+  status: 'notActivated',
 });
 
 describe('AccountPolicy', () => {
   describe('edit', () => {
     it('allows an active account to edit itself', () => {
       const res = AccountPolicy.authorize(
-        principalOf(ownerID),
+        principalOf(owner),
         AccountAction.edit,
-        ownerID,
-        contextOf(),
+        owner.getID(),
+        actorContextOf(Option.some(owner)),
       );
 
       expect(Result.isOk(res)).toBe(true);
@@ -50,45 +37,51 @@ describe('AccountPolicy', () => {
     it.each([
       {
         title: 'another account',
-        principal: principalOf(otherID),
-        context: contextOf({ id: otherID }),
+        principal: principalOf(other),
+        context: actorContextOf(Option.some(other)),
+      },
+      {
+        title: 'an admin editing another account',
+        principal: principalOf(admin),
+        context: actorContextOf(Option.some(admin)),
       },
       {
         title: 'an anonymous principal',
         principal: { kind: 'anonymous' } as const,
-        context: contextOf(),
-      },
-      {
-        title: 'an anonymous principal without actor state',
-        principal: { kind: 'anonymous' } as const,
-        context: { actor: Option.none() },
+        context: actorContextOf(Option.none()),
       },
       {
         title: 'an account whose actor state is missing',
-        principal: principalOf(ownerID),
-        context: { actor: Option.none() },
-      },
-      {
-        title: 'a frozen account',
-        principal: principalOf(ownerID),
-        context: contextOf({ isFrozen: true }),
-      },
-      {
-        title: 'an account that is not activated',
-        principal: principalOf(ownerID),
-        context: contextOf({ isActivated: false }),
+        principal: principalOf(owner),
+        context: actorContextOf(Option.none()),
       },
       {
         title: 'an actor that does not match the principal',
-        principal: principalOf(ownerID),
-        context: contextOf({ id: otherID }),
+        principal: principalOf(owner),
+        context: actorContextOf(Option.some(other)),
       },
     ])('rejects $title', ({ principal, context }) => {
       const res = AccountPolicy.authorize(
         principal,
         AccountAction.edit,
-        ownerID,
+        owner.getID(),
         context,
+      );
+
+      expect(Result.unwrapErr(res)).toBeInstanceOf(
+        AccountInsufficientPermissionError,
+      );
+    });
+
+    it.each([
+      { title: 'a frozen account', account: frozen },
+      { title: 'an account that is not activated', account: notActivated },
+    ])('rejects $title editing itself', ({ account }) => {
+      const res = AccountPolicy.authorize(
+        principalOf(account),
+        AccountAction.edit,
+        account.getID(),
+        actorContextOf(Option.some(account)),
       );
 
       expect(Result.unwrapErr(res)).toBeInstanceOf(

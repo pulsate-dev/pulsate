@@ -11,11 +11,10 @@ import {
 
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { Argon2idPasswordEncoder } from '../../internal/password/mod.ts';
-import type { Principal } from '../../internal/policy/principal.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
-import type { Account, AccountID } from '../model/account.ts';
+import type { Account } from '../model/account.ts';
 import { AccountInsufficientPermissionError } from '../model/errors.ts';
-import { generateDummyAccount } from '../testData/testData.ts';
+import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { EditService } from './edit.ts';
 
 const passwordEncoder = new Argon2idPasswordEncoder();
@@ -28,11 +27,6 @@ const editService = new EditService(
   passwordEncoder,
   eventPublisher,
 );
-
-const principalOf = (account: Account): Principal<AccountID> => ({
-  kind: 'account',
-  accountId: account.getID(),
-});
 
 describe('EditService', () => {
   let account: Account;

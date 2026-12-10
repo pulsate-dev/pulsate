@@ -5,15 +5,25 @@ import type { EventPublisher } from '../../internal/event/mod.ts';
 import { MockClock } from '../../internal/id/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
 import { InMemoryAccountFollowRepository } from '../adaptor/repository/dummy/follow.ts';
+import { AccountInsufficientPermissionError } from '../model/errors.ts';
 import {
   generateDummyAccount,
   generateDummyFollow,
+  principalOf,
 } from '../testData/testData.ts';
 import { UnfollowService } from './unfollow.ts';
 
 const follower = generateDummyAccount({ name: '@johndoe@example.com' });
 const target = generateDummyAccount({ name: '@testuser@example.com' });
-const accountRepository = new InMemoryAccountRepository([follower, target]);
+const frozenFollower = generateDummyAccount({
+  name: '@frozen@example.com',
+  frozen: 'frozen',
+});
+const accountRepository = new InMemoryAccountRepository([
+  follower,
+  target,
+  frozenFollower,
+]);
 const follow = generateDummyFollow({
   fromID: follower.getID(),
   targetID: target.getID(),
@@ -31,9 +41,29 @@ const service = new UnfollowService(
 );
 
 describe('UnfollowService', () => {
+  it('should not unfollow with a principal that cannot act', async () => {
+    const anonymous = await service.handle(
+      { kind: 'anonymous' },
+      '@testuser@example.com',
+    );
+    const frozen = await service.handle(
+      principalOf(frozenFollower),
+      '@testuser@example.com',
+    );
+
+    expect(Option.unwrap(anonymous)).toBeInstanceOf(
+      AccountInsufficientPermissionError,
+    );
+    expect(Option.unwrap(frozen)).toBeInstanceOf(
+      AccountInsufficientPermissionError,
+    );
+    expect(follow.getDeletedAt()).toStrictEqual(Option.none());
+    expect(eventPublisher.publishMany).not.toHaveBeenCalled();
+  });
+
   it('should unfollow', async () => {
     const res = await service.handle(
-      '@johndoe@example.com',
+      principalOf(follower),
       '@testuser@example.com',
     );
 

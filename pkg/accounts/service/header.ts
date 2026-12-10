@@ -1,24 +1,33 @@
-import { Cat, Ether, Promise, Result } from '@mikuroxina/mini-fn';
+import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
 import type { Medium, MediumID } from '../../drive/model/medium.ts';
 import {
   type MediaModuleFacade,
   mediaModuleFacadeSymbol,
 } from '../../intermodule/media.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID } from '../model/account.ts';
 import { AccountInsufficientPermissionError } from '../model/errors.ts';
 import {
   type AccountHeaderRepository,
+  type AccountRepository,
   accountHeaderRepoSymbol,
+  accountRepoSymbol,
 } from '../model/repository.ts';
+import { actorContextOf } from '../policy/actorState.ts';
+import { HeaderAction, HeaderPolicy } from '../policy/headerPolicy.ts';
+import { findActor } from './actorLookup.ts';
 
 export class AccountHeaderService {
   readonly #headerRepository: AccountHeaderRepository;
+  readonly #accountRepository: AccountRepository;
   readonly #mediaModule: MediaModuleFacade;
   constructor(
     headerRepository: AccountHeaderRepository,
+    accountRepository: AccountRepository,
     mediaModule: MediaModuleFacade,
   ) {
     this.#headerRepository = headerRepository;
+    this.#accountRepository = accountRepository;
     this.#mediaModule = mediaModule;
   }
 
@@ -30,14 +39,14 @@ export class AccountHeaderService {
    * - Media must be image type(ToDo).
    * - Media author must be actor.
    *
+   * @param principal
    * @param accountID
    * @param mediumID
-   * @param actorID
    */
   async create(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     mediumID: MediumID,
-    actorID: AccountID,
   ): Promise<Result.Result<Error, void>> {
     const monad = Promise.resultMonad<Error>();
 
@@ -56,15 +65,14 @@ export class AccountHeaderService {
             ),
           ),
       )
-      .runWith(({ medium }) =>
-        monad.map(() => [])(
-          Promise.resolve(
-            this.isAllowed('set', actorID, {
-              targetAccount: accountID,
-              medium,
-            }),
-          ),
-        ),
+      .addM('actor', findActor(this.#accountRepository, principal))
+      .runWith(({ medium, actor }) =>
+        Promise.resolve(
+          HeaderPolicy.authorize(principal, HeaderAction.set, accountID, {
+            ...actorContextOf(actor),
+            mediumAuthorID: Option.some(medium.getAuthorId()),
+          }),
+        ).then(Result.map(() => [])),
       )
       .runWith(() =>
         monad.map(() => [])(this.#headerRepository.create(accountID, mediumID)),
@@ -74,22 +82,24 @@ export class AccountHeaderService {
 
   /**
    * @description Unset account header image.
+   * @param principal
    * @param accountID
-   * @param actorID
    */
   async delete(
+    principal: Principal<AccountID>,
     accountID: AccountID,
-    actorID: AccountID,
   ): Promise<Result.Result<Error, void>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .runWith(() =>
-        monad.map(() => [])(
-          Promise.resolve(
-            this.isAllowed('unset', actorID, { targetAccount: accountID }),
-          ),
-        ),
+      .addM('actor', findActor(this.#accountRepository, principal))
+      .runWith(({ actor }) =>
+        Promise.resolve(
+          HeaderPolicy.authorize(principal, HeaderAction.unset, accountID, {
+            ...actorContextOf(actor),
+            mediumAuthorID: Option.none(),
+          }),
+        ).then(Result.map(() => [])),
       )
       .runWith(() =>
         monad.map(() => [])(this.#headerRepository.delete(accountID)),
@@ -107,60 +117,24 @@ export class AccountHeaderService {
     return await this.#headerRepository.findByID(accountID);
   }
 
+  /**
+   * @description Fetch account header image metadata.
+   * @param accountIDs
+   */
   async fetchByAccountIDs(
     accountIDs: readonly AccountID[],
   ): Promise<Result.Result<Error, Medium[]>> {
     return await this.#headerRepository.findByIDs(accountIDs);
   }
-
-  private isAllowed(
-    action: 'set' | 'unset',
-    actor: AccountID,
-    resources: { targetAccount: AccountID; medium?: Medium },
-  ): Result.Result<Error, void> {
-    switch (action) {
-      case 'set':
-        // NOTE: actor must be same as target.
-        if (actor !== resources.targetAccount) {
-          return Result.err(
-            new AccountInsufficientPermissionError(
-              'Actor must be same as target',
-              { cause: null },
-            ),
-          );
-        }
-        // NOTE: media author must be actor.
-        if (resources.medium?.getAuthorId() !== actor) {
-          return Result.err(
-            new AccountInsufficientPermissionError(
-              'Media author must be actor',
-              { cause: null },
-            ),
-          );
-        }
-        return Result.ok(undefined);
-      case 'unset':
-        // NOTE: actor must be same as target.
-        if (actor !== resources.targetAccount) {
-          return Result.err(
-            new AccountInsufficientPermissionError(
-              'Actor must be same as target',
-              { cause: null },
-            ),
-          );
-        }
-
-        return Result.ok(undefined);
-    }
-  }
 }
 export const accountHeaderSymbol = Ether.newEtherSymbol<AccountHeaderService>();
 export const accountHeader = Ether.newEther(
   accountHeaderSymbol,
-  ({ mediaModule, headerRepository }) =>
-    new AccountHeaderService(headerRepository, mediaModule),
+  ({ headerRepository, accountRepository, mediaModule }) =>
+    new AccountHeaderService(headerRepository, accountRepository, mediaModule),
   {
-    mediaModule: mediaModuleFacadeSymbol,
     headerRepository: accountHeaderRepoSymbol,
+    accountRepository: accountRepoSymbol,
+    mediaModule: mediaModuleFacadeSymbol,
   },
 );

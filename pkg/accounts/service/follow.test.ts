@@ -4,12 +4,26 @@ import type { EventPublisher } from '../../internal/event/mod.ts';
 import { MockClock } from '../../internal/id/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
 import { InMemoryAccountFollowRepository } from '../adaptor/repository/dummy/follow.ts';
-import { generateDummyAccount } from '../testData/testData.ts';
+import { AccountInsufficientPermissionError } from '../model/errors.ts';
+import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { FollowService } from './follow.ts';
 
 const follower = generateDummyAccount({ name: '@johndoe@example.com' });
 const target = generateDummyAccount({ name: '@testuser@example.com' });
-const accountRepository = new InMemoryAccountRepository([follower, target]);
+const frozenFollower = generateDummyAccount({
+  name: '@frozen@example.com',
+  frozen: 'frozen',
+});
+const notActivatedFollower = generateDummyAccount({
+  name: '@inactive@example.com',
+  status: 'notActivated',
+});
+const accountRepository = new InMemoryAccountRepository([
+  follower,
+  target,
+  frozenFollower,
+  notActivatedFollower,
+]);
 const repository = new InMemoryAccountFollowRepository();
 const mockClock = new MockClock(new Date('2023-09-10T00:00:00Z'));
 const eventPublisher = {
@@ -25,7 +39,7 @@ const service = new FollowService(
 describe('FollowService', () => {
   it('should follow', async () => {
     const res = await service.handle(
-      '@johndoe@example.com',
+      principalOf(follower),
       '@testuser@example.com',
     );
 
@@ -37,5 +51,26 @@ describe('FollowService', () => {
       expect.objectContaining({ eventName: 'account.follow.requested' }),
       expect.objectContaining({ eventName: 'account.follow.accepted' }),
     ]);
+  });
+
+  it.each([
+    {
+      title: 'an anonymous principal',
+      principal: { kind: 'anonymous' } as const,
+    },
+    { title: 'a frozen actor', principal: principalOf(frozenFollower) },
+    {
+      title: 'a not activated actor',
+      principal: principalOf(notActivatedFollower),
+    },
+  ])('should not follow with $title', async ({ principal }) => {
+    vi.clearAllMocks();
+
+    const res = await service.handle(principal, '@testuser@example.com');
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      AccountInsufficientPermissionError,
+    );
+    expect(eventPublisher.publishMany).not.toHaveBeenCalled();
   });
 });

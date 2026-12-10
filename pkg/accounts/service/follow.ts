@@ -1,11 +1,12 @@
-import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
+import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
 
 import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
 import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
-import type { AccountName } from '../model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
+import type { AccountID, AccountName } from '../model/account.ts';
 import { AccountNotFoundError } from '../model/errors.ts';
 import { AccountFollow } from '../model/follow.ts';
 import {
@@ -14,6 +15,9 @@ import {
   accountRepoSymbol,
   followRepoSymbol,
 } from '../model/repository.ts';
+import { actorContextOf } from '../policy/actorState.ts';
+import { FollowAction, FollowPolicy } from '../policy/followPolicy.ts';
+import { authorizedActor, findActor } from './actorLookup.ts';
 
 export class FollowService {
   readonly #followRepository: AccountFollowRepository;
@@ -33,22 +37,12 @@ export class FollowService {
   }
 
   async handle(
-    from: AccountName,
+    principal: Principal<AccountID>,
     target: AccountName,
   ): Promise<Result.Result<Error, AccountFollow>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM(
-        'fromAccount',
-        this.#accountRepository
-          .findByName(from)
-          .then(
-            Option.okOr(
-              new AccountNotFoundError('account not found', { cause: null }),
-            ),
-          ),
-      )
       .addM(
         'targetAccount',
         this.#accountRepository
@@ -58,6 +52,20 @@ export class FollowService {
               new AccountNotFoundError('account not found', { cause: null }),
             ),
           ),
+      )
+      .addM('actor', findActor(this.#accountRepository, principal))
+      .runWith(({ targetAccount, actor }) =>
+        Promise.resolve(
+          FollowPolicy.authorize(
+            principal,
+            FollowAction.follow,
+            targetAccount.getID(),
+            actorContextOf(actor),
+          ),
+        ).then(Result.map(() => [])),
+      )
+      .addMWith('fromAccount', ({ actor }) =>
+        Promise.resolve(authorizedActor(actor)),
       )
       .addMWith('follow', ({ fromAccount, targetAccount }) =>
         Promise.resolve(

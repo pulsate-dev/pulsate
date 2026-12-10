@@ -25,8 +25,8 @@ followHandlers[SilenceAccountRoute.method](
 );
 
 followHandlers.openapi(SilenceAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
-  const res = await controller.silenceAccount(actorName, c.req.valid('param'));
+  const actorID = Option.unwrap(c.get('accountID'));
+  const res = await controller.silenceAccount(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -40,11 +40,8 @@ followHandlers[UnSilenceAccountRoute.method](
 );
 
 followHandlers.openapi(UnSilenceAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
-  const res = await controller.unSilenceAccount(
-    actorName,
-    c.req.valid('param'),
-  );
+  const actorID = Option.unwrap(c.get('accountID'));
+  const res = await controller.unSilenceAccount(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -58,9 +55,9 @@ followHandlers[FollowAccountRoute.method](
 );
 
 followHandlers.openapi(FollowAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
+  const actorID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.followAccount(actorName, c.req.valid('param'));
+  const res = await controller.followAccount(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -74,9 +71,9 @@ followHandlers[UnFollowAccountRoute.method](
 );
 
 followHandlers.openapi(UnFollowAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
+  const actorID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.unFollowAccount(actorName, c.req.valid('param'));
+  const res = await controller.unFollowAccount(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }

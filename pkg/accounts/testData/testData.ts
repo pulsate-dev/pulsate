@@ -1,8 +1,13 @@
 import { Option } from '@mikuroxina/mini-fn';
 import type { PartialAccount } from '../../intermodule/account.ts';
 import { DUMMY_BASE_DATE, generateDummyID } from '../../internal/id/dummy.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import { addDuration } from '../../internal/time/mod.ts';
-import { Account, type CreateAccountArgs } from '../model/account.ts';
+import {
+  Account,
+  type AccountID,
+  type CreateAccountArgs,
+} from '../model/account.ts';
 import {
   AccountFollow,
   type AccountFollowConstructorArgs,
@@ -130,3 +135,11 @@ export const dummyfollows: AccountFollow[] = [
     createdAt: new Date('2023-09-14T00:00:00Z'),
   }),
 ];
+
+/**
+ * @description generate the principal of an authenticated account
+ */
+export const principalOf = (account: Account): Principal<AccountID> => ({
+  kind: 'account',
+  accountId: account.getID(),
+});

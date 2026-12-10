@@ -16,6 +16,8 @@ import {
   accountRepoSymbol,
 } from '../model/repository.ts';
 import { AccountAction, AccountPolicy } from '../policy/accountPolicy.ts';
+import { actorStateOf } from '../policy/actorState.ts';
+import { findActor } from './actorLookup.ts';
 
 export class EditService {
   #accountRepository: AccountRepository;
@@ -41,7 +43,7 @@ export class EditService {
 
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.#findActor(principal))
+      .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
         Promise.resolve(this.#authorize(principal, actor, account)).then(
           Result.map(() => []),
@@ -68,7 +70,7 @@ export class EditService {
 
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.#findActor(principal))
+      .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
         Promise.resolve(this.#authorize(principal, actor, account)).then(
           Result.map(() => []),
@@ -113,7 +115,7 @@ export class EditService {
     // TODO: add a process to check the email is active
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.#findActor(principal))
+      .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
         Promise.resolve(this.#authorize(principal, actor, account)).then(
           Result.map(() => []),
@@ -140,7 +142,7 @@ export class EditService {
 
     return Cat.doT(monad)
       .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', this.#findActor(principal))
+      .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
         Promise.resolve(this.#authorize(principal, actor, account)).then(
           Result.map(() => []),
@@ -173,23 +175,6 @@ export class EditService {
       );
   }
 
-  // NOTE: An anonymous principal has no account to fetch, so the decision is left to the policy.
-  #findActor(
-    principal: Principal<AccountID>,
-  ): Promise<Result.Result<Error, Option.Option<Account>>> {
-    if (principal.kind === 'anonymous') {
-      return Promise.resolve(Result.ok(Option.none()));
-    }
-    return this.#accountRepository
-      .findByID(principal.accountId)
-      .then(
-        Option.okOr(
-          new AccountNotFoundError('actor not found', { cause: null }),
-        ),
-      )
-      .then(Result.map(Option.some));
-  }
-
   #authorize(
     principal: Principal<AccountID>,
     actor: Option.Option<Account>,
@@ -200,11 +185,7 @@ export class EditService {
       AccountAction.edit,
       account.getID(),
       {
-        actor: Option.map((a: Account) => ({
-          id: a.getID(),
-          isFrozen: a.isFrozen(),
-          isActivated: a.isActivated(),
-        }))(actor),
+        actor: Option.map(actorStateOf)(actor),
       },
     );
   }

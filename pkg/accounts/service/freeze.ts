@@ -4,12 +4,19 @@ import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
-import type { Account, AccountName } from '../model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
+import type { Account, AccountID, AccountName } from '../model/account.ts';
 import { AccountNotFoundError } from '../model/errors.ts';
 import {
   type AccountRepository,
   accountRepoSymbol,
 } from '../model/repository.ts';
+import {
+  AccountModerationAction,
+  AccountModerationPolicy,
+} from '../policy/accountModerationPolicy.ts';
+import { actorContextOf } from '../policy/actorState.ts';
+import { authorizedActor, findActor } from './actorLookup.ts';
 
 export class FreezeService {
   readonly #accountRepository: AccountRepository;
@@ -23,127 +30,80 @@ export class FreezeService {
   }
 
   async setFreeze(
+    principal: Principal<AccountID>,
     targetName: AccountName,
-    actorName: AccountName,
   ): Promise<Result.Result<Error, boolean>> {
-    const monad = Promise.resultMonad<Error>();
-
-    return Cat.doT(monad)
-      .addM('account', this.findAccount(targetName, 'account not found'))
-      .addM('actor', this.findAccount(actorName, 'actor not found'))
-      .when(
-        ({ account, actor }) => !this.isAllowed('freeze', actor, account),
-        () => Promise.resolve(Result.err(new Error('not allowed'))),
-      )
-      .runWith(({ account, actor }) =>
-        monad.map(() => [])(Promise.resolve(account.setFreeze(actor.getID()))),
-      )
-      .runWith(({ account }) =>
-        monad.map(() => [])(this.#accountRepository.edit(account)),
-      )
-      .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
-      .finish(() => true);
+    return this.#handle(
+      principal,
+      targetName,
+      AccountModerationAction.freeze,
+      (account, actorID) => account.setFreeze(actorID),
+    );
   }
 
   async undoFreeze(
+    principal: Principal<AccountID>,
     targetName: AccountName,
-    actorName: AccountName,
+  ): Promise<Result.Result<Error, boolean>> {
+    return this.#handle(
+      principal,
+      targetName,
+      AccountModerationAction.unfreeze,
+      (account, actorID) => account.setUnfreeze(actorID),
+    );
+  }
+
+  #handle(
+    principal: Principal<AccountID>,
+    targetName: AccountName,
+    action: AccountModerationAction,
+    apply: (account: Account, actorID: AccountID) => Result.Result<Error, void>,
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM('account', this.findAccount(targetName, 'account not found'))
-      .addM('actor', this.findAccount(actorName, 'actor not found'))
-      .when(
-        ({ account, actor }) => !this.isAllowed('unFreeze', actor, account),
-        () => Promise.resolve(Result.err(new Error('not allowed'))),
-      )
+      .addM('account', this.#findAccount(targetName))
+      .addM('actor', findActor(this.#accountRepository, principal))
       .runWith(({ account, actor }) =>
-        monad.map(() => [])(
-          Promise.resolve(account.setUnfreeze(actor.getID())),
+        Promise.resolve(
+          AccountModerationPolicy.authorize(
+            principal,
+            action,
+            account.getID(),
+            {
+              ...actorContextOf(actor),
+              target: { role: account.getRole() },
+            },
+          ),
+        ).then(Result.map(() => [])),
+      )
+      .addMWith('actorAccount', ({ actor }) =>
+        Promise.resolve(authorizedActor(actor)),
+      )
+      .runWith(({ account, actorAccount }) =>
+        Promise.resolve(apply(account, actorAccount.getID())).then(
+          Result.map(() => []),
         ),
       )
       .runWith(({ account }) =>
         monad.map(() => [])(this.#accountRepository.edit(account)),
       )
-      .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
+      .runWith(({ account }) => monad.map(() => [])(this.#publish(account)))
       .finish(() => true);
   }
 
-  private publish(account: Account): Promise<Result.Result<Error, void>> {
+  #publish(account: Account): Promise<Result.Result<Error, void>> {
     return this.#eventPublisher.publishMany(account.pullEvents());
   }
 
-  private findAccount(
-    name: AccountName,
-    notFoundMessage: string,
-  ): Promise<Result.Result<Error, Account>> {
+  #findAccount(name: AccountName): Promise<Result.Result<Error, Account>> {
     return this.#accountRepository
       .findByName(name)
       .then(
-        Option.okOr(new AccountNotFoundError(notFoundMessage, { cause: null })),
+        Option.okOr(
+          new AccountNotFoundError('account not found', { cause: null }),
+        ),
       );
-  }
-
-  private isAllowed(
-    action: 'freeze' | 'unFreeze',
-    actor: Account,
-    resource: Account,
-  ): boolean {
-    switch (action) {
-      case 'freeze':
-        // NOTE: actor must be different from resource
-        if (actor.getID() === resource.getID()) {
-          return false;
-        }
-
-        // NOTE: actor must be active, not frozen
-        if (!actor.isActivated() || actor.isFrozen()) {
-          return false;
-        }
-
-        // NOTE: freeze action is allowed for only admin / moderator
-        if (actor.getRole() !== 'admin' && actor.getRole() !== 'moderator') {
-          return false;
-        }
-
-        // NOTE: if actor.role is moderator, resource.role must be normal
-        if (
-          actor.getRole() === 'moderator' &&
-          resource.getRole() !== 'normal'
-        ) {
-          return false;
-        }
-
-        return true;
-      case 'unFreeze':
-        // NOTE: actor must be different from resource
-        if (actor.getID() === resource.getID()) {
-          return false;
-        }
-
-        // NOTE: actor must be active, not frozen
-        if (!actor.isActivated() || actor.isFrozen()) {
-          return false;
-        }
-
-        // NOTE: unFreeze action is allowed for only admin / moderator
-        if (actor.getRole() !== 'admin' && actor.getRole() !== 'moderator') {
-          return false;
-        }
-
-        // NOTE: if actor.role is moderator, resource.role must be normal
-        if (
-          actor.getRole() === 'moderator' &&
-          resource.getRole() !== 'normal'
-        ) {
-          return false;
-        }
-
-        return true;
-      default:
-        return false;
-    }
   }
 }
 

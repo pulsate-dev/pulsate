@@ -216,12 +216,12 @@ export class AccountController {
   }
 
   async freezeAccount(
-    actorName: AccountName,
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#freezeService.setFreeze(
+      this.#principalOf(actorID),
       name as AccountName,
-      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -231,12 +231,12 @@ export class AccountController {
   }
 
   async unFreezeAccount(
-    actorName: AccountName,
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#freezeService.undoFreeze(
+      this.#principalOf(actorID),
       name as AccountName,
-      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -422,12 +422,12 @@ export class AccountController {
   }
 
   async silenceAccount(
-    actorName: AccountName,
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#silenceService.setSilence(
+      this.#principalOf(actorID),
       name as AccountName,
-      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -437,13 +437,12 @@ export class AccountController {
   }
 
   async unSilenceAccount(
-    actorName: AccountName,
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    // ToDo: check user's permission
     const res = await this.#silenceService.undoSilence(
+      this.#principalOf(actorID),
       name as AccountName,
-      actorName,
     );
     if (Result.isErr(res)) {
       return res;
@@ -453,11 +452,11 @@ export class AccountController {
   }
 
   async followAccount(
-    actorName: AccountName,
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#followService.handle(
-      actorName,
+      this.#principalOf(actorID),
       name as AccountName,
     );
     if (Result.isErr(res)) {
@@ -468,11 +467,11 @@ export class AccountController {
   }
 
   async unFollowAccount(
-    actorName: AccountName,
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
     const res = await this.#unFollowService.handle(
-      actorName,
+      this.#principalOf(actorID),
       name as AccountName,
     );
 
@@ -698,9 +697,9 @@ export class AccountController {
     const account = Result.unwrap(accountRes);
 
     return await this.#avatarService.create(
+      this.#principalOf(actorID),
       account.getID(),
       medium_id as MediumID,
-      actorID,
     );
   }
 
@@ -718,9 +717,9 @@ export class AccountController {
     const account = Result.unwrap(accountRes);
 
     return await this.#headerService.create(
+      this.#principalOf(actorID),
       account.getID(),
       medium_id as MediumID,
-      actorID,
     );
   }
 
@@ -736,7 +735,10 @@ export class AccountController {
     }
     const account = Result.unwrap(accountRes);
 
-    return await this.#avatarService.delete(account.getID(), actorID);
+    return await this.#avatarService.delete(
+      this.#principalOf(actorID),
+      account.getID(),
+    );
   }
 
   async unsetHeader(
@@ -751,7 +753,10 @@ export class AccountController {
     }
     const account = Result.unwrap(accountRes);
 
-    return await this.#headerService.delete(account.getID(), actorID);
+    return await this.#headerService.delete(
+      this.#principalOf(actorID),
+      account.getID(),
+    );
   }
 
   async verifyAuthToken(token: string): Promise<Result.Result<Error, void>> {
@@ -766,8 +771,8 @@ export class AccountController {
   > {
     const relationships =
       await this.#fetchRelationshipService.checkRelationships(
+        this.#principalOf(actorID),
         id as AccountID,
-        actorID,
       );
 
     if (Result.isErr(relationships)) {

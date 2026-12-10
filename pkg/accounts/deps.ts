@@ -195,11 +195,13 @@ export const controller = new AccountController({
   headerService: Ether.runEther(
     Cat.cat(accountHeader)
       .feed(Ether.compose(accountHeaderRepository))
+      .feed(Ether.compose(accountRepository))
       .feed(Ether.compose(mediaModuleFacadeEther)).value,
   ),
   avatarService: Ether.runEther(
     Cat.cat(accountAvatar)
       .feed(Ether.compose(accountAvatarRepository))
+      .feed(Ether.compose(accountRepository))
       .feed(Ether.compose(mediaModuleFacadeEther)).value,
   ),
   authenticationTokenService: await authenticationTokenService,
