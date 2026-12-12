@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { Result } from '@mikuroxina/mini-fn';
+import { Cat, Promise, Result } from '@mikuroxina/mini-fn';
 
 import type { Account, AccountID } from '../../../accounts/model/account.ts';
 import type { Medium } from '../../../drive/model/medium.ts';
@@ -187,20 +187,19 @@ export class TimelineController {
   }
 
   async #presentNotes(notes: readonly Note[], viewerID?: AccountID) {
-    const dataRes = await this.#getNoteAdditionalData(notes);
-    if (Result.isErr(dataRes)) {
-      return dataRes;
-    }
-    const data = Result.unwrap(dataRes);
+    const monad = Promise.resultMonad<Error>();
 
-    const renoteStatuses = await this.#fetchRenoteStatuses(
-      viewerID,
-      data.map(({ note }) => note.getID()),
-    );
-
-    return Result.ok(
-      this.#timelinePresenter.presentNotes(data, renoteStatuses),
-    );
+    return Cat.doT(monad)
+      .addM('data', this.#getNoteAdditionalData(notes))
+      .addMWith('renoteStatuses', ({ data }) =>
+        this.#fetchRenoteStatuses(
+          viewerID,
+          data.map(({ note }) => note.getID()),
+        ).then(Result.ok),
+      )
+      .finish(({ data, renoteStatuses }) =>
+        this.#timelinePresenter.presentNotes(data, renoteStatuses),
+      );
   }
 
   async getHomeTimeline(
@@ -209,16 +208,19 @@ export class TimelineController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetHomeTimelineResponseSchema>>
   > {
-    const res = await this.#homeTimeline.fetchHomeTimeline(actorID, {
-      hasAttachment: query.has_attachment,
-      noNsfw: query.no_nsfw,
-      beforeId: query.before_id as NoteID | undefined,
-      afterId: query.after_id as NoteID | undefined,
-    });
-    if (Result.isErr(res)) {
-      return res;
-    }
-    return await this.#presentNotes(Result.unwrap(res), actorID);
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'notes',
+        this.#homeTimeline.fetchHomeTimeline(actorID, {
+          hasAttachment: query.has_attachment,
+          noNsfw: query.no_nsfw,
+          beforeId: query.before_id as NoteID | undefined,
+          afterId: query.after_id as NoteID | undefined,
+        }),
+      )
+      .finishM(({ notes }) => this.#presentNotes(notes, actorID));
   }
 
   async getAccountTimeline(
@@ -228,17 +230,20 @@ export class TimelineController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetAccountTimelineResponseSchema>>
   > {
-    const res = await this.#accountTimelineService.handle(id as AccountID, {
-      id: actorID,
-      hasAttachment: query.has_attachment,
-      noNsfw: query.no_nsfw,
-      beforeId: query.before_id as NoteID,
-      afterId: query.after_id as NoteID,
-    });
-    if (Result.isErr(res)) {
-      return res;
-    }
-    return await this.#presentNotes(Result.unwrap(res), actorID);
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'notes',
+        this.#accountTimelineService.handle(id as AccountID, {
+          id: actorID,
+          hasAttachment: query.has_attachment,
+          noNsfw: query.no_nsfw,
+          beforeId: query.before_id as NoteID,
+          afterId: query.after_id as NoteID,
+        }),
+      )
+      .finishM(({ notes }) => this.#presentNotes(notes, actorID));
   }
 
   async getListTimeline(
@@ -248,16 +253,19 @@ export class TimelineController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetListTimelineResponseSchema>>
   > {
-    const notesRes = await this.#listTimelineService.handle(id as ListID, {
-      hasAttachment: query.has_attachment,
-      noNsfw: query.no_nsfw,
-      beforeId: query.before_id as NoteID,
-      afterId: query.after_id as NoteID,
-    });
-    if (Result.isErr(notesRes)) {
-      return notesRes;
-    }
-    return await this.#presentNotes(Result.unwrap(notesRes), actorID);
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'notes',
+        this.#listTimelineService.handle(id as ListID, {
+          hasAttachment: query.has_attachment,
+          noNsfw: query.no_nsfw,
+          beforeId: query.before_id as NoteID,
+          afterId: query.after_id as NoteID,
+        }),
+      )
+      .finishM(({ notes }) => this.#presentNotes(notes, actorID));
   }
 
   async createList(
@@ -285,41 +293,32 @@ export class TimelineController {
     { id }: z.infer<typeof ListIDParamsSchema>,
     data: z.infer<typeof EditListRequestSchema>,
   ): Promise<Result.Result<Error, z.infer<typeof EditListResponseSchema>>> {
-    if (data.title) {
-      const res = await this.#editListService.editTitle(
-        id as ListID,
-        data.title,
-      );
+    const monad = Promise.resultMonad<Error>();
 
-      if (Result.isErr(res)) {
-        return res;
-      }
-    }
-
-    if (data.public !== undefined) {
-      const res = await this.#editListService.editPublicity(
-        id as ListID,
-        data.public ? 'PUBLIC' : 'PRIVATE',
-      );
-
-      if (Result.isErr(res)) {
-        return res;
-      }
-    }
-
-    const res = await this.#fetchListService.handle(id as ListID);
-
-    if (Result.isErr(res)) {
-      return res;
-    }
-
-    const list = Result.unwrap(res);
-
-    return Result.ok({
-      id: list.getId(),
-      title: list.getTitle(),
-      public: list.isPublic(),
-    });
+    return Cat.doT(monad)
+      .when(
+        () => !!data.title,
+        () =>
+          monad.map(() => [])(
+            this.#editListService.editTitle(id as ListID, data.title as string),
+          ),
+      )
+      .when(
+        () => data.public !== undefined,
+        () =>
+          monad.map(() => [])(
+            this.#editListService.editPublicity(
+              id as ListID,
+              data.public ? 'PUBLIC' : 'PRIVATE',
+            ),
+          ),
+      )
+      .addMWith('list', () => this.#fetchListService.handle(id as ListID))
+      .finish(({ list }) => ({
+        id: list.getId(),
+        title: list.getTitle(),
+        public: list.isPublic(),
+      }));
   }
 
   async fetchList({
@@ -401,29 +400,22 @@ export class TimelineController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetAccountTimelineResponseSchema>>
   > {
-    const res =
-      await this.#fetchBookmarkTimelineService.fetchBookmarkByAccountID(
-        accountID,
-        {
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'noteIDs',
+        this.#fetchBookmarkTimelineService.fetchBookmarkByAccountID(accountID, {
           hasAttachment: query.has_attachment,
           noNsfw: query.no_nsfw,
           beforeId: query.before_id as NoteID,
           afterId: query.after_id as NoteID,
-        },
-      );
-    if (Result.isErr(res)) {
-      return res;
-    }
-
-    const noteIDs = Result.unwrap(res);
-
-    const notesRes =
-      await this.#fetchBookmarkTimelineService.fetchBookmarkNotes(noteIDs);
-    if (Result.isErr(notesRes)) {
-      return notesRes;
-    }
-
-    return await this.#presentNotes(Result.unwrap(notesRes), accountID);
+        }),
+      )
+      .addMWith('notes', ({ noteIDs }) =>
+        this.#fetchBookmarkTimelineService.fetchBookmarkNotes(noteIDs),
+      )
+      .finishM(({ notes }) => this.#presentNotes(notes, accountID));
   }
 
   async getConversations(
@@ -431,52 +423,44 @@ export class TimelineController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetConversationsResponseSchema>>
   > {
-    const res =
-      await this.#fetchConversationService.fetchConversation(accountID);
-    if (Result.isErr(res)) {
-      return res;
-    }
-    const conversations = Result.unwrap(res);
+    const monad = Promise.resultMonad<Error>();
 
-    const accountRes = await this.#accountModule.fetchAccounts(
-      conversations.map((value) => value.id),
-    );
-    if (Result.isErr(accountRes)) {
-      return accountRes;
-    }
-    const account = Result.unwrap(accountRes);
+    return Cat.doT(monad)
+      .addM(
+        'conversations',
+        this.#fetchConversationService.fetchConversation(accountID),
+      )
+      .addMWith('accounts', ({ conversations }) =>
+        this.#accountModule.fetchAccounts(
+          conversations.map((value) => value.id),
+        ),
+      )
+      .addMWith('profileImages', ({ conversations }) =>
+        this.#accountModule.fetchAccountAvatarHeaders(
+          conversations.map((value) => value.id),
+        ),
+      )
+      .finish(({ conversations, accounts, profileImages }) => {
+        const accountsMap = new Map(accounts.map((v) => [v.getID(), v]));
 
-    const accountProfileImagesRes =
-      await this.#accountModule.fetchAccountAvatarHeaders(
-        conversations.map((value) => value.id),
-      );
-    if (Result.isErr(accountProfileImagesRes)) {
-      return accountProfileImagesRes;
-    }
-    const accountProfileImages = Result.unwrap(accountProfileImagesRes);
-    const accountsMap = new Map(account.map((v) => [v.getID(), v]));
+        return conversations.map((v) => {
+          const recipient = accountsMap.get(v.id);
+          if (!recipient) {
+            throw new Error('Account not found');
+          }
 
-    return Result.ok(
-      conversations.map((v) => {
-        const recipient = accountsMap.get(v.id);
-        if (!recipient) {
-          throw new Error('Account not found');
-        }
-
-        return {
-          updatedAt: v.lastSentAt.toUTCString(),
-          account: {
-            id: recipient.getID(),
-            name: recipient.getName(),
-            nickname: recipient.getNickname(),
-            avatar:
-              accountProfileImages.get(recipient.getID())?.avatarURL ?? '',
-            header:
-              accountProfileImages.get(recipient.getID())?.headerURL ?? '',
-          },
-        };
-      }),
-    );
+          return {
+            updatedAt: v.lastSentAt.toUTCString(),
+            account: {
+              id: recipient.getID(),
+              name: recipient.getName(),
+              nickname: recipient.getNickname(),
+              avatar: profileImages.get(recipient.getID())?.avatarURL ?? '',
+              header: profileImages.get(recipient.getID())?.headerURL ?? '',
+            },
+          };
+        });
+      });
   }
 
   async getPublicTimeline(
@@ -485,18 +469,23 @@ export class TimelineController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetPublicTimelineResponseSchema>>
   > {
-    const res = await this.#publicTimelineService.fetchPublicTimeline({
-      hasAttachment: query.has_attachment,
-      noNsfw: query.no_nsfw,
-      beforeId: query.before_id as NoteID | undefined,
-      afterId: query.after_id as NoteID | undefined,
-    });
-    if (Result.isErr(res)) {
-      return res;
-    }
-    return await this.#presentNotes(
-      Result.unwrap(res),
-      principal.kind === 'account' ? principal.accountId : undefined,
-    );
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'notes',
+        this.#publicTimelineService.fetchPublicTimeline({
+          hasAttachment: query.has_attachment,
+          noNsfw: query.no_nsfw,
+          beforeId: query.before_id as NoteID | undefined,
+          afterId: query.after_id as NoteID | undefined,
+        }),
+      )
+      .finishM(({ notes }) =>
+        this.#presentNotes(
+          notes,
+          principal.kind === 'account' ? principal.accountId : undefined,
+        ),
+      );
   }
 }
