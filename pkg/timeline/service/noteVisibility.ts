@@ -4,6 +4,7 @@ import type { AccountID } from '../../accounts/model/account.ts';
 import {
   type AccountModuleFacade,
   accountModuleFacadeSymbol,
+  type PartialAccount,
 } from '../../intermodule/account.ts';
 import type { Note } from '../../notes/model/note.ts';
 
@@ -39,17 +40,20 @@ export class NoteVisibilityService {
         )
         .map((note) => note.getAuthorID()),
     );
-    const followingAuthorIDs = new Set<AccountID>();
-    await Promise.all(
-      [...followersOnlyAuthorIDs].map(async (authorID) => {
-        const followers = await this.#accountModule.fetchFollowers(authorID);
-        if (Result.isErr(followers)) {
-          return;
-        }
-        if (followers[1].some((v) => v.id === args.accountID)) {
-          followingAuthorIDs.add(authorID);
-        }
-      }),
+    const authorIDs = [...followersOnlyAuthorIDs];
+    const followers = Result.unwrapOr([] as PartialAccount[][])(
+      Result.collect(
+        await Promise.all(
+          authorIDs.map((authorID) =>
+            this.#accountModule.fetchFollowers(authorID),
+          ),
+        ),
+      ),
+    );
+    const followingAuthorIDs = new Set(
+      authorIDs.filter((_, i) =>
+        followers[i]?.some((v) => v.id === args.accountID),
+      ),
     );
 
     return args.notes.filter(
