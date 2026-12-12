@@ -251,11 +251,13 @@ export const accountModule = new AccountModuleFacade(
   Ether.runEther(
     Cat.cat(accountAvatar)
       .feed(Ether.compose(accountAvatarRepository))
+      .feed(Ether.compose(accountRepository))
       .feed(Ether.compose(mediaModuleFacadeEther)).value,
   ),
   Ether.runEther(
     Cat.cat(accountHeader)
       .feed(Ether.compose(accountHeaderRepository))
+      .feed(Ether.compose(accountRepository))
       .feed(Ether.compose(mediaModuleFacadeEther)).value,
   ),
 );
@@ -277,11 +279,13 @@ export const dummyAccountModuleFacade = new AccountModuleFacade(
   Ether.runEther(
     Cat.cat(accountAvatar)
       .feed(Ether.compose(accountAvatarRepository))
+      .feed(Ether.compose(inMemoryAccountRepository))
       .feed(Ether.compose(mediaModuleFacadeEther)).value,
   ),
   Ether.runEther(
     Cat.cat(accountHeader)
       .feed(Ether.compose(accountHeaderRepository))
+      .feed(Ether.compose(inMemoryAccountRepository))
       .feed(Ether.compose(mediaModuleFacadeEther)).value,
   ),
 );

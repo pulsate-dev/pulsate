@@ -13,7 +13,8 @@ import type { EventPublisher } from '../../internal/event/mod.ts';
 import { Argon2idPasswordEncoder } from '../../internal/password/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
 import type { Account } from '../model/account.ts';
-import { generateDummyAccount } from '../testData/testData.ts';
+import { AccountInsufficientPermissionError } from '../model/errors.ts';
+import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { EditService } from './edit.ts';
 
 const passwordEncoder = new Argon2idPasswordEncoder();
@@ -65,9 +66,9 @@ describe('EditService', () => {
     ])('should be success to update $title', async ({ nickname }) => {
       //
       const updateRes = await editService.editNickname(
+        principalOf(account),
         '@john@example.com',
         nickname,
-        '@john@example.com',
       );
       expect(Result.isOk(updateRes)).toBe(true);
 
@@ -94,9 +95,9 @@ describe('EditService', () => {
       'should be fail to update nickname when $title',
       async ({ name, nickname }) => {
         const updateRes = await editService.editNickname(
+          principalOf(account),
           name ?? '@john@example.com',
           nickname,
-          name ?? '@john@example.com',
         );
         expect(Result.isErr(updateRes)).toBe(true);
       },
@@ -120,9 +121,9 @@ describe('EditService', () => {
     ])('should be success to update $title', async ({ passphrase }) => {
       //
       const updateRes = await editService.editPassphrase(
+        principalOf(account),
         '@john@example.com',
         passphrase,
-        '@john@example.com',
       );
       expect(Result.isOk(updateRes)).toBe(true);
 
@@ -157,9 +158,9 @@ describe('EditService', () => {
       'should be failed to update passphrase when $title',
       async ({ name, passphrase }) => {
         const updateRes = await editService.editPassphrase(
+          principalOf(account),
           name ?? '@john@example.com',
           passphrase,
-          name ?? '@john@example.com',
         );
 
         expect(Result.isErr(updateRes)).toBe(true);
@@ -188,9 +189,9 @@ describe('EditService', () => {
     ])('should be success to update $title', async ({ email }) => {
       //
       const updateRes = await editService.editEmail(
+        principalOf(account),
         '@john@example.com',
         email,
-        '@john@example.com',
       );
       expect(Result.isOk(updateRes)).toBe(true);
 
@@ -217,9 +218,9 @@ describe('EditService', () => {
       'should be fail to update email when $title',
       async ({ name, email }) => {
         const updateRes = await editService.editEmail(
+          principalOf(account),
           name ?? '@john@example.com',
           email,
-          name ?? '@john@example.com',
         );
         expect(Result.isErr(updateRes)).toBe(true);
       },
@@ -234,9 +235,9 @@ describe('EditService', () => {
     ])('should be success to update bio', async ({ bio }) => {
       //
       const updateRes = await editService.editBio(
+        principalOf(account),
         '@john@example.com',
         bio,
-        '@john@example.com',
       );
 
       expect(Result.isOk(updateRes)).toBe(true);
@@ -258,9 +259,9 @@ describe('EditService', () => {
       },
     ])('should be fail to update bio when $title', async ({ name, bio }) => {
       const updateRes = await editService.editBio(
+        principalOf(account),
         name ?? '@john@example.com',
         bio,
-        name ?? '@john@example.com',
       );
 
       expect(Result.isErr(updateRes)).toBe(true);
@@ -287,98 +288,112 @@ describe('EditService', () => {
 
     it("can't edit other account data", async () => {
       const nickname = await editService.editNickname(
+        principalOf(testNormalAccount),
         account.getName(),
         'new nickname',
-        testNormalAccount.getName(),
       );
       const passphrase = await editService.editPassphrase(
+        principalOf(testNormalAccount),
         account.getName(),
         'new password',
-        testNormalAccount.getName(),
       );
       const email = await editService.editEmail(
+        principalOf(testNormalAccount),
         account.getName(),
         'test@example.com',
-        testNormalAccount.getName(),
       );
       const bio = await editService.editBio(
+        principalOf(testNormalAccount),
         account.getName(),
         'new bio',
-        testNormalAccount.getName(),
       );
 
-      expect(Result.isOk(nickname)).toBe(false);
-      expect(passphrase[1]).toStrictEqual(new Error('not allowed'));
+      expect(nickname[1]).toBeInstanceOf(AccountInsufficientPermissionError);
+      expect(passphrase[1]).toBeInstanceOf(AccountInsufficientPermissionError);
 
       expect(Result.isOk(email)).toBe(false);
-      expect(email[1]).toStrictEqual(new Error('not allowed'));
+      expect(email[1]).toBeInstanceOf(AccountInsufficientPermissionError);
 
       expect(Result.isOk(bio)).toBe(false);
-      expect(bio[1]).toStrictEqual(new Error('not allowed'));
+      expect(bio[1]).toBeInstanceOf(AccountInsufficientPermissionError);
+    });
+
+    it("can't edit account data as an anonymous principal", async () => {
+      const res = await editService.editBio(
+        { kind: 'anonymous' },
+        account.getName(),
+        'new bio',
+      );
+
+      expect(Result.unwrapErr(res)).toBeInstanceOf(
+        AccountInsufficientPermissionError,
+      );
+      expect(account.getBio()).not.toBe('new bio');
+      expect(eventPublisher.publishMany).not.toHaveBeenCalled();
     });
 
     it("can't edit account data if actor frozen", async () => {
       const nickname = await editService.editNickname(
+        principalOf(testFrozenAccount),
         testFrozenAccount.getName(),
         'new nickname',
-        testFrozenAccount.getName(),
       );
       const passphrase = await editService.editPassphrase(
+        principalOf(testFrozenAccount),
         testFrozenAccount.getName(),
         'new password',
-        testFrozenAccount.getName(),
       );
       const email = await editService.editEmail(
+        principalOf(testFrozenAccount),
         testFrozenAccount.getName(),
         'test@example.com',
-        testFrozenAccount.getName(),
       );
       const bio = await editService.editBio(
+        principalOf(testFrozenAccount),
         testFrozenAccount.getName(),
         'new bio',
-        testFrozenAccount.getName(),
       );
 
-      expect(Result.isOk(nickname)).toBe(false);
-      expect(passphrase[1]).toStrictEqual(new Error('not allowed'));
+      expect(nickname[1]).toBeInstanceOf(AccountInsufficientPermissionError);
+      expect(passphrase[1]).toBeInstanceOf(AccountInsufficientPermissionError);
 
       expect(Result.isOk(email)).toBe(false);
-      expect(email[1]).toStrictEqual(new Error('not allowed'));
+      expect(email[1]).toBeInstanceOf(AccountInsufficientPermissionError);
 
       expect(Result.isOk(bio)).toBe(false);
-      expect(bio[1]).toStrictEqual(new Error('not allowed'));
+      expect(bio[1]).toBeInstanceOf(AccountInsufficientPermissionError);
     });
 
     it("can't edit account data if actor not activated", async () => {
       const nickname = await editService.editNickname(
+        principalOf(testNotAcvivatedAccount),
         testNotAcvivatedAccount.getName(),
         'new nickname',
-        testNotAcvivatedAccount.getName(),
       );
       const passphrase = await editService.editPassphrase(
+        principalOf(testNotAcvivatedAccount),
         testNotAcvivatedAccount.getName(),
         'new password',
-        testNotAcvivatedAccount.getName(),
       );
       const email = await editService.editEmail(
+        principalOf(testNotAcvivatedAccount),
         testNotAcvivatedAccount.getName(),
         'test@example.com',
-        testNotAcvivatedAccount.getName(),
       );
       const bio = await editService.editBio(
+        principalOf(testNotAcvivatedAccount),
         testNotAcvivatedAccount.getName(),
         'new bio',
-        testNotAcvivatedAccount.getName(),
       );
 
-      expect(Result.isOk(nickname)).toBe(false);
-      expect(passphrase[1]).toStrictEqual(new Error('not allowed'));
+      expect(nickname[1]).toBeInstanceOf(AccountInsufficientPermissionError);
+      expect(passphrase[1]).toBeInstanceOf(AccountInsufficientPermissionError);
 
       expect(Result.isOk(email)).toBe(false);
-      expect(email[1]).toStrictEqual(new Error('not allowed'));
+      expect(email[1]).toBeInstanceOf(AccountInsufficientPermissionError);
 
       expect(Result.isOk(bio)).toBe(false);
-      expect(bio[1]).toStrictEqual(new Error('not allowed'));
+      expect(bio[1]).toBeInstanceOf(AccountInsufficientPermissionError);
     });
   });
 });

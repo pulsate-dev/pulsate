@@ -4,10 +4,14 @@ import { generateDummyID } from '../../internal/id/dummy.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
 import { InMemoryAccountFollowRepository } from '../adaptor/repository/dummy/follow.ts';
 import type { Account } from '../model/account.ts';
-import { AccountNotFoundError } from '../model/errors.ts';
+import {
+  AccountInsufficientPermissionError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
 import {
   generateDummyAccount,
   generateDummyFollow,
+  principalOf,
 } from '../testData/testData.ts';
 import { FetchRelationshipService } from './relationships.ts';
 
@@ -34,8 +38,8 @@ describe('FetchRelationshipService', () => {
         const service = new FetchRelationshipService(followRepo, accountRepo);
 
         const result = await service.checkRelationships(
+          principalOf(john),
           jane.getID(),
-          john.getID(),
         );
 
         expect(Result.isOk(result)).toBe(true);
@@ -56,8 +60,8 @@ describe('FetchRelationshipService', () => {
         const service = new FetchRelationshipService(followRepo, accountRepo);
 
         const result = await service.checkRelationships(
+          principalOf(john),
           jane.getID(),
-          john.getID(),
         );
 
         expect(Result.isOk(result)).toBe(true);
@@ -76,8 +80,8 @@ describe('FetchRelationshipService', () => {
         const service = new FetchRelationshipService(followRepo, accountRepo);
 
         const result = await service.checkRelationships(
+          principalOf(john),
           jane.getID(),
-          john.getID(),
         );
 
         expect(Result.isOk(result)).toBe(true);
@@ -91,6 +95,38 @@ describe('FetchRelationshipService', () => {
       });
     });
 
+    describe('who can read', () => {
+      const frozen = generateDummyAccount({
+        name: '@frozen@example.com',
+        frozen: 'frozen',
+      });
+      const accountRepo = new InMemoryAccountRepository([john, jane, frozen]);
+      const service = new FetchRelationshipService(
+        new InMemoryAccountFollowRepository([]),
+        accountRepo,
+      );
+
+      it('should reject an anonymous principal', async () => {
+        const result = await service.checkRelationships(
+          { kind: 'anonymous' },
+          jane.getID(),
+        );
+
+        expect(Result.unwrapErr(result)).toBeInstanceOf(
+          AccountInsufficientPermissionError,
+        );
+      });
+
+      it('should allow a frozen account to read', async () => {
+        const result = await service.checkRelationships(
+          principalOf(frozen),
+          jane.getID(),
+        );
+
+        expect(Result.isOk(result)).toBe(true);
+      });
+    });
+
     describe('when target account does not exist', () => {
       it('should return AccountNotFoundError', async () => {
         const accountRepo = new InMemoryAccountRepository([john]);
@@ -98,8 +134,8 @@ describe('FetchRelationshipService', () => {
         const service = new FetchRelationshipService(followRepo, accountRepo);
 
         const result = await service.checkRelationships(
+          principalOf(john),
           generateDummyID<Account>(),
-          john.getID(),
         );
 
         expect(Result.isErr(result)).toBe(true);

@@ -1,5 +1,6 @@
 import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
 
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID } from '../model/account.ts';
 import { AccountNotFoundError } from '../model/errors.ts';
 import { isFollowedBy, isFollowing } from '../model/followDomainService.ts';
@@ -9,6 +10,12 @@ import {
   accountRepoSymbol,
   followRepoSymbol,
 } from '../model/repository.ts';
+import { actorContextOf } from '../policy/actorState.ts';
+import {
+  RelationshipAction,
+  RelationshipPolicy,
+} from '../policy/relationshipPolicy.ts';
+import { authorizedActor, findActor } from './actorLookup.ts';
 
 export interface AccountRelationships {
   id: AccountID;
@@ -29,8 +36,8 @@ export class FetchRelationshipService {
   }
 
   async checkRelationships(
+    principal: Principal<AccountID>,
     targetAccountID: AccountID,
-    fromAccountID: AccountID,
   ): Promise<Result.Result<Error, AccountRelationships>> {
     const monad = Promise.resultMonad<Error>();
 
@@ -45,13 +52,27 @@ export class FetchRelationshipService {
           ),
         ),
       )
-      .addM(
-        'followers',
-        this.#accountFollowRepository.fetchAllFollowers(fromAccountID),
+      .addM('actor', findActor(this.#accountRepository, principal))
+      .runWith(({ actor }) =>
+        monad.map(() => [])(
+          Promise.resolve(
+            RelationshipPolicy.authorize(
+              principal,
+              RelationshipAction.read,
+              targetAccountID,
+              actorContextOf(actor),
+            ),
+          ),
+        ),
       )
-      .addM(
-        'following',
-        this.#accountFollowRepository.fetchAllFollowing(fromAccountID),
+      .addMWith('fromAccount', ({ actor }) =>
+        Promise.resolve(authorizedActor(actor)),
+      )
+      .addMWith('followers', ({ fromAccount }) =>
+        this.#accountFollowRepository.fetchAllFollowers(fromAccount.getID()),
+      )
+      .addMWith('following', ({ fromAccount }) =>
+        this.#accountFollowRepository.fetchAllFollowing(fromAccount.getID()),
       )
       .finish(({ followers, following }) => ({
         id: targetAccountID,

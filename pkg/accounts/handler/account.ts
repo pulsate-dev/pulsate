@@ -49,10 +49,10 @@ accountHandlers[UpdateAccountRoute.method](
 );
 
 accountHandlers.openapi(UpdateAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
+  const actorID = Option.unwrap(c.get('accountID'));
 
   const res = await controller.updateAccount(
-    actorName,
+    actorID,
     c.req.valid('param'),
     c.req.valid('json'),
   );
@@ -69,9 +69,9 @@ accountHandlers[FreezeAccountRoute.method](
 );
 
 accountHandlers.openapi(FreezeAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
+  const actorID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.freezeAccount(actorName, c.req.valid('param'));
+  const res = await controller.freezeAccount(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
@@ -85,9 +85,9 @@ accountHandlers[UnFreezeAccountRoute.method](
 );
 
 accountHandlers.openapi(UnFreezeAccountRoute, async (c) => {
-  const actorName = Option.unwrap(c.get('accountName'));
+  const actorID = Option.unwrap(c.get('accountID'));
 
-  const res = await controller.unFreezeAccount(actorName, c.req.valid('param'));
+  const res = await controller.unFreezeAccount(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }

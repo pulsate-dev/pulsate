@@ -7,19 +7,35 @@ import {
   dummyOtherMedium,
 } from '../../drive/testData/testData.ts';
 import { dummyMediaModuleFacade } from '../../intermodule/media.ts';
-import { generateDummyID } from '../../internal/id/dummy.ts';
+import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
 import { InMemoryAccountHeaderRepository } from '../adaptor/repository/dummy/header.ts';
-import type { Account } from '../model/account.ts';
 import { AccountInsufficientPermissionError } from '../model/errors.ts';
+import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { AccountHeaderService } from './header.ts';
 
 const owner = dummyMedium.getAuthorId();
-const otherAccount = generateDummyID<Account>();
+const ownerAccount = generateDummyAccount({ id: owner });
+const otherAccount = generateDummyAccount({ name: '@other@example.com' });
+const frozenAccount = generateDummyAccount({
+  name: '@frozen@example.com',
+  frozen: 'frozen',
+});
+const notActivatedAccount = generateDummyAccount({
+  name: '@inactive@example.com',
+  status: 'notActivated',
+});
 
 describe('AccountHeaderService', () => {
   const headerRepository = new InMemoryAccountHeaderRepository();
+  const accountRepository = new InMemoryAccountRepository();
   beforeEach(() => {
     headerRepository.reset([dummyMedium, dummyNSFWMedium, dummyOtherMedium]);
+    accountRepository.reset([
+      ownerAccount,
+      otherAccount,
+      frozenAccount,
+      notActivatedAccount,
+    ]);
   });
 
   const mediaModule = dummyMediaModuleFacade(
@@ -29,27 +45,39 @@ describe('AccountHeaderService', () => {
       dummyOtherMedium,
     ]),
   );
-  const service = new AccountHeaderService(headerRepository, mediaModule);
+  const service = new AccountHeaderService(
+    headerRepository,
+    accountRepository,
+    mediaModule,
+  );
 
-  it('Should set account header image', async () => {
-    const res = await service.create(owner, dummyMedium.getId(), owner);
+  it('should set account header image', async () => {
+    const res = await service.create(
+      principalOf(ownerAccount),
+      owner,
+      dummyMedium.getId(),
+    );
     expect(Result.isOk(res)).toBe(true);
   });
 
   it('should not set account header image if medium is NSFW', async () => {
-    const res = await service.create(owner, dummyNSFWMedium.getId(), owner);
+    const res = await service.create(
+      principalOf(ownerAccount),
+      owner,
+      dummyNSFWMedium.getId(),
+    );
     expect(Result.isErr(res)).toBe(true);
   });
 
   it('should unset account header image', async () => {
-    await service.create(owner, dummyMedium.getId(), owner);
+    await service.create(principalOf(ownerAccount), owner, dummyMedium.getId());
 
-    const res = await service.delete(owner, owner);
+    const res = await service.delete(principalOf(ownerAccount), owner);
     expect(Result.isOk(res)).toBe(true);
   });
 
   it("should fetch account's header image", async () => {
-    await service.create(owner, dummyMedium.getId(), owner);
+    await service.create(principalOf(ownerAccount), owner, dummyMedium.getId());
 
     const res = await headerRepository.findByID(owner);
     expect(Result.isOk(res)).toBe(true);
@@ -57,25 +85,61 @@ describe('AccountHeaderService', () => {
   });
 
   it('set: actor must same as target account', async () => {
-    const res = await service.create(owner, dummyMedium.getId(), otherAccount);
-    expect(Result.isErr(res)).toBe(true);
+    const res = await service.create(
+      principalOf(otherAccount),
+      owner,
+      dummyMedium.getId(),
+    );
     expect(Result.unwrapErr(res)).toBeInstanceOf(
       AccountInsufficientPermissionError,
     );
   });
 
   it('set: medium author must same as actor', async () => {
-    const res = await service.create(owner, dummyOtherMedium.getId(), owner);
-    expect(Result.isErr(res)).toBe(true);
+    const res = await service.create(
+      principalOf(ownerAccount),
+      owner,
+      dummyOtherMedium.getId(),
+    );
     expect(Result.unwrapErr(res)).toBeInstanceOf(
       AccountInsufficientPermissionError,
     );
   });
 
   it('unset: actor must same as target account', async () => {
-    const res = await service.delete(owner, otherAccount);
-    expect(Result.isErr(res)).toBe(true);
+    await service.create(principalOf(ownerAccount), owner, dummyMedium.getId());
+
+    const res = await service.delete(principalOf(otherAccount), owner);
     expect(Result.unwrapErr(res)).toBeInstanceOf(
+      AccountInsufficientPermissionError,
+    );
+    expect(Result.isOk(await headerRepository.findByID(owner))).toBe(true);
+  });
+
+  it.each([
+    {
+      title: 'an anonymous principal',
+      principal: { kind: 'anonymous' } as const,
+      target: owner,
+    },
+    {
+      title: 'a frozen actor',
+      principal: principalOf(frozenAccount),
+      target: frozenAccount.getID(),
+    },
+    {
+      title: 'a not activated actor',
+      principal: principalOf(notActivatedAccount),
+      target: notActivatedAccount.getID(),
+    },
+  ])('cannot set or unset with $title', async ({ principal, target }) => {
+    const setRes = await service.create(principal, target, dummyMedium.getId());
+    const unsetRes = await service.delete(principal, target);
+
+    expect(Result.unwrapErr(setRes)).toBeInstanceOf(
+      AccountInsufficientPermissionError,
+    );
+    expect(Result.unwrapErr(unsetRes)).toBeInstanceOf(
       AccountInsufficientPermissionError,
     );
   });
