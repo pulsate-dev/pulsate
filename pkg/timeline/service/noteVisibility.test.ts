@@ -33,9 +33,9 @@ describe('NoteVisibilityService', () => {
       expect(
         await visibilityService.handle({
           accountID: dummyNoteAuthorID,
-          note,
+          notes: [note],
         }),
-      ).toBe(true);
+      ).toStrictEqual([note]);
     }
   });
 
@@ -49,23 +49,23 @@ describe('NoteVisibilityService', () => {
     expect(
       await visibilityService.handle({
         accountID: dummyNormalAccount1.getID(),
-        note: dummyPublicNote,
+        notes: [dummyPublicNote],
       }),
-    ).toBe(true);
+    ).toStrictEqual([dummyPublicNote]);
     // home
     expect(
       await visibilityService.handle({
         accountID: dummyNormalAccount1.getID(),
-        note: dummyHomeNote,
+        notes: [dummyHomeNote],
       }),
-    ).toBe(true);
+    ).toStrictEqual([dummyHomeNote]);
     // followers
     expect(
       await visibilityService.handle({
         accountID: dummyNormalAccount1.getID(),
-        note: dummyFollowersNote,
+        notes: [dummyFollowersNote],
       }),
-    ).toBe(true);
+    ).toStrictEqual([dummyFollowersNote]);
   });
 
   it('when not following: return true if public, home', async () => {
@@ -78,22 +78,22 @@ describe('NoteVisibilityService', () => {
     expect(
       await visibilityService.handle({
         accountID: dummyNormalAccount2.getID(),
-        note: dummyPublicNote,
+        notes: [dummyPublicNote],
       }),
-    ).toBe(true);
+    ).toStrictEqual([dummyPublicNote]);
     expect(
       await visibilityService.handle({
         accountID: dummyNormalAccount2.getID(),
-        note: dummyHomeNote,
+        notes: [dummyHomeNote],
       }),
-    ).toBe(true);
+    ).toStrictEqual([dummyHomeNote]);
 
     expect(
       await visibilityService.handle({
         accountID: dummyNormalAccount2.getID(),
-        note: dummyFollowersNote,
+        notes: [dummyFollowersNote],
       }),
-    ).toBe(false);
+    ).toStrictEqual([]);
   });
 
   it('always return true if public', async () => {
@@ -105,9 +105,9 @@ describe('NoteVisibilityService', () => {
 
     const res = await visibilityService.handle({
       accountID: unrelatedAccountID,
-      note: dummyPublicNote,
+      notes: [dummyPublicNote],
     });
-    expect(res).toBe(true);
+    expect(res).toStrictEqual([dummyPublicNote]);
   });
 
   it("listVisibilityCheck: return false only for 'FOLLOWERS'", async () => {
