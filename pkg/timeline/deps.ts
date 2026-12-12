@@ -16,6 +16,7 @@ import { eventPublisherEther } from '../internal/event/mod.ts';
 import { clockSymbol, snowflakeIDGenerator } from '../internal/id/mod.ts';
 import { NoteEventHandler } from './adaptor/controller/noteEvent.ts';
 import { TimelineController } from './adaptor/controller/timeline.ts';
+import { TimelinePresenter } from './adaptor/presenter/timeline.ts';
 import {
   inMemoryBookmarkTimelineRepo,
   inMemoryConversationRepo,
@@ -137,6 +138,7 @@ export const controller = new TimelineController({
       .feed(Ether.compose(timelineRepository)).value,
   ),
   noteModule,
+  timelinePresenter: new TimelinePresenter(),
   homeTimeline: Ether.runEther(
     Cat.cat(homeTimeline)
       .feed(Ether.compose(timelineCacheRepository))

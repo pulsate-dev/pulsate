@@ -72,7 +72,9 @@ timeline[GetListTimelineRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(GetListTimelineRoute, async (c) => {
+  const actorID = Option.unwrap(c.get('accountID'));
   const res = await controller.getListTimeline(
+    actorID,
     c.req.valid('param'),
     c.req.valid('query'),
   );

@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { Option, Result } from '@mikuroxina/mini-fn';
+import { Result } from '@mikuroxina/mini-fn';
 
 import type { Account, AccountID } from '../../../accounts/model/account.ts';
 import type { Medium } from '../../../drive/model/medium.ts';
@@ -8,10 +8,7 @@ import type { NoteModuleFacade } from '../../../intermodule/note.ts';
 import type { Principal } from '../../../internal/policy/principal.ts';
 import type { Note, NoteID } from '../../../notes/model/note.ts';
 import type { Reaction } from '../../../notes/model/reaction.ts';
-import {
-  findRenoteStatusByNoteID,
-  type RenoteStatus,
-} from '../../../notes/model/renoteStatus.ts';
+import type { RenoteStatus } from '../../../notes/model/renoteStatus.ts';
 import type { ListID } from '../../model/list.ts';
 import type { AccountTimelineService } from '../../service/account.ts';
 import type { AppendListMemberService } from '../../service/appendMember.ts';
@@ -26,6 +23,10 @@ import type { HomeTimelineService } from '../../service/home.ts';
 import type { ListTimelineService } from '../../service/list.ts';
 import type { PublicTimelineService } from '../../service/public.ts';
 import type { RemoveListMemberService } from '../../service/removeMember.ts';
+import type {
+  NoteWithAdditionalData,
+  TimelinePresenter,
+} from '../presenter/timeline.ts';
 import type {
   AccountTimelineParamsSchema,
   CreateListRequestSchema,
@@ -54,6 +55,7 @@ export class TimelineController {
   readonly #fetchMemberService: FetchListMemberService;
   readonly #listTimelineService: ListTimelineService;
   readonly #noteModule: NoteModuleFacade;
+  readonly #timelinePresenter: TimelinePresenter;
   readonly #homeTimeline: HomeTimelineService;
   readonly #appendListMemberService: AppendListMemberService;
   readonly #removeListMemberService: RemoveListMemberService;
@@ -71,6 +73,7 @@ export class TimelineController {
     fetchMemberService: FetchListMemberService;
     listTimelineService: ListTimelineService;
     noteModule: NoteModuleFacade;
+    timelinePresenter: TimelinePresenter;
     homeTimeline: HomeTimelineService;
     appendListMemberService: AppendListMemberService;
     removeListMemberService: RemoveListMemberService;
@@ -87,6 +90,7 @@ export class TimelineController {
     this.#fetchMemberService = args.fetchMemberService;
     this.#listTimelineService = args.listTimelineService;
     this.#noteModule = args.noteModule;
+    this.#timelinePresenter = args.timelinePresenter;
     this.#homeTimeline = args.homeTimeline;
     this.#appendListMemberService = args.appendListMemberService;
     this.#removeListMemberService = args.removeListMemberService;
@@ -95,23 +99,9 @@ export class TimelineController {
     this.#publicTimelineService = args.publicTimelineService;
   }
 
-  private async getNoteAdditionalData(notes: readonly Note[]): Promise<
-    Result.Result<
-      Error,
-      {
-        note: Note;
-        author: Account;
-        header: string;
-        avatar: string;
-        followCount: {
-          followed: number;
-          following: number;
-        };
-        reactions: Reaction[];
-        attachments: Medium[];
-      }[]
-    >
-  > {
+  async #getNoteAdditionalData(
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, NoteWithAdditionalData[]>> {
     const accountData = await this.#accountModule.fetchAccounts(
       notes.map((v) => v.getAuthorID()),
     );
@@ -159,8 +149,6 @@ export class TimelineController {
         .map((note) => {
           // biome-ignore lint/style/noNonNullAssertion: This variable is safe because it is filtered by the above filter.
           const author = accountsMap.get(note.getAuthorID())!;
-          const attachments = attachmentsMap.get(note.getID()) ?? [];
-          const reactions = reactionsMap.get(note.getID()) ?? [];
           const { headerURL, avatarURL } = headerAvatarImages.get(
             author.getID(),
           ) ?? {
@@ -175,8 +163,8 @@ export class TimelineController {
           return {
             note,
             author,
-            reactions,
-            attachments,
+            reactions: reactionsMap.get(note.getID()) ?? [],
+            attachments: attachmentsMap.get(note.getID()) ?? [],
             avatar: avatarURL,
             header: headerURL,
             followCount: {
@@ -185,6 +173,33 @@ export class TimelineController {
             },
           };
         }),
+    );
+  }
+
+  async #fetchRenoteStatuses(
+    viewerID: AccountID | undefined,
+    noteIDs: readonly NoteID[],
+  ): Promise<RenoteStatus[]> {
+    if (viewerID === undefined) {
+      return [];
+    }
+    return await this.#noteModule.fetchRenoteStatus(viewerID, noteIDs);
+  }
+
+  async #presentNotes(notes: readonly Note[], viewerID?: AccountID) {
+    const dataRes = await this.#getNoteAdditionalData(notes);
+    if (Result.isErr(dataRes)) {
+      return dataRes;
+    }
+    const data = Result.unwrap(dataRes);
+
+    const renoteStatuses = await this.#fetchRenoteStatuses(
+      viewerID,
+      data.map(({ note }) => note.getID()),
+    );
+
+    return Result.ok(
+      this.#timelinePresenter.presentNotes(data, renoteStatuses),
     );
   }
 
@@ -203,64 +218,7 @@ export class TimelineController {
     if (Result.isErr(res)) {
       return res;
     }
-    const accountNotes = Result.unwrap(res);
-
-    const noteAdditionalDataRes =
-      await this.getNoteAdditionalData(accountNotes);
-    if (Result.isErr(noteAdditionalDataRes)) {
-      return noteAdditionalDataRes;
-    }
-    const noteAdditionalData = Result.unwrap(noteAdditionalDataRes);
-
-    // Check renoted status for all notes
-    const noteIDs = noteAdditionalData.map((v) => v.note.getID());
-    const renotedStatuses = await this.#noteModule.fetchRenoteStatus(
-      actorID,
-      noteIDs,
-    );
-
-    const result = noteAdditionalData.map((v) => {
-      return {
-        id: v.note.getID(),
-        content: v.note.getContent(),
-        contents_warning_comment: v.note.getCwComment(),
-        visibility: v.note.getVisibility(),
-        created_at: v.note.getCreatedAt().toUTCString(),
-        original_note_id: Option.isSome(v.note.getOriginalNoteID())
-          ? Option.unwrap(v.note.getOriginalNoteID())
-          : undefined,
-        reactions: v.reactions.map((reaction) => ({
-          emoji: reaction.getEmoji(),
-          reacted_by: reaction.getAccountID(),
-        })),
-        attachment_files: v.attachments.map((file) => ({
-          id: file.getId(),
-          name: file.getName(),
-          author_id: file.getAuthorId(),
-          hash: file.getHash(),
-          mime: file.getMime(),
-          nsfw: file.isNsfw(),
-          url: Option.unwrapOr('')(file.getUrl()),
-          thumbnail: Option.unwrapOr('')(file.getThumbnailUrl()),
-        })),
-        author: {
-          id: v.author.getID(),
-          name: v.author.getName(),
-          display_name: v.author.getNickname(),
-          bio: v.author.getBio(),
-          avatar: v.avatar,
-          header: v.header,
-          followed_count: v.followCount.followed,
-          following_count: v.followCount.following,
-        },
-        renoted:
-          renotedStatuses
-            .find(findRenoteStatusByNoteID(v.note.getID()))
-            ?.getIsRenoted() || false,
-      };
-    });
-
-    return Result.ok(result);
+    return await this.#presentNotes(Result.unwrap(res), actorID);
   }
 
   async getAccountTimeline(
@@ -280,66 +238,11 @@ export class TimelineController {
     if (Result.isErr(res)) {
       return res;
     }
-    const accountNotes = Result.unwrap(res);
-    const noteAdditionalDataRes =
-      await this.getNoteAdditionalData(accountNotes);
-    if (Result.isErr(noteAdditionalDataRes)) {
-      return noteAdditionalDataRes;
-    }
-    const noteAdditionalData = Result.unwrap(noteAdditionalDataRes);
-
-    // Check renoted status for all notes
-    const noteIDs = noteAdditionalData.map((v) => v.note.getID());
-    const renotedStatuses = await this.#noteModule.fetchRenoteStatus(
-      actorID,
-      noteIDs,
-    );
-
-    const result = noteAdditionalData.map((v) => {
-      return {
-        id: v.note.getID(),
-        content: v.note.getContent(),
-        contents_warning_comment: v.note.getCwComment(),
-        visibility: v.note.getVisibility(),
-        created_at: v.note.getCreatedAt().toUTCString(),
-        original_note_id: Option.isSome(v.note.getOriginalNoteID())
-          ? Option.unwrap(v.note.getOriginalNoteID())
-          : undefined,
-        reactions: v.reactions.map((reaction) => ({
-          emoji: reaction.getEmoji(),
-          reacted_by: reaction.getAccountID(),
-        })),
-        attachment_files: v.attachments.map((file) => ({
-          id: file.getId(),
-          name: file.getName(),
-          author_id: file.getAuthorId(),
-          hash: file.getHash(),
-          mime: file.getMime(),
-          nsfw: file.isNsfw(),
-          url: Option.unwrapOr('')(file.getUrl()),
-          thumbnail: Option.unwrapOr('')(file.getThumbnailUrl()),
-        })),
-        author: {
-          id: v.author.getID(),
-          name: v.author.getName(),
-          display_name: v.author.getNickname(),
-          bio: v.author.getBio(),
-          avatar: v.avatar,
-          header: v.header,
-          followed_count: v.followCount.followed,
-          following_count: v.followCount.following,
-        },
-        renoted:
-          renotedStatuses
-            .find(findRenoteStatusByNoteID(v.note.getID()))
-            ?.getIsRenoted() || false,
-      };
-    });
-
-    return Result.ok(result);
+    return await this.#presentNotes(Result.unwrap(res), actorID);
   }
 
   async getListTimeline(
+    actorID: AccountID,
     { id }: z.infer<typeof ListIDParamsSchema>,
     query: z.infer<typeof TimelineFilterQuerySchema>,
   ): Promise<
@@ -354,56 +257,7 @@ export class TimelineController {
     if (Result.isErr(notesRes)) {
       return notesRes;
     }
-    const notes = Result.unwrap(notesRes);
-
-    const additionalDataRes = await this.getNoteAdditionalData(notes);
-    if (Result.isErr(additionalDataRes)) {
-      return additionalDataRes;
-    }
-    const additionalData = Result.unwrap(additionalDataRes);
-
-    return Result.ok(
-      additionalData.map((v) => {
-        return {
-          id: v.note.getID(),
-          content: v.note.getContent(),
-          contents_warning_comment: v.note.getCwComment(),
-          visibility: v.note.getVisibility(),
-          created_at: v.note.getCreatedAt().toUTCString(),
-          original_note_id: Option.isSome(v.note.getOriginalNoteID())
-            ? Option.unwrap(v.note.getOriginalNoteID())
-            : undefined,
-          attachment_files: v.attachments.map((file) => {
-            return {
-              id: file.getId(),
-              name: file.getName(),
-              author_id: file.getAuthorId(),
-              hash: file.getHash(),
-              mime: file.getMime(),
-              nsfw: file.isNsfw(),
-              url: Option.unwrapOr('')(file.getUrl()),
-              thumbnail: Option.unwrapOr('')(file.getThumbnailUrl()),
-            };
-          }),
-          reactions: v.reactions.map((reaction) => {
-            return {
-              emoji: reaction.getEmoji(),
-              reacted_by: reaction.getAccountID(),
-            };
-          }),
-          author: {
-            id: v.author.getID(),
-            name: v.author.getName(),
-            display_name: v.author.getNickname(),
-            bio: v.author.getBio(),
-            avatar: v.avatar,
-            header: v.header,
-            followed_count: v.followCount.followed,
-            following_count: v.followCount.following,
-          },
-        };
-      }),
-    );
+    return await this.#presentNotes(Result.unwrap(notesRes), actorID);
   }
 
   async createList(
@@ -569,61 +423,7 @@ export class TimelineController {
       return notesRes;
     }
 
-    const noteAdditionalDataRes = await this.getNoteAdditionalData(
-      Result.unwrap(notesRes),
-    );
-    if (Result.isErr(noteAdditionalDataRes)) {
-      return noteAdditionalDataRes;
-    }
-    const noteAdditionalData = Result.unwrap(noteAdditionalDataRes);
-
-    // Check renoted status for all notes
-    const noteIDsToCheck = noteAdditionalData.map((v) => v.note.getID());
-    const renotedStatuses = await this.#noteModule.fetchRenoteStatus(
-      accountID,
-      noteIDsToCheck,
-    );
-
-    const result = noteAdditionalData.map((v) => ({
-      id: v.note.getID(),
-      content: v.note.getContent(),
-      contents_warning_comment: v.note.getCwComment(),
-      visibility: v.note.getVisibility(),
-      created_at: v.note.getCreatedAt().toUTCString(),
-      original_note_id: Option.isSome(v.note.getOriginalNoteID())
-        ? Option.unwrap(v.note.getOriginalNoteID())
-        : undefined,
-      reactions: v.reactions.map((reaction) => ({
-        emoji: reaction.getEmoji(),
-        reacted_by: reaction.getAccountID(),
-      })),
-      attachment_files: v.attachments.map((file) => ({
-        id: file.getId(),
-        name: file.getName(),
-        author_id: file.getAuthorId(),
-        hash: file.getHash(),
-        mime: file.getMime(),
-        nsfw: file.isNsfw(),
-        url: Option.unwrapOr('')(file.getUrl()),
-        thumbnail: Option.unwrapOr('')(file.getThumbnailUrl()),
-      })),
-      author: {
-        id: v.author.getID(),
-        name: v.author.getName(),
-        display_name: v.author.getNickname(),
-        bio: v.author.getBio(),
-        avatar: v.avatar,
-        header: v.header,
-        followed_count: v.followCount.followed,
-        following_count: v.followCount.following,
-      },
-      renoted:
-        renotedStatuses
-          .find(findRenoteStatusByNoteID(v.note.getID()))
-          ?.getIsRenoted() || false,
-    }));
-
-    return Result.ok(result);
+    return await this.#presentNotes(Result.unwrap(notesRes), accountID);
   }
 
   async getConversations(
@@ -694,64 +494,9 @@ export class TimelineController {
     if (Result.isErr(res)) {
       return res;
     }
-    const publicNotes = Result.unwrap(res);
-
-    const noteAdditionalDataRes = await this.getNoteAdditionalData(publicNotes);
-    if (Result.isErr(noteAdditionalDataRes)) {
-      return noteAdditionalDataRes;
-    }
-    const noteAdditionalData = Result.unwrap(noteAdditionalDataRes);
-
-    // Check renoted status if user is logged in
-    const renotedStatuses: RenoteStatus[] =
-      principal.kind === 'account'
-        ? await this.#noteModule.fetchRenoteStatus(
-            principal.accountId,
-            noteAdditionalData.map((v) => v.note.getID()),
-          )
-        : [];
-
-    const result = noteAdditionalData.map((v) => {
-      return {
-        id: v.note.getID(),
-        content: v.note.getContent(),
-        contents_warning_comment: v.note.getCwComment(),
-        visibility: v.note.getVisibility(),
-        created_at: v.note.getCreatedAt().toUTCString(),
-        original_note_id: Option.isSome(v.note.getOriginalNoteID())
-          ? Option.unwrap(v.note.getOriginalNoteID())
-          : undefined,
-        reactions: v.reactions.map((reaction) => ({
-          emoji: reaction.getEmoji(),
-          reacted_by: reaction.getAccountID(),
-        })),
-        attachment_files: v.attachments.map((file) => ({
-          id: file.getId(),
-          name: file.getName(),
-          author_id: file.getAuthorId(),
-          hash: file.getHash(),
-          mime: file.getMime(),
-          nsfw: file.isNsfw(),
-          url: Option.unwrapOr('')(file.getUrl()),
-          thumbnail: Option.unwrapOr('')(file.getThumbnailUrl()),
-        })),
-        author: {
-          id: v.author.getID(),
-          name: v.author.getName(),
-          display_name: v.author.getNickname(),
-          bio: v.author.getBio(),
-          avatar: v.avatar,
-          header: v.header,
-          followed_count: v.followCount.followed,
-          following_count: v.followCount.following,
-        },
-        renoted:
-          renotedStatuses
-            .find(findRenoteStatusByNoteID(v.note.getID()))
-            ?.getIsRenoted() || false,
-      };
-    });
-
-    return Result.ok(result);
+    return await this.#presentNotes(
+      Result.unwrap(res),
+      principal.kind === 'account' ? principal.accountId : undefined,
+    );
   }
 }
