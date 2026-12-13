@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { Cat, Option, Result } from '@mikuroxina/mini-fn';
+import { Cat, Option, Promise, Result } from '@mikuroxina/mini-fn';
 
 import type { Medium, MediumID } from '../../../drive/model/medium.ts';
 import type { Principal } from '../../../internal/policy/principal.ts';
@@ -161,58 +161,61 @@ export class AccountController {
   ): Promise<
     Result.Result<Error, z.infer<typeof UpdateAccountResponseSchema>>
   > {
-    if (body.nickname) {
-      const res = await this.#editService.editNickname(
-        this.#principalOf(actorID),
-        name as AccountName,
-        body.nickname,
-      );
-      if (Result.isErr(res)) {
-        return res;
-      }
-    }
-    if (body.passphrase) {
-      const res = await this.#editService.editPassphrase(
-        this.#principalOf(actorID),
-        name as AccountName,
-        body.passphrase,
-      );
-      if (Result.isErr(res)) {
-        return res;
-      }
-    }
-    if (body.email) {
-      const res = await this.#editService.editEmail(
-        this.#principalOf(actorID),
-        name as AccountName,
-        body.email,
-      );
-      if (Result.isErr(res)) {
-        return res;
-      }
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    const editedBioResp = await this.#editService.editBio(
-      this.#principalOf(actorID),
-      name as AccountName,
-      body.bio,
-    );
-    if (Result.isErr(editedBioResp)) {
-      return Result.err(editedBioResp[1]);
-    }
-
-    const res = await this.#fetchService.fetchAccount(name as AccountName);
-    if (Result.isErr(res)) {
-      return res;
-    }
-
-    return Result.ok({
-      id: res[1].getID(),
-      email: res[1].getMail(),
-      name: res[1].getName() as string,
-      nickname: res[1].getNickname(),
-      bio: res[1].getBio(),
-    });
+    return Cat.doT(monad)
+      .when(
+        () => !!body.nickname,
+        () =>
+          monad.map(() => [])(
+            this.#editService.editNickname(
+              this.#principalOf(actorID),
+              name as AccountName,
+              body.nickname as string,
+            ),
+          ),
+      )
+      .when(
+        () => !!body.passphrase,
+        () =>
+          monad.map(() => [])(
+            this.#editService.editPassphrase(
+              this.#principalOf(actorID),
+              name as AccountName,
+              body.passphrase as string,
+            ),
+          ),
+      )
+      .when(
+        () => !!body.email,
+        () =>
+          monad.map(() => [])(
+            this.#editService.editEmail(
+              this.#principalOf(actorID),
+              name as AccountName,
+              body.email as string,
+            ),
+          ),
+      )
+      .runWith(() =>
+        monad.map(() => [])(
+          this.#editService.editBio(
+            this.#principalOf(actorID),
+            name as AccountName,
+            body.bio,
+          ),
+        ),
+      )
+      .addMWith('account', () =>
+        this.#fetchService.fetchAccount(name as AccountName),
+      )
+      .finish(({ account }) => ({
+        id: account.getID(),
+        email: account.getMail(),
+        name: account.getName() as string,
+        nickname: account.getNickname(),
+        bio: account.getBio(),
+      }));
   }
 
   async freezeAccount(
@@ -265,56 +268,60 @@ export class AccountController {
   }: z.infer<typeof AccountIdentifierParamsSchema>): Promise<
     Result.Result<Error, z.infer<typeof GetAccountResponseSchema>>
   > {
-    const res = await this.#fetchService.fetchAccountByID(
-      identifier as AccountID,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
-    const account = Result.unwrap(res);
+    const monad = Promise.resultMonad<Error>();
 
-    const avatarRes = await this.#avatarService.fetchByAccountID(
-      account.getID(),
-    );
-    const headerRes = await this.#headerService.fetchByAccountID(
-      account.getID(),
-    );
-    const avatar = Cat.cat(avatarRes)
-      .feed(Result.optionOk)
-      .feed(Option.andThen((avatarImage: Medium) => avatarImage.getUrl()))
-      .feed(Option.unwrapOr('')).value;
-    const header = Cat.cat(headerRes)
-      .feed(Result.optionOk)
-      .feed(Option.andThen((headerImage: Medium) => headerImage.getUrl()))
-      .feed(Option.unwrapOr('')).value;
-    const followCountRes = await this.#fetchFollowService.fetchFollowCount(
-      account.getID(),
-    );
-    const followingCount = Result.mapOr(0)(
-      (v: AccountFollowCount) => v.following,
-    )(followCountRes);
-    const followersCount = Result.mapOr(0)(
-      (v: AccountFollowCount) => v.followers,
-    )(followCountRes);
-
-    return Result.ok({
-      id: account.getID(),
-      email: account.getMail(),
-      name: account.getName() as string,
-      nickname: account.getNickname(),
-      bio: account.getBio(),
-      // ToDo: fill the following fields
-      avatar,
-      header,
-      followed_count: followersCount,
-      following_count: followingCount,
-      note_count: 0,
-      created_at: account.getCreatedAt(),
-      role: account.getRole(),
-      frozen: account.isFrozen() ? 'frozen' : 'normal',
-      status: account.isActivated() ? 'active' : 'notActivated',
-      silenced: account.isSilenced() ? 'silenced' : 'normal',
-    });
+    return Cat.doT(monad)
+      .addM(
+        'account',
+        this.#fetchService.fetchAccountByID(identifier as AccountID),
+      )
+      .addMWith('avatar', ({ account }) =>
+        this.#avatarService
+          .fetchByAccountID(account.getID())
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
+      )
+      .addMWith('header', ({ account }) =>
+        this.#headerService
+          .fetchByAccountID(account.getID())
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
+      )
+      .addMWith('followCount', ({ account }) =>
+        this.#fetchFollowService
+          .fetchFollowCount(account.getID())
+          .then(
+            Result.orElse<
+              Error,
+              { followers: number; following: number },
+              Error
+            >(() => Result.ok({ followers: 0, following: 0 })),
+          ),
+      )
+      .finish(({ account, avatar, header, followCount }) => ({
+        id: account.getID(),
+        email: account.getMail(),
+        name: account.getName() as string,
+        nickname: account.getNickname(),
+        bio: account.getBio(),
+        // ToDo: fill the following fields
+        avatar,
+        header,
+        followed_count: followCount.followers,
+        following_count: followCount.following,
+        note_count: 0,
+        created_at: account.getCreatedAt(),
+        role: account.getRole(),
+        frozen: account.isFrozen() ? ('frozen' as const) : ('normal' as const),
+        status: account.isActivated()
+          ? ('active' as const)
+          : ('notActivated' as const),
+        silenced: account.isSilenced()
+          ? ('silenced' as const)
+          : ('normal' as const),
+      }));
   }
 
   async getAccountByName({
@@ -322,56 +329,60 @@ export class AccountController {
   }: z.infer<typeof AccountIdentifierParamsSchema>): Promise<
     Result.Result<Error, z.infer<typeof GetAccountResponseSchema>>
   > {
-    const res = await this.#fetchService.fetchAccount(
-      identifier as AccountName,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
-    const account = Result.unwrap(res);
+    const monad = Promise.resultMonad<Error>();
 
-    const avatarRes = await this.#avatarService.fetchByAccountID(
-      account.getID(),
-    );
-    const headerRes = await this.#headerService.fetchByAccountID(
-      account.getID(),
-    );
-    const avatar = Cat.cat(avatarRes)
-      .feed(Result.optionOk)
-      .feed(Option.andThen((avatarImage: Medium) => avatarImage.getUrl()))
-      .feed(Option.unwrapOr('')).value;
-    const header = Cat.cat(headerRes)
-      .feed(Result.optionOk)
-      .feed(Option.andThen((headerImage: Medium) => headerImage.getUrl()))
-      .feed(Option.unwrapOr('')).value;
-    const followCountRes = await this.#fetchFollowService.fetchFollowCount(
-      account.getID(),
-    );
-    const followingCount = Result.mapOr(0)(
-      (v: AccountFollowCount) => v.following,
-    )(followCountRes);
-    const followersCount = Result.mapOr(0)(
-      (v: AccountFollowCount) => v.followers,
-    )(followCountRes);
-
-    return Result.ok({
-      id: account.getID(),
-      email: account.getMail(),
-      name: account.getName() as string,
-      nickname: account.getNickname(),
-      bio: account.getBio(),
-      avatar,
-      header,
-      followed_count: followersCount,
-      following_count: followingCount,
-      // ToDo: fill the following fields
-      note_count: 0,
-      created_at: account.getCreatedAt(),
-      role: account.getRole(),
-      frozen: account.isFrozen() ? 'frozen' : 'normal',
-      status: account.isActivated() ? 'active' : 'notActivated',
-      silenced: account.isSilenced() ? 'silenced' : 'normal',
-    });
+    return Cat.doT(monad)
+      .addM(
+        'account',
+        this.#fetchService.fetchAccount(identifier as AccountName),
+      )
+      .addMWith('avatar', ({ account }) =>
+        this.#avatarService
+          .fetchByAccountID(account.getID())
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
+      )
+      .addMWith('header', ({ account }) =>
+        this.#headerService
+          .fetchByAccountID(account.getID())
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
+      )
+      .addMWith('followCount', ({ account }) =>
+        this.#fetchFollowService
+          .fetchFollowCount(account.getID())
+          .then(
+            Result.orElse<
+              Error,
+              { followers: number; following: number },
+              Error
+            >(() => Result.ok({ followers: 0, following: 0 })),
+          ),
+      )
+      .finish(({ account, avatar, header, followCount }) => ({
+        id: account.getID(),
+        email: account.getMail(),
+        name: account.getName() as string,
+        nickname: account.getNickname(),
+        bio: account.getBio(),
+        avatar,
+        header,
+        followed_count: followCount.followers,
+        following_count: followCount.following,
+        // ToDo: fill the following fields
+        note_count: 0,
+        created_at: account.getCreatedAt(),
+        role: account.getRole(),
+        frozen: account.isFrozen() ? ('frozen' as const) : ('normal' as const),
+        status: account.isActivated()
+          ? ('active' as const)
+          : ('notActivated' as const),
+        silenced: account.isSilenced()
+          ? ('silenced' as const)
+          : ('normal' as const),
+      }));
   }
 
   async login({
@@ -393,32 +404,29 @@ export class AccountController {
   async refresh(
     token: string,
   ): Promise<Result.Result<Error, z.infer<typeof RefreshResponseSchema>>> {
-    const inspected = await this.#authenticationTokenService.inspect(
-      token as AuthenticationToken,
-    );
-    if (Result.isErr(inspected)) {
-      return inspected;
-    }
-    const { accountID, sessionID } = Result.unwrap(inspected);
+    const monad = Promise.resultMonad<Error>();
 
-    const verified = await this.#sessionService.verify(
-      accountID as AccountID,
-      sessionID as SessionID,
-    );
-    if (Result.isErr(verified)) {
-      return verified;
-    }
-
-    const res = await this.#authenticationTokenService.renewAuthToken(
-      token as AuthenticationToken,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
-
-    return Result.ok({
-      authorization_token: Result.unwrap(res),
-    });
+    return Cat.doT(monad)
+      .addM(
+        'inspected',
+        this.#authenticationTokenService.inspect(token as AuthenticationToken),
+      )
+      .runWith(({ inspected: { accountID, sessionID } }) =>
+        monad.map(() => [])(
+          this.#sessionService.verify(
+            accountID as AccountID,
+            sessionID as SessionID,
+          ),
+        ),
+      )
+      .addMWith('authorizationToken', () =>
+        this.#authenticationTokenService.renewAuthToken(
+          token as AuthenticationToken,
+        ),
+      )
+      .finish(({ authorizationToken }) => ({
+        authorization_token: authorizationToken,
+      }));
   }
 
   async silenceAccount(
@@ -651,10 +659,9 @@ export class AccountController {
     ids: readonly AccountID[],
   ): Promise<Result.Result<Error, Map<AccountID, [string, string]>>> {
     const imagesRes = Result.collect(
-      await Promise.all([
-        this.#avatarService.fetchByAccountIDs(ids),
+      await Promise.product(this.#avatarService.fetchByAccountIDs(ids))(
         this.#headerService.fetchByAccountIDs(ids),
-      ] as const),
+      ),
     );
     if (Result.isErr(imagesRes)) {
       return imagesRes;
@@ -678,19 +685,17 @@ export class AccountController {
     { name }: z.infer<typeof AccountNameParamsSchema>,
     { medium_id }: z.infer<typeof SetAccountAvatarRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const accountRes = await this.#fetchService.fetchAccount(
-      name as AccountName,
-    );
-    if (Result.isErr(accountRes)) {
-      return accountRes;
-    }
-    const account = Result.unwrap(accountRes);
+    const monad = Promise.resultMonad<Error>();
 
-    return await this.#avatarService.create(
-      this.#principalOf(actorID),
-      account.getID(),
-      medium_id as MediumID,
-    );
+    return Cat.doT(monad)
+      .addM('account', this.#fetchService.fetchAccount(name as AccountName))
+      .finishM(({ account }) =>
+        this.#avatarService.create(
+          this.#principalOf(actorID),
+          account.getID(),
+          medium_id as MediumID,
+        ),
+      );
   }
 
   async setHeader(
@@ -698,55 +703,43 @@ export class AccountController {
     { name }: z.infer<typeof AccountNameParamsSchema>,
     { medium_id }: z.infer<typeof SetAccountHeaderRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const accountRes = await this.#fetchService.fetchAccount(
-      name as AccountName,
-    );
-    if (Result.isErr(accountRes)) {
-      return accountRes;
-    }
-    const account = Result.unwrap(accountRes);
+    const monad = Promise.resultMonad<Error>();
 
-    return await this.#headerService.create(
-      this.#principalOf(actorID),
-      account.getID(),
-      medium_id as MediumID,
-    );
+    return Cat.doT(monad)
+      .addM('account', this.#fetchService.fetchAccount(name as AccountName))
+      .finishM(({ account }) =>
+        this.#headerService.create(
+          this.#principalOf(actorID),
+          account.getID(),
+          medium_id as MediumID,
+        ),
+      );
   }
 
   async unsetAvatar(
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const accountRes = await this.#fetchService.fetchAccount(
-      name as AccountName,
-    );
-    if (Result.isErr(accountRes)) {
-      return accountRes;
-    }
-    const account = Result.unwrap(accountRes);
+    const monad = Promise.resultMonad<Error>();
 
-    return await this.#avatarService.delete(
-      this.#principalOf(actorID),
-      account.getID(),
-    );
+    return Cat.doT(monad)
+      .addM('account', this.#fetchService.fetchAccount(name as AccountName))
+      .finishM(({ account }) =>
+        this.#avatarService.delete(this.#principalOf(actorID), account.getID()),
+      );
   }
 
   async unsetHeader(
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const accountRes = await this.#fetchService.fetchAccount(
-      name as AccountName,
-    );
-    if (Result.isErr(accountRes)) {
-      return accountRes;
-    }
-    const account = Result.unwrap(accountRes);
+    const monad = Promise.resultMonad<Error>();
 
-    return await this.#headerService.delete(
-      this.#principalOf(actorID),
-      account.getID(),
-    );
+    return Cat.doT(monad)
+      .addM('account', this.#fetchService.fetchAccount(name as AccountName))
+      .finishM(({ account }) =>
+        this.#headerService.delete(this.#principalOf(actorID), account.getID()),
+      );
   }
 
   async verifyAuthToken(token: string): Promise<Result.Result<Error, void>> {

@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { Option, Result } from '@mikuroxina/mini-fn';
+import { Cat, Option, Promise, Result } from '@mikuroxina/mini-fn';
 import type { Account, AccountID } from '../../../accounts/model/account.ts';
 import type { AccountModuleFacade } from '../../../intermodule/account.ts';
 import type {
@@ -57,41 +57,34 @@ export class NotificationController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetNotificationsResponseSchema>>
   > {
-    const notificationsRes =
-      await this.#fetchNotificationService.fetchByRecipientID(actorID, {
-        limit: !limit ? Option.none() : Option.some(limit),
-        cursor: after_id
-          ? Option.some({ type: 'after', id: after_id as NotificationID })
-          : Option.none(),
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'notifications',
+        this.#fetchNotificationService.fetchByRecipientID(actorID, {
+          limit: !limit ? Option.none() : Option.some(limit),
+          cursor: after_id
+            ? Option.some({ type: 'after', id: after_id as NotificationID })
+            : Option.none(),
+        }),
+      )
+      .addMWith('accounts', ({ notifications }) =>
+        this.#accountModule.fetchAccounts(
+          notifications.map((v) => v.getActorID()),
+        ),
+      )
+      .addMWith('avatars', ({ notifications }) =>
+        this.#accountModule.fetchAccountAvatarHeaders(
+          notifications.map((v) => v.getActorID()),
+        ),
+      )
+      .finish(({ notifications, accounts, avatars }) => {
+        const accountsMap = new Map(accounts.map((v) => [v.getID(), v]));
+        return notifications.map((v) =>
+          this.serializeNotification(v, accountsMap, avatars),
+        );
       });
-    if (Result.isErr(notificationsRes)) {
-      return notificationsRes;
-    }
-    const notifications = Result.unwrap(notificationsRes);
-
-    const accountsRes = await this.#accountModule.fetchAccounts(
-      notifications.map((v) => v.getActorID()),
-    );
-    if (Result.isErr(accountsRes)) {
-      return accountsRes;
-    }
-    const accounts = new Map(
-      Result.unwrap(accountsRes).map((v) => [v.getID(), v]),
-    );
-
-    const avatarRes = await this.#accountModule.fetchAccountAvatarHeaders(
-      notifications.map((v) => v.getActorID()),
-    );
-    if (Result.isErr(avatarRes)) {
-      return avatarRes;
-    }
-    const avatars = Result.unwrap(avatarRes);
-
-    return Result.ok(
-      notifications.map((v) =>
-        this.serializeNotification(v, accounts, avatars),
-      ),
-    );
   }
 
   private serializeNotification(

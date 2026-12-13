@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { Option, Result } from '@mikuroxina/mini-fn';
+import { Cat, Option, Promise, Result } from '@mikuroxina/mini-fn';
 
 import type { AccountID } from '../../../accounts/model/account.ts';
 import type { NoteID } from '../../model/note.ts';
@@ -31,43 +31,36 @@ export class BookmarkController {
   ): Promise<
     Result.Result<Error, z.infer<typeof CreateBookmarkResponseSchema>>
   > {
-    const bookmarkRes = await this.#createBookmarkService.handle(
-      id as NoteID,
-      accountID,
-    );
-    if (Result.isErr(bookmarkRes)) {
-      return bookmarkRes;
-    }
-    const bookmark = Result.unwrap(bookmarkRes);
+    const monad = Promise.resultMonad<Error>();
 
-    const attachmetsRes = await this.#fetchNoteService.fetchNoteAttachments(
-      bookmark.getID(),
-    );
-    if (Result.isErr(attachmetsRes)) {
-      return attachmetsRes;
-    }
-    const attachments = Result.unwrap(attachmetsRes);
-
-    return Result.ok({
-      id: bookmark.getID(),
-      content: bookmark.getContent(),
-      visibility: bookmark.getVisibility(),
-      contents_warning_comment: bookmark.getCwComment(),
-      author_id: bookmark.getAuthorID(),
-      attachment_files: attachments.map((v) => {
-        return {
-          id: v.getId(),
-          name: v.getName(),
-          mime: v.getMime(),
-          url: Option.unwrapOr('')(v.getUrl()),
-          hash: v.getHash(),
-          author_id: v.getAuthorId(),
-          nsfw: v.isNsfw(),
-          thumbnail: Option.unwrapOr('')(v.getThumbnailUrl()),
-        };
-      }),
-      created_at: bookmark.getCreatedAt().toUTCString(),
-    });
+    return Cat.doT(monad)
+      .addM(
+        'bookmark',
+        this.#createBookmarkService.handle(id as NoteID, accountID),
+      )
+      .addMWith('attachments', ({ bookmark }) =>
+        this.#fetchNoteService.fetchNoteAttachments(bookmark.getID()),
+      )
+      .finish(({ bookmark, attachments }) => ({
+        id: bookmark.getID(),
+        content: bookmark.getContent(),
+        visibility: bookmark.getVisibility(),
+        contents_warning_comment: bookmark.getCwComment(),
+        author_id: bookmark.getAuthorID(),
+        attachment_files: attachments.map((v) => {
+          return {
+            id: v.getId(),
+            name: v.getName(),
+            mime: v.getMime(),
+            url: Option.unwrapOr('')(v.getUrl()),
+            hash: v.getHash(),
+            author_id: v.getAuthorId(),
+            nsfw: v.isNsfw(),
+            thumbnail: Option.unwrapOr('')(v.getThumbnailUrl()),
+          };
+        }),
+        created_at: bookmark.getCreatedAt().toUTCString(),
+      }));
   }
 
   async deleteBookmark(
