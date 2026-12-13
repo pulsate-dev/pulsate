@@ -278,24 +278,27 @@ export class AccountController {
       .addMWith('avatar', ({ account }) =>
         this.#avatarService
           .fetchByAccountID(account.getID())
-          .then(Result.optionOk)
-          .then(Option.andThen((image: Medium) => image.getUrl()))
-          .then(Option.unwrapOr(''))
-          .then(Result.ok),
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
       )
       .addMWith('header', ({ account }) =>
         this.#headerService
           .fetchByAccountID(account.getID())
-          .then(Result.optionOk)
-          .then(Option.andThen((image: Medium) => image.getUrl()))
-          .then(Option.unwrapOr(''))
-          .then(Result.ok),
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
       )
       .addMWith('followCount', ({ account }) =>
         this.#fetchFollowService
           .fetchFollowCount(account.getID())
-          .then(Result.unwrapOr({ followers: 0, following: 0 }))
-          .then(Result.ok),
+          .then(
+            Result.orElse<
+              Error,
+              { followers: number; following: number },
+              Error
+            >(() => Result.ok({ followers: 0, following: 0 })),
+          ),
       )
       .finish(({ account, avatar, header, followCount }) => ({
         id: account.getID(),
@@ -336,24 +339,27 @@ export class AccountController {
       .addMWith('avatar', ({ account }) =>
         this.#avatarService
           .fetchByAccountID(account.getID())
-          .then(Result.optionOk)
-          .then(Option.andThen((image: Medium) => image.getUrl()))
-          .then(Option.unwrapOr(''))
-          .then(Result.ok),
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
       )
       .addMWith('header', ({ account }) =>
         this.#headerService
           .fetchByAccountID(account.getID())
-          .then(Result.optionOk)
-          .then(Option.andThen((image: Medium) => image.getUrl()))
-          .then(Option.unwrapOr(''))
-          .then(Result.ok),
+          .then(Result.map((image: Medium) => image.getUrl()))
+          .then(Result.map(Option.unwrapOr('')))
+          .then(Result.orElse<Error, string, Error>(() => Result.ok(''))),
       )
       .addMWith('followCount', ({ account }) =>
         this.#fetchFollowService
           .fetchFollowCount(account.getID())
-          .then(Result.unwrapOr({ followers: 0, following: 0 }))
-          .then(Result.ok),
+          .then(
+            Result.orElse<
+              Error,
+              { followers: number; following: number },
+              Error
+            >(() => Result.ok({ followers: 0, following: 0 })),
+          ),
       )
       .finish(({ account, avatar, header, followCount }) => ({
         id: account.getID(),
