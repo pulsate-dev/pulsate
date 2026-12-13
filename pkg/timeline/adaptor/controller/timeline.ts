@@ -2,12 +2,10 @@ import type { z } from '@hono/zod-openapi';
 import { Cat, Promise, Result } from '@mikuroxina/mini-fn';
 
 import type { Account, AccountID } from '../../../accounts/model/account.ts';
-import type { Medium } from '../../../drive/model/medium.ts';
 import type { AccountModuleFacade } from '../../../intermodule/account.ts';
 import type { NoteModuleFacade } from '../../../intermodule/note.ts';
 import type { Principal } from '../../../internal/policy/principal.ts';
 import type { Note, NoteID } from '../../../notes/model/note.ts';
-import type { Reaction } from '../../../notes/model/reaction.ts';
 import type { RenoteStatus } from '../../../notes/model/renoteStatus.ts';
 import type { ListID } from '../../model/list.ts';
 import type { AccountTimelineService } from '../../service/account.ts';
@@ -102,78 +100,65 @@ export class TimelineController {
   async #getNoteAdditionalData(
     notes: readonly Note[],
   ): Promise<Result.Result<Error, NoteWithAdditionalData[]>> {
-    const accountData = await this.#accountModule.fetchAccounts(
-      notes.map((v) => v.getAuthorID()),
-    );
-    if (Result.isErr(accountData)) {
-      return accountData;
-    }
-    const accounts = Result.unwrap(accountData);
-    const accountsMap = new Map<AccountID, Account>(
-      accounts.map((v) => [v.getID(), v]),
-    );
+    const monad = Promise.resultMonad<Error>();
+    const noteIDs = notes.map((v) => v.getID());
 
-    const headerAvatarImagesRes =
-      await this.#accountModule.fetchAccountAvatarHeaders(
-        accounts.map((v) => v.getID()),
+    return Cat.doT(monad)
+      .addM(
+        'accounts',
+        this.#accountModule.fetchAccounts(notes.map((v) => v.getAuthorID())),
+      )
+      .addMWith('profileImages', ({ accounts }) =>
+        this.#accountModule.fetchAccountAvatarHeaders(
+          accounts.map((v) => v.getID()),
+        ),
+      )
+      .addMWith('followCounts', ({ accounts }) =>
+        this.#accountModule.fetchFollowCounts(accounts.map((v) => v.getID())),
+      )
+      .addMWith('attachments', () =>
+        this.#noteModule.fetchAttachmentsByNoteIDs(noteIDs),
+      )
+      .addMWith('reactions', () =>
+        this.#noteModule.fetchReactionsByNoteIDs(noteIDs),
+      )
+      .finish(
+        ({ accounts, profileImages, followCounts, attachments, reactions }) => {
+          const accountsMap = new Map<AccountID, Account>(
+            accounts.map((v) => [v.getID(), v]),
+          );
+
+          return notes
+            .filter((v) => accountsMap.has(v.getAuthorID()))
+            .map((note) => {
+              // biome-ignore lint/style/noNonNullAssertion: This variable is safe because it is filtered by the above filter.
+              const author = accountsMap.get(note.getAuthorID())!;
+              const { headerURL, avatarURL } = profileImages.get(
+                author.getID(),
+              ) ?? {
+                avatarURL: '',
+                headerURL: '',
+              };
+              const followCount = followCounts.get(author.getID()) ?? {
+                following: 0,
+                followers: 0,
+              };
+
+              return {
+                note,
+                author,
+                reactions: reactions.get(note.getID()) ?? [],
+                attachments: attachments.get(note.getID()) ?? [],
+                avatar: avatarURL,
+                header: headerURL,
+                followCount: {
+                  followed: followCount.followers,
+                  following: followCount.following,
+                },
+              };
+            });
+        },
       );
-    if (Result.isErr(headerAvatarImagesRes)) {
-      return headerAvatarImagesRes;
-    }
-    const headerAvatarImages = Result.unwrap(headerAvatarImagesRes);
-
-    const followCounts = new Map<
-      AccountID,
-      { following: number; followers: number }
-    >();
-    for (const id of accountsMap.keys()) {
-      const followCountRes = await this.#accountModule.fetchFollowCount(id);
-      const followCount = Result.unwrapOr({ following: 0, followers: 0 })(
-        followCountRes,
-      );
-      followCounts.set(id, followCount);
-    }
-
-    const attachmentsMap = new Map<NoteID, Medium[]>();
-    const reactionsMap = new Map<NoteID, Reaction[]>();
-    for (const v of notes) {
-      const attachmentsRes = await this.#noteModule.fetchAttachments(v.getID());
-      attachmentsMap.set(v.getID(), Result.unwrap(attachmentsRes));
-      const reactionsRes = await this.#noteModule.fetchReactions(v.getID());
-      reactionsMap.set(v.getID(), Result.unwrap(reactionsRes));
-    }
-
-    return Result.ok(
-      notes
-        .filter((v) => accountsMap.has(v.getAuthorID()))
-        .map((note) => {
-          // biome-ignore lint/style/noNonNullAssertion: This variable is safe because it is filtered by the above filter.
-          const author = accountsMap.get(note.getAuthorID())!;
-          const { headerURL, avatarURL } = headerAvatarImages.get(
-            author.getID(),
-          ) ?? {
-            avatarURL: '',
-            headerURL: '',
-          };
-          const followCount = followCounts.get(author.getID()) ?? {
-            following: 0,
-            followers: 0,
-          };
-
-          return {
-            note,
-            author,
-            reactions: reactionsMap.get(note.getID()) ?? [],
-            attachments: attachmentsMap.get(note.getID()) ?? [],
-            avatar: avatarURL,
-            header: headerURL,
-            followCount: {
-              followed: followCount.followers,
-              following: followCount.following,
-            },
-          };
-        }),
-    );
   }
 
   async #fetchRenoteStatuses(
@@ -272,21 +257,18 @@ export class TimelineController {
     ownerID: AccountID,
     body: z.infer<typeof CreateListRequestSchema>,
   ): Promise<Result.Result<Error, z.infer<typeof CreateListResponseSchema>>> {
-    const res = await this.#createListService.handle(
-      body.title,
-      body.public,
-      ownerID,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    const unwrapped = Result.unwrap(res);
-    return Result.ok({
-      id: unwrapped.getId(),
-      title: unwrapped.getTitle(),
-      public: unwrapped.isPublic(),
-    });
+    return Cat.doT(monad)
+      .addM(
+        'list',
+        this.#createListService.handle(body.title, body.public, ownerID),
+      )
+      .finish(({ list }) => ({
+        id: list.getId(),
+        title: list.getTitle(),
+        public: list.isPublic(),
+      }));
   }
 
   async editList(
@@ -326,18 +308,15 @@ export class TimelineController {
   }: z.infer<typeof ListIDParamsSchema>): Promise<
     Result.Result<Error, z.infer<typeof FetchListResponseSchema>>
   > {
-    const res = await this.#fetchListService.handle(id as ListID);
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    const unwrapped = Result.unwrap(res);
-
-    return Result.ok({
-      id: unwrapped.getId(),
-      title: unwrapped.getTitle(),
-      public: unwrapped.isPublic(),
-    });
+    return Cat.doT(monad)
+      .addM('list', this.#fetchListService.handle(id as ListID))
+      .finish(({ list }) => ({
+        id: list.getId(),
+        title: list.getTitle(),
+        public: list.isPublic(),
+      }));
   }
 
   async deleteList({
@@ -351,23 +330,19 @@ export class TimelineController {
   }: z.infer<typeof ListIDParamsSchema>): Promise<
     Result.Result<Error, z.infer<typeof GetListMemberResponseSchema>>
   > {
-    const accounts = await this.#fetchMemberService.handle(id as ListID);
-    if (Result.isErr(accounts)) {
-      return accounts;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    const unwrapped = Result.unwrap(accounts);
-    const res = unwrapped.map((v) => {
-      return {
-        id: v.getID(),
-        name: v.getName(),
-        nickname: v.getNickname(),
-        // ToDo: fill avatar URL
-        avatar: '',
-      };
-    });
-
-    return Result.ok({ assignees: res });
+    return Cat.doT(monad)
+      .addM('members', this.#fetchMemberService.handle(id as ListID))
+      .finish(({ members }) => ({
+        assignees: members.map((v) => ({
+          id: v.getID(),
+          name: v.getName(),
+          nickname: v.getNickname(),
+          // ToDo: fill avatar URL
+          avatar: '',
+        })),
+      }));
   }
 
   async appendListMember(

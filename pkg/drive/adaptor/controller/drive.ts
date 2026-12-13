@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { Option, Result } from '@mikuroxina/mini-fn';
+import { Cat, Option, Promise, type Result } from '@mikuroxina/mini-fn';
 
 import type { AccountID } from '../../../accounts/model/account.ts';
 import type { FetchMediaService } from '../../service/fetch.ts';
@@ -16,24 +16,27 @@ export class DriveController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetDriveMediaResponseSchema>>
   > {
-    const res = await this.#fetchService.fetchMediaByAuthorID(
-      { kind: 'account', accountId: authorId },
-      authorId,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
-    return Result.ok(
-      res[1].map((medium) => ({
-        id: medium.getId(),
-        name: medium.getName(),
-        author_id: medium.getAuthorId(),
-        hash: medium.getHash(),
-        mime: medium.getMime(),
-        nsfw: medium.isNsfw(),
-        url: Option.unwrapOr('')(medium.getUrl()),
-        thumbnail: Option.unwrapOr('')(medium.getThumbnailUrl()),
-      })),
-    );
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'media',
+        this.#fetchService.fetchMediaByAuthorID(
+          { kind: 'account', accountId: authorId },
+          authorId,
+        ),
+      )
+      .finish(({ media }) =>
+        media.map((medium) => ({
+          id: medium.getId(),
+          name: medium.getName(),
+          author_id: medium.getAuthorId(),
+          hash: medium.getHash(),
+          mime: medium.getMime(),
+          nsfw: medium.isNsfw(),
+          url: Option.unwrapOr('')(medium.getUrl()),
+          thumbnail: Option.unwrapOr('')(medium.getThumbnailUrl()),
+        })),
+      );
   }
 }

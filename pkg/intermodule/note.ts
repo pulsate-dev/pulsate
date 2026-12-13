@@ -41,28 +41,6 @@ export class NoteModuleFacade {
   }
 
   /**
-   * @description Fetch note reactions
-   * @param noteID note ID
-   * @returns {@link Reaction} note reactions
-   */
-  async fetchReactions(
-    noteID: NoteID,
-  ): Promise<Result.Result<Error, Reaction[]>> {
-    return await this.#fetchService.fetchNoteReactions(noteID);
-  }
-
-  /**
-   * @description Fetch note attachments
-   * @param noteID note ID
-   * @returns {@link Medium} note attachments
-   */
-  async fetchAttachments(
-    noteID: NoteID,
-  ): Promise<Result.Result<Error, Medium[]>> {
-    return await this.#fetchService.fetchNoteAttachments(noteID);
-  }
-
-  /**
    * @description Fetch reactions of multiple notes at once
    * @param noteIDs note IDs
    * @returns reactions keyed by note ID. Every given ID has an entry.
