@@ -1,5 +1,5 @@
 import type { z } from '@hono/zod-openapi';
-import { Cat, Option, Promise, Result } from '@mikuroxina/mini-fn';
+import { Cat, Option, Promise, type Result } from '@mikuroxina/mini-fn';
 import type { Account, AccountID } from '../../../accounts/model/account.ts';
 import type { AccountModuleFacade } from '../../../intermodule/account.ts';
 import type {
@@ -40,15 +40,14 @@ export class NotificationController {
     actorID: AccountID,
     { id }: z.infer<typeof NotificationIDParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const res = await this.#markAsReadService.handle(
-      id as NotificationID,
-      actorID,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok(undefined);
+    return Cat.doT(monad)
+      .addM(
+        'result',
+        this.#markAsReadService.handle(id as NotificationID, actorID),
+      )
+      .finish(() => undefined);
   }
 
   async fetchNotifications(

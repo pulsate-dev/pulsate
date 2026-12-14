@@ -4,8 +4,6 @@ import { Cat, Option, Promise, Result } from '@mikuroxina/mini-fn';
 import type { Medium, MediumID } from '../../../drive/model/medium.ts';
 import type { Principal } from '../../../internal/policy/principal.ts';
 import type { AccountID, AccountName } from '../../model/account.ts';
-import type { AccountFollow } from '../../model/follow.ts';
-import type { AccountFollowCount } from '../../model/repository.ts';
 import type { SessionID } from '../../model/session.ts';
 import type { AuthenticateService } from '../../service/authenticate.ts';
 import type {
@@ -136,22 +134,23 @@ export class AccountController {
   }: z.infer<typeof CreateAccountRequestSchema>): Promise<
     Result.Result<Error, z.infer<typeof CreateAccountResponseSchema>>
   > {
-    const res = await this.#registerService.handle(
-      name as AccountName,
-      email,
-      passphrase,
-      'normal',
-    );
+    const monad = Promise.resultMonad<Error>();
 
-    if (Result.isErr(res)) {
-      return res;
-    }
-
-    return Result.ok({
-      id: res[1].getID(),
-      name: res[1].getName(),
-      email: res[1].getMail(),
-    });
+    return Cat.doT(monad)
+      .addM(
+        'account',
+        this.#registerService.handle(
+          name as AccountName,
+          email,
+          passphrase,
+          'normal',
+        ),
+      )
+      .finish(({ account }) => ({
+        id: account.getID(),
+        name: account.getName(),
+        email: account.getMail(),
+      }));
   }
 
   async updateAccount(
@@ -222,45 +221,48 @@ export class AccountController {
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const res = await this.#freezeService.setFreeze(
-      this.#principalOf(actorID),
-      name as AccountName,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok(undefined);
+    return Cat.doT(monad)
+      .addM(
+        'result',
+        this.#freezeService.setFreeze(
+          this.#principalOf(actorID),
+          name as AccountName,
+        ),
+      )
+      .finish(() => undefined);
   }
 
   async unFreezeAccount(
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const res = await this.#freezeService.undoFreeze(
-      this.#principalOf(actorID),
-      name as AccountName,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok(undefined);
+    return Cat.doT(monad)
+      .addM(
+        'result',
+        this.#freezeService.undoFreeze(
+          this.#principalOf(actorID),
+          name as AccountName,
+        ),
+      )
+      .finish(() => undefined);
   }
 
   async verifyEmail(
     { name }: z.infer<typeof AccountNameParamsSchema>,
     { token }: z.infer<typeof VerifyEmailRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const res = await this.#verifyAccountTokenService.verify(
-      name as AccountName,
-      token,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok(undefined);
+    return Cat.doT(monad)
+      .addM(
+        'result',
+        this.#verifyAccountTokenService.verify(name as AccountName, token),
+      )
+      .finish(() => undefined);
   }
 
   async getAccount({
@@ -365,14 +367,11 @@ export class AccountController {
   }: z.infer<typeof LoginRequestSchema>): Promise<
     Result.Result<Error, z.infer<typeof LoginResponseSchema>>
   > {
-    const res = await this.#authenticateService.handle(email, passphrase);
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok({
-      authorization_token: Result.unwrap(res),
-    });
+    return Cat.doT(monad)
+      .addM('token', this.#authenticateService.handle(email, passphrase))
+      .finish(({ token }) => ({ authorization_token: token }));
   }
 
   async refresh(
@@ -407,45 +406,51 @@ export class AccountController {
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const res = await this.#silenceService.setSilence(
-      this.#principalOf(actorID),
-      name as AccountName,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok(undefined);
+    return Cat.doT(monad)
+      .addM(
+        'result',
+        this.#silenceService.setSilence(
+          this.#principalOf(actorID),
+          name as AccountName,
+        ),
+      )
+      .finish(() => undefined);
   }
 
   async unSilenceAccount(
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const res = await this.#silenceService.undoSilence(
-      this.#principalOf(actorID),
-      name as AccountName,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok(undefined);
+    return Cat.doT(monad)
+      .addM(
+        'result',
+        this.#silenceService.undoSilence(
+          this.#principalOf(actorID),
+          name as AccountName,
+        ),
+      )
+      .finish(() => undefined);
   }
 
   async followAccount(
     actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
   ): Promise<Result.Result<Error, void>> {
-    const res = await this.#followService.handle(
-      this.#principalOf(actorID),
-      name as AccountName,
-    );
-    if (Result.isErr(res)) {
-      return res;
-    }
+    const monad = Promise.resultMonad<Error>();
 
-    return Result.ok(undefined);
+    return Cat.doT(monad)
+      .addM(
+        'result',
+        this.#followService.handle(
+          this.#principalOf(actorID),
+          name as AccountName,
+        ),
+      )
+      .finish(() => undefined);
   }
 
   async unFollowAccount(
@@ -482,65 +487,16 @@ export class AccountController {
   }: z.infer<typeof AccountFollowParamsSchema>): Promise<
     Result.Result<Error, z.infer<typeof GetAccountFollowingSchema>>
   > {
-    const followings = Result.map((v: AccountFollow[]) =>
-      v.map((v) => v.getTargetID()),
-    )(await this.#fetchFollowService.fetchFollowingsByID(id as AccountID));
+    const monad = Promise.resultMonad<Error>();
 
-    if (Result.isErr(followings)) {
-      return followings;
-    }
-
-    const accountsRes = await this.#fetchService.fetchManyAccountsByID(
-      Result.unwrap(followings),
-    );
-    if (Result.isErr(accountsRes)) {
-      return accountsRes;
-    }
-    const accounts = Result.unwrap(accountsRes);
-
-    // Note: remove duplicated accounts
-    const accountIDs = new Set(accounts.map((v) => v.getID()));
-    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
-    if (Result.isErr(profileImagesRes)) {
-      return profileImagesRes;
-    }
-    const profileImages = Result.unwrap(profileImagesRes);
-    const followCounts = new Map<AccountID, AccountFollowCount>();
-
-    for (const id of accountIDs) {
-      const followCountRes =
-        await this.#fetchFollowService.fetchFollowCount(id);
-      const followingCount = Result.mapOr(0)(
-        (v: AccountFollowCount) => v.following,
-      )(followCountRes);
-      const followersCount = Result.mapOr(0)(
-        (v: AccountFollowCount) => v.followers,
-      )(followCountRes);
-
-      followCounts.set(id, {
-        followers: followersCount,
-        following: followingCount,
-      });
-    }
-
-    return Result.ok(
-      accounts.map((v) => {
-        const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
-        const { following, followers } = followCounts.get(v.getID()) ?? {
-          followers: 0,
-          following: 0,
-        };
-        return {
-          ...v.toPartialAccount(),
-          avatar,
-          header,
-          followed_count: followers,
-          following_count: following,
-          // ToDo: fill note_count
-          note_count: 0,
-        };
-      }),
-    );
+    return Cat.doT(monad)
+      .addM(
+        'follows',
+        this.#fetchFollowService.fetchFollowingsByID(id as AccountID),
+      )
+      .finishM(({ follows }) =>
+        this.#fetchAccountResponses(follows.map((v) => v.getTargetID())),
+      );
   }
 
   async fetchFollower({
@@ -548,64 +504,51 @@ export class AccountController {
   }: z.infer<typeof AccountFollowParamsSchema>): Promise<
     Result.Result<Error, z.infer<typeof GetAccountFollowerSchema>>
   > {
-    const followers = Result.map((v: AccountFollow[]) =>
-      v.map((v) => v.getFromID()),
-    )(await this.#fetchFollowService.fetchFollowersByID(id as AccountID));
+    const monad = Promise.resultMonad<Error>();
 
-    if (Result.isErr(followers)) {
-      return followers;
-    }
+    return Cat.doT(monad)
+      .addM(
+        'follows',
+        this.#fetchFollowService.fetchFollowersByID(id as AccountID),
+      )
+      .finishM(({ follows }) =>
+        this.#fetchAccountResponses(follows.map((v) => v.getFromID())),
+      );
+  }
 
-    const accountsRes = await this.#fetchService.fetchManyAccountsByID(
-      Result.unwrap(followers),
-    );
-    if (Result.isErr(accountsRes)) {
-      return accountsRes;
-    }
-    const accounts = Result.unwrap(accountsRes);
-    // Note: remove duplicated accounts
-    const accountIDs = new Set(accounts.map((v) => v.getID()));
-    const profileImagesRes = await this.#fetchProfileImages([...accountIDs]);
-    if (Result.isErr(profileImagesRes)) {
-      return profileImagesRes;
-    }
-    const profileImages = Result.unwrap(profileImagesRes);
-    const followCounts = new Map<AccountID, AccountFollowCount>();
+  async #fetchAccountResponses(
+    ids: readonly AccountID[],
+  ): Promise<Result.Result<Error, z.infer<typeof GetAccountResponseSchema>[]>> {
+    const monad = Promise.resultMonad<Error>();
 
-    for (const id of accountIDs) {
-      const followCountRes =
-        await this.#fetchFollowService.fetchFollowCount(id);
-      const followingCount = Result.mapOr(0)(
-        (v: AccountFollowCount) => v.following,
-      )(followCountRes);
-      const followersCount = Result.mapOr(0)(
-        (v: AccountFollowCount) => v.followers,
-      )(followCountRes);
-
-      followCounts.set(id, {
-        followers: followersCount,
-        following: followingCount,
-      });
-    }
-
-    return Result.ok(
-      accounts.map((v) => {
-        const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
-        const { following, followers } = followCounts.get(v.getID()) ?? {
-          followers: 0,
-          following: 0,
-        };
-        return {
-          ...v.toPartialAccount(),
-          avatar,
-          header,
-          followed_count: followers,
-          following_count: following,
-          // ToDo: fill note_count
-          note_count: 0,
-        };
-      }),
-    );
+    return Cat.doT(monad)
+      .addM('accounts', this.#fetchService.fetchManyAccountsByID(ids))
+      .addMWith('profileImages', ({ accounts }) =>
+        this.#fetchProfileImages(accounts.map((v) => v.getID())),
+      )
+      .addMWith('followCounts', ({ accounts }) =>
+        this.#fetchFollowService.fetchFollowCounts(
+          accounts.map((v) => v.getID()),
+        ),
+      )
+      .finish(({ accounts, profileImages, followCounts }) =>
+        accounts.map((v) => {
+          const [header, avatar] = profileImages.get(v.getID()) ?? ['', ''];
+          const { following, followers } = followCounts.get(v.getID()) ?? {
+            followers: 0,
+            following: 0,
+          };
+          return {
+            ...v.toPartialAccount(),
+            avatar,
+            header,
+            followed_count: followers,
+            following_count: following,
+            // ToDo: fill note_count
+            note_count: 0,
+          };
+        }),
+      );
   }
 
   /**
@@ -614,26 +557,21 @@ export class AccountController {
   async #fetchProfileImages(
     ids: readonly AccountID[],
   ): Promise<Result.Result<Error, Map<AccountID, [string, string]>>> {
-    const imagesRes = Result.collect(
-      await Promise.product(this.#avatarService.fetchByAccountIDs(ids))(
-        this.#headerService.fetchByAccountIDs(ids),
-      ),
-    );
-    if (Result.isErr(imagesRes)) {
-      return imagesRes;
-    }
-    const [avatars, headers] = Result.unwrap(imagesRes);
+    const monad = Promise.resultMonad<Error>();
 
-    const toURL = (medium: Medium | undefined): string =>
-      medium ? Option.unwrapOr('')(medium.getUrl()) : '';
-    return Result.ok(
-      new Map(
-        ids.map((id): [AccountID, [string, string]] => [
-          id,
-          [toURL(headers.get(id)), toURL(avatars.get(id))],
-        ]),
-      ),
-    );
+    return Cat.doT(monad)
+      .addM('avatars', this.#avatarService.fetchByAccountIDs(ids))
+      .addM('headers', this.#headerService.fetchByAccountIDs(ids))
+      .finish(({ avatars, headers }) => {
+        const toURL = (medium: Medium | undefined): string =>
+          medium ? Option.unwrapOr('')(medium.getUrl()) : '';
+        return new Map(
+          ids.map((id): [AccountID, [string, string]] => [
+            id,
+            [toURL(headers.get(id)), toURL(avatars.get(id))],
+          ]),
+        );
+      });
   }
 
   async setAvatar(
@@ -708,22 +646,21 @@ export class AccountController {
   ): Promise<
     Result.Result<Error, z.infer<typeof GetAccountRelationshipsResponseSchema>>
   > {
-    const relationships =
-      await this.#fetchRelationshipService.checkRelationships(
-        this.#principalOf(actorID),
-        id as AccountID,
-      );
+    const monad = Promise.resultMonad<Error>();
 
-    if (Result.isErr(relationships)) {
-      return relationships;
-    }
-
-    const relationshipsData = Result.unwrap(relationships);
-    return Result.ok({
-      id: relationshipsData.id,
-      is_followed: relationshipsData.isFollowed,
-      is_following: relationshipsData.isFollowing,
-      is_follow_requesting: relationshipsData.isFollowRequesting,
-    });
+    return Cat.doT(monad)
+      .addM(
+        'relationships',
+        this.#fetchRelationshipService.checkRelationships(
+          this.#principalOf(actorID),
+          id as AccountID,
+        ),
+      )
+      .finish(({ relationships }) => ({
+        id: relationships.id,
+        is_followed: relationships.isFollowed,
+        is_following: relationships.isFollowing,
+        is_follow_requesting: relationships.isFollowRequesting,
+      }));
   }
 }
