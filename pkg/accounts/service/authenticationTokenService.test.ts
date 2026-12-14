@@ -3,6 +3,7 @@ import * as jose from 'jose';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MockClock } from '../../internal/id/mod.ts';
+import { AccountAuthenticationTokenInvalidError } from '../model/errors.ts';
 import {
   type AuthenticationToken,
   AuthenticationTokenService,
@@ -45,6 +46,41 @@ describe('AuthenticationTokenService', () => {
     expect(Result.isOk(await service.verify(Option.unwrap(expired)))).toBe(
       false,
     );
+  });
+
+  it.each([
+    ['not a JWT', 'broken-token'],
+    ['an undecodable JWT', 'a.b.c'],
+    [
+      'an unsigned JWT',
+      new jose.UnsecuredJWT({ sub: '314', sid: 'sid' }).encode(),
+    ],
+  ])('verify: rejects %s as invalid', async (_, token) => {
+    const service = await AuthenticationTokenService.new(
+      new MockClock(new Date()),
+    );
+
+    expect(Result.unwrapErr(await service.verify(token))).toBeInstanceOf(
+      AccountAuthenticationTokenInvalidError,
+    );
+  });
+
+  it('verify: rejects a token signed by another key or algorithm as invalid', async () => {
+    const clock = new MockClock(new Date());
+    const service = await AuthenticationTokenService.new(clock);
+    const otherKey = await AuthenticationTokenService.new(clock);
+    const foreign = Option.unwrap(
+      await otherKey.generate('314', '628', 'sid', expiry()),
+    );
+    const symmetric = await new jose.SignJWT({ sid: 'sid' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .sign(new TextEncoder().encode('0123456789abcdef0123456789abcdef'));
+
+    for (const token of [foreign, symmetric]) {
+      expect(Result.unwrapErr(await service.verify(token))).toBeInstanceOf(
+        AccountAuthenticationTokenInvalidError,
+      );
+    }
   });
 
   it('renew: if token is valid, it should return a new token', async () => {

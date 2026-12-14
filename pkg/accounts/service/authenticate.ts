@@ -8,6 +8,7 @@ import {
 import {
   AccountAuthenticationFailedError,
   AccountInternalError,
+  AccountLoginRejectedError,
   AccountNotFoundError,
 } from '../model/errors.ts';
 import {
@@ -73,6 +74,18 @@ export class AuthenticateService {
           Promise.resolve(
             Result.err(
               new AccountAuthenticationFailedError('Password is incorrect', {
+                cause: null,
+              }),
+            ),
+          ),
+      )
+      .when(
+        // Checked after the passphrase so that the frozen state is not disclosed to others.
+        ({ account }) => account.isFrozen(),
+        () =>
+          Promise.resolve(
+            Result.err(
+              new AccountLoginRejectedError('Account is frozen', {
                 cause: null,
               }),
             ),

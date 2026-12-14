@@ -1,6 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { Result } from '@mikuroxina/mini-fn';
+import { Option, Result } from '@mikuroxina/mini-fn';
 import type { AuthMiddlewareVariable } from '../../adaptors/authenticateMiddleware.ts';
+import { parseBearerToken } from '../../internal/router/bearerToken.ts';
 import { controller } from '../deps.ts';
 import { AccountNotFoundError } from '../model/errors.ts';
 import { AccountSessionInvalidError } from '../model/session.errors.ts';
@@ -23,10 +24,12 @@ authHandlers.openapi(LoginRoute, async (c) => {
 });
 
 authHandlers.openapi(RefreshRoute, async (c) => {
-  const token = c.req.header('Authorization');
-  if (!token) return c.json({ error: 'INVALID_TOKEN' as const }, 400);
+  const token = parseBearerToken(c.req.header('Authorization') ?? '');
+  if (Option.isNone(token)) {
+    return c.json({ error: 'INVALID_TOKEN' as const }, 400);
+  }
 
-  const res = await controller.refresh(token);
+  const res = await controller.refresh(Option.unwrap(token));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res), {
       400: { INVALID_TOKEN: AccountSessionInvalidError },
