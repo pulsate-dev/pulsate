@@ -186,11 +186,19 @@ export const ResendVerificationEmailRoute = createRoute({
   },
   responses: {
     204: noContentResponse('No Content'),
-    400: errorResponse(
-      'Bad Request',
-      AccountAlreadyVerified,
-      'account email is already verified.',
-    ),
+    400: {
+      description: 'Bad Request',
+      content: {
+        'application/json': {
+          schema: z.object({
+            error: z.union([AccountAlreadyVerified, YouAreBot]).openapi({
+              example: 'ACCOUNT_ALREADY_VERIFIED',
+              description: 'Error codes',
+            }),
+          }),
+        },
+      },
+    },
     403: errorResponse(
       'Forbidden',
       NoPermission,

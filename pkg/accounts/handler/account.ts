@@ -32,7 +32,10 @@ export const accountHandlers = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
 }>();
 
-accountHandlers.post('/accounts', CaptchaMiddleware.handle());
+accountHandlers[CreateAccountRoute.method](
+  CreateAccountRoute.path,
+  CaptchaMiddleware.handle(),
+);
 
 accountHandlers.openapi(CreateAccountRoute, async (c) => {
   const res = await controller.createAccount(c.req.valid('json'));
@@ -50,17 +53,18 @@ accountHandlers[UpdateAccountRoute.method](
 
 accountHandlers.openapi(UpdateAccountRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
+  const body = c.req.valid('json');
 
   const res = await controller.updateAccount(
     actorID,
     c.req.valid('param'),
-    c.req.valid('json'),
+    body,
   );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
-  return c.json(res[1], 200);
+  return c.json(res[1], body.email ? 202 : 200);
 });
 
 accountHandlers[FreezeAccountRoute.method](
@@ -115,48 +119,20 @@ accountHandlers[GetAccountRoute.method](
 accountHandlers.openapi(GetAccountRoute, async (c) => {
   const params = c.req.valid('param');
 
-  if (params.identifier.includes('@')) {
-    const res = await controller.getAccountByName(params);
-    if (Result.isErr(res)) {
-      return toAccountErrorResponse(c, Result.unwrapErr(res));
-    }
-    const account = Result.unwrap(res);
-    return c.json(
-      {
-        id: account.id,
-        name: account.name,
-        nickname: account.nickname,
-        bio: account.bio,
-        avatar: account.avatar,
-        header: account.header,
-        followed_count: account.followed_count,
-        following_count: account.following_count,
-        note_count: account.note_count,
-      },
-      200,
-    );
-  }
-
-  const res = await controller.getAccount(params);
+  const res = params.identifier.includes('@')
+    ? await controller.getAccountByName(params)
+    : await controller.getAccount(params);
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
-  const account = Result.unwrap(res);
-  return c.json(
-    {
-      id: account.id,
-      name: account.name,
-      nickname: account.nickname,
-      bio: account.bio,
-      avatar: account.avatar,
-      header: account.header,
-      followed_count: account.followed_count,
-      following_count: account.following_count,
-      note_count: account.note_count,
-    },
-    200,
-  );
+
+  return c.json(Result.unwrap(res), 200);
 });
+
+accountHandlers[ResendVerificationEmailRoute.method](
+  ResendVerificationEmailRoute.path,
+  CaptchaMiddleware.handle(),
+);
 
 accountHandlers.openapi(ResendVerificationEmailRoute, async (c) => {
   const res = await controller.resendVerificationEmail(c.req.valid('param'));
@@ -172,23 +148,7 @@ accountHandlers.openapi(GetAccountFollowingRoute, async (c) => {
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
-  const unwrap = Result.unwrap(res);
-  return c.json(
-    unwrap.map((v) => {
-      return {
-        id: v.id,
-        name: v.name,
-        nickname: v.nickname,
-        bio: v.bio,
-        avatar: v.avatar,
-        header: v.header,
-        followed_count: v.followed_count,
-        following_count: v.following_count,
-        note_count: v.note_count,
-      };
-    }),
-    200,
-  );
+  return c.json(Result.unwrap(res), 200);
 });
 
 accountHandlers.openapi(GetAccountFollowerRoute, async (c) => {
@@ -196,23 +156,7 @@ accountHandlers.openapi(GetAccountFollowerRoute, async (c) => {
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
-  const unwrap = Result.unwrap(res);
-  return c.json(
-    unwrap.map((v) => {
-      return {
-        id: v.id,
-        name: v.name,
-        nickname: v.nickname,
-        bio: v.bio,
-        avatar: v.avatar,
-        header: v.header,
-        followed_count: v.followed_count,
-        following_count: v.following_count,
-        note_count: v.note_count,
-      };
-    }),
-    200,
-  );
+  return c.json(Result.unwrap(res), 200);
 });
 
 accountHandlers[GetAccountRelationshipsRoute.method](

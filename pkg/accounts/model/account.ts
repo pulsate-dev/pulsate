@@ -104,6 +104,14 @@ export interface CreateAccountArgs {
   deletedAt?: Date;
 }
 
+/** The fields of an account that anyone may see. */
+export interface PartialAccount {
+  id: AccountID;
+  name: AccountName;
+  nickname: string;
+  bio: string;
+}
+
 export class Account {
   private constructor(arg: CreateAccountArgs) {
     this.#id = arg.id;
@@ -171,6 +179,15 @@ export class Account {
 
   getRole(): AccountRole {
     return this.#role;
+  }
+
+  toPartialAccount(): PartialAccount {
+    return {
+      id: this.#id,
+      name: this.#name,
+      nickname: this.#nickname,
+      bio: this.#bio,
+    };
   }
 
   isFrozen(): boolean {

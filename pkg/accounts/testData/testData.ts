@@ -1,5 +1,4 @@
 import { Option } from '@mikuroxina/mini-fn';
-import type { PartialAccount } from '../../intermodule/account.ts';
 import { DUMMY_BASE_DATE, generateDummyID } from '../../internal/id/dummy.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import { addDuration } from '../../internal/time/mod.ts';
@@ -108,14 +107,8 @@ export const dummyAccounts = [
   dummySilencedAccount,
 ];
 
-const toPartialAccount = (account: Account): PartialAccount => ({
-  id: account.getID(),
-  name: account.getName(),
-  nickname: account.getNickname(),
-  bio: account.getBio(),
-});
-export const partialAccount1 = toPartialAccount(dummyNormalAccount1);
-export const partialAccount2 = toPartialAccount(dummyNormalAccount2);
+export const partialAccount1 = dummyNormalAccount1.toPartialAccount();
+export const partialAccount2 = dummyNormalAccount2.toPartialAccount();
 export const partialAccounts = [partialAccount1, partialAccount2];
 
 export const dummyfollows: AccountFollow[] = [

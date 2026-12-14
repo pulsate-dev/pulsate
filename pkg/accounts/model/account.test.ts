@@ -30,6 +30,15 @@ const newAccount = () => Account.new(exampleInput, Option.none());
 describe('Account', () => {
   const account = newAccount();
 
+  it('toPartialAccount: returns only the public fields', () => {
+    expect(account.toPartialAccount()).toStrictEqual({
+      id: exampleInput.id,
+      name: exampleInput.name,
+      nickname: exampleInput.nickname,
+      bio: exampleInput.bio,
+    });
+  });
+
   it.each([
     ['id', account.getID(), exampleInput.id],
     ['name', account.getName(), exampleInput.name],

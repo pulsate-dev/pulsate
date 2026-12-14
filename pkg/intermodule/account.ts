@@ -12,7 +12,7 @@ import {
 import type {
   Account,
   AccountID,
-  AccountName,
+  PartialAccount,
 } from '../accounts/model/account.ts';
 import type { AccountFollow } from '../accounts/model/follow.ts';
 import { accountRepoSymbol } from '../accounts/model/repository.ts';
@@ -34,14 +34,10 @@ import { prismaClient } from '../adaptors/prisma.ts';
 import type { Medium } from '../drive/model/medium.ts';
 import { mediaModuleFacadeEther } from './media.ts';
 
-export type { Account } from '../accounts/model/account.ts';
-
-export interface PartialAccount {
-  id: AccountID;
-  name: AccountName;
-  nickname: string;
-  bio: string;
-}
+export type {
+  Account,
+  PartialAccount,
+} from '../accounts/model/account.ts';
 
 const toURL = (medium: Medium | undefined): string =>
   medium ? Option.unwrapOr('')(medium.getUrl()) : '';
@@ -92,16 +88,7 @@ export class AccountModuleFacade {
       return accounts;
     }
 
-    return Result.ok(
-      Result.unwrap(accounts).map((v): PartialAccount => {
-        return {
-          id: v.getID(),
-          name: v.getName(),
-          nickname: v.getNickname(),
-          bio: v.getBio(),
-        };
-      }),
-    );
+    return Result.ok(Result.unwrap(accounts).map((v) => v.toPartialAccount()));
   }
 
   /** Whether `fromID` has an active follow to `targetID`. The direction matters. */
@@ -132,16 +119,7 @@ export class AccountModuleFacade {
       return accounts;
     }
 
-    return Result.ok(
-      Result.unwrap(accounts).map((v): PartialAccount => {
-        return {
-          id: v.getID(),
-          name: v.getName(),
-          nickname: v.getNickname(),
-          bio: v.getBio(),
-        };
-      }),
-    );
+    return Result.ok(Result.unwrap(accounts).map((v) => v.toPartialAccount()));
   }
 
   async fetchAccountAvatar(
