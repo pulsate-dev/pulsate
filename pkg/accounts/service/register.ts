@@ -73,7 +73,7 @@ export class RegisterService {
 
     // ToDo: Notification Body
     return Cat.doT(monad)
-      .run(monad.map(() => [])(this.#ensureUnused(name, mail)))
+      .run(monad.map(() => [])(this.#checkUnused(name, mail)))
       .runWith(() =>
         monad.map(() => [])(
           Promise.resolve(Account.validatePassphrase(passphrase)),
@@ -124,7 +124,7 @@ export class RegisterService {
   }
 
   // A name and a mail address are shared by verified and unverified accounts.
-  async #ensureUnused(
+  async #checkUnused(
     name: AccountName,
     mail: string,
   ): Promise<Result.Result<Error, void>> {
