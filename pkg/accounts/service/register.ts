@@ -128,21 +128,14 @@ export class RegisterService {
     name: AccountName,
     mail: string,
   ): Promise<Result.Result<Error, void>> {
-    if (
-      Option.isSome(await this.#accountRepository.findByName(name)) ||
-      Option.isSome(await this.#inactiveAccountRepository.findByName(name))
-    ) {
+    if (await this.#isNameUsed(name)) {
       return Result.err(
         new AccountNameAlreadyInUseError('account name is already in use', {
           cause: null,
         }),
       );
     }
-
-    if (
-      Option.isSome(await this.#accountRepository.findByMail(mail)) ||
-      Option.isSome(await this.#inactiveAccountRepository.findByMail(mail))
-    ) {
+    if (await this.#isMailUsed(mail)) {
       return Result.err(
         new AccountMailAddressAlreadyInUseError(
           'mail address is already in use',
@@ -150,8 +143,21 @@ export class RegisterService {
         ),
       );
     }
-
     return Result.ok(undefined);
+  }
+
+  async #isNameUsed(name: AccountName): Promise<boolean> {
+    const [verified, unverified] = await Promise.product(
+      this.#accountRepository.findByName(name),
+    )(this.#inactiveAccountRepository.findByName(name));
+    return Option.isSome(verified) || Option.isSome(unverified);
+  }
+
+  async #isMailUsed(mail: string): Promise<boolean> {
+    const [verified, unverified] = await Promise.product(
+      this.#accountRepository.findByMail(mail),
+    )(this.#inactiveAccountRepository.findByMail(mail));
+    return Option.isSome(verified) || Option.isSome(unverified);
   }
 }
 
