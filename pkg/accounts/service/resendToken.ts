@@ -4,8 +4,14 @@ import {
   notificationModuleFacadeSymbol,
 } from '../../intermodule/notification.ts';
 import type { AccountName } from '../model/account.ts';
-import { AccountNotFoundError } from '../model/errors.ts';
 import {
+  AccountMailAddressAlreadyVerifiedError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
+import type { InactiveAccount } from '../model/inactiveAccount.ts';
+import {
+  type AccountRepository,
+  accountRepoSymbol,
   type InactiveAccountRepository,
   inactiveAccountRepoSymbol,
 } from '../model/repository.ts';
@@ -16,15 +22,18 @@ import {
 
 export class ResendVerifyTokenService {
   readonly #inactiveAccountRepository: InactiveAccountRepository;
+  readonly #accountRepository: AccountRepository;
   readonly #verifyAccountTokenService: VerifyAccountTokenService;
   readonly #notificationModule: NotificationModuleFacade;
 
   constructor(
     inactiveAccountRepository: InactiveAccountRepository,
+    accountRepository: AccountRepository,
     verifyAccountTokenService: VerifyAccountTokenService,
     notificationModule: NotificationModuleFacade,
   ) {
     this.#inactiveAccountRepository = inactiveAccountRepository;
+    this.#accountRepository = accountRepository;
     this.#verifyAccountTokenService = verifyAccountTokenService;
     this.#notificationModule = notificationModule;
   }
@@ -33,16 +42,7 @@ export class ResendVerifyTokenService {
     const monad = Promise.resultMonad<Error>();
 
     const res = await Cat.doT(monad)
-      .addM(
-        'account',
-        this.#inactiveAccountRepository
-          .findByName(name)
-          .then(
-            Option.okOr(
-              new AccountNotFoundError('account not found', { cause: null }),
-            ),
-          ),
-      )
+      .addM('account', this.#findUnverified(name))
       .addMWith('token', ({ account }) =>
         this.#verifyAccountTokenService.generate(account.getName()),
       )
@@ -59,6 +59,28 @@ export class ResendVerifyTokenService {
 
     return Result.optionErr(res);
   }
+
+  async #findUnverified(
+    name: AccountName,
+  ): Promise<Result.Result<Error, InactiveAccount>> {
+    const inactiveAccount =
+      await this.#inactiveAccountRepository.findByName(name);
+    if (Option.isSome(inactiveAccount)) {
+      return Result.ok(Option.unwrap(inactiveAccount));
+    }
+
+    if (Option.isSome(await this.#accountRepository.findByName(name))) {
+      return Result.err(
+        new AccountMailAddressAlreadyVerifiedError(
+          'account is already verified',
+          { cause: null },
+        ),
+      );
+    }
+    return Result.err(
+      new AccountNotFoundError('account not found', { cause: null }),
+    );
+  }
 }
 
 export const resendTokenSymbol =
@@ -67,16 +89,19 @@ export const resendToken = Ether.newEther(
   resendTokenSymbol,
   ({
     inactiveAccountRepository,
+    accountRepository,
     verifyAccountTokenService,
     notificationModule,
   }) =>
     new ResendVerifyTokenService(
       inactiveAccountRepository,
+      accountRepository,
       verifyAccountTokenService,
       notificationModule,
     ),
   {
     inactiveAccountRepository: inactiveAccountRepoSymbol,
+    accountRepository: accountRepoSymbol,
     verifyAccountTokenService: verifyAccountTokenSymbol,
     notificationModule: notificationModuleFacadeSymbol,
   },

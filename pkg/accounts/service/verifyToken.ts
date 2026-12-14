@@ -10,6 +10,7 @@ import {
   AccountMailAddressVerificationTokenInvalidError,
   AccountNotFoundError,
 } from '../model/errors.ts';
+import type { InactiveAccount } from '../model/inactiveAccount.ts';
 import {
   type AccountRepository,
   type AccountVerifyTokenRepository,
@@ -82,16 +83,7 @@ export class VerifyAccountTokenService {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM(
-        'inactiveAccount',
-        this.#inactiveAccountRepository
-          .findByName(accountName)
-          .then(
-            Option.okOr(
-              new AccountNotFoundError('account not found', { cause: null }),
-            ),
-          ),
-      )
+      .addM('inactiveAccount', this.#findUnverified(accountName))
       .addMWith('verifyToken', ({ inactiveAccount }) =>
         this.#repository
           .findByID(inactiveAccount.getID())
@@ -151,6 +143,29 @@ export class VerifyAccountTokenService {
         ),
       )
       .finish(() => undefined);
+  }
+
+  async #findUnverified(
+    name: AccountName,
+  ): Promise<Result.Result<Error, InactiveAccount>> {
+    const inactiveAccount =
+      await this.#inactiveAccountRepository.findByName(name);
+    if (Option.isSome(inactiveAccount)) {
+      return Result.ok(Option.unwrap(inactiveAccount));
+    }
+
+    // The token is consumed on verification, so any token is invalid afterwards.
+    if (Option.isSome(await this.#accountRepository.findByName(name))) {
+      return Result.err(
+        new AccountMailAddressVerificationTokenInvalidError(
+          'account is already verified',
+          { cause: null },
+        ),
+      );
+    }
+    return Result.err(
+      new AccountNotFoundError('account not found', { cause: null }),
+    );
   }
 }
 

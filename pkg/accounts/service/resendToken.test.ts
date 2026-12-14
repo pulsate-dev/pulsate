@@ -8,8 +8,12 @@ import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.t
 import { InMemoryInactiveAccountRepository } from '../adaptor/repository/dummy/inactiveAccount.ts';
 import { InMemoryAccountVerifyTokenRepository } from '../adaptor/repository/dummy/verifyToken.ts';
 import type { Account } from '../model/account.ts';
-import { AccountNotFoundError } from '../model/errors.ts';
+import {
+  AccountMailAddressAlreadyVerifiedError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
 import { InactiveAccount } from '../model/inactiveAccount.ts';
+import { generateDummyAccount } from '../testData/testData.ts';
 import { ResendVerifyTokenService } from './resendToken.ts';
 import { VerifyAccountTokenService } from './verifyToken.ts';
 
@@ -56,6 +60,7 @@ describe('ResendVerifyTokenService', () => {
     );
     const service = new ResendVerifyTokenService(
       inactiveAccountRepository,
+      accountRepository,
       verifyAccountTokenService,
       notificationModule,
     );
@@ -66,6 +71,7 @@ describe('ResendVerifyTokenService', () => {
   it('when account not found', async () => {
     const service = new ResendVerifyTokenService(
       inactiveAccountRepository,
+      accountRepository,
       verifyAccountTokenService,
       notificationModule,
     );
@@ -75,6 +81,24 @@ describe('ResendVerifyTokenService', () => {
     if (Option.isNone(actual)) return;
     expect(actual[1]).toStrictEqual(
       new AccountNotFoundError('account not found', { cause: null }),
+    );
+  });
+
+  it('rejects a verified account', async () => {
+    await accountRepository.create(
+      generateDummyAccount({ name: '@verified@example.com' }),
+    );
+    const service = new ResendVerifyTokenService(
+      inactiveAccountRepository,
+      accountRepository,
+      verifyAccountTokenService,
+      notificationModule,
+    );
+
+    const actual = await service.handle('@verified@example.com');
+
+    expect(Option.unwrap(actual)).toBeInstanceOf(
+      AccountMailAddressAlreadyVerifiedError,
     );
   });
 });

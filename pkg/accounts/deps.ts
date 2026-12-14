@@ -148,6 +148,7 @@ export const controller = new AccountController({
   registerService: Ether.runEther(
     Cat.cat(register)
       .feed(Ether.compose(inactiveAccountRepository))
+      .feed(Ether.compose(accountRepository))
       .feed(Ether.compose(idGenerator))
       .feed(Ether.compose(argon2idPasswordEncoder))
       .feed(
@@ -177,6 +178,7 @@ export const controller = new AccountController({
   resendTokenService: Ether.runEther(
     Cat.cat(resendToken)
       .feed(Ether.compose(inactiveAccountRepository))
+      .feed(Ether.compose(accountRepository))
       .feed(Ether.compose(verifyAccountTokenService))
       .feed(
         Ether.compose(
