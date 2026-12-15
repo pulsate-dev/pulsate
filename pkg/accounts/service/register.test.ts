@@ -8,6 +8,12 @@ import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.t
 import { InMemoryInactiveAccountRepository } from '../adaptor/repository/dummy/inactiveAccount.ts';
 import { InMemoryAccountVerifyTokenRepository } from '../adaptor/repository/dummy/verifyToken.ts';
 import type { AccountName, AccountRole } from '../model/account.ts';
+import {
+  AccountMailAddressAlreadyInUseError,
+  AccountNameAlreadyInUseError,
+} from '../model/errors.ts';
+import { InactiveAccount } from '../model/inactiveAccount.ts';
+import { generateDummyAccount } from '../testData/testData.ts';
 import { RegisterService } from './register.ts';
 import { VerifyAccountTokenService } from './verifyToken.ts';
 
@@ -21,6 +27,7 @@ const eventPublisher = {
 
 const registerService: RegisterService = new RegisterService({
   repository: inactiveAccountRepository,
+  accountRepository,
   idGenerator: new SnowflakeIDGenerator(1, mockClock),
   passwordEncoder: new Argon2idPasswordEncoder(),
   notificationModule: notificationModule,
@@ -44,6 +51,7 @@ const exampleInput = {
 describe('RegisterService', () => {
   afterEach(() => {
     inactiveAccountRepository.reset();
+    accountRepository.reset();
     vi.clearAllMocks();
   });
 
@@ -85,5 +93,54 @@ describe('RegisterService', () => {
     );
 
     expect(Result.isErr(res)).toBe(true);
+  });
+
+  it.each([
+    ['name', { name: exampleInput.name }, AccountNameAlreadyInUseError],
+    [
+      'mail address',
+      { mail: exampleInput.mail },
+      AccountMailAddressAlreadyInUseError,
+    ],
+  ])('rejects the %s of a verified account', async (_, taken, expected) => {
+    await accountRepository.create(generateDummyAccount(taken));
+
+    const res = await registerService.handle(
+      exampleInput.name,
+      exampleInput.mail,
+      exampleInput.passphrase,
+      exampleInput.role,
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(expected);
+  });
+
+  it.each([
+    ['name', { name: exampleInput.name }, AccountNameAlreadyInUseError],
+    [
+      'mail address',
+      { mail: exampleInput.mail },
+      AccountMailAddressAlreadyInUseError,
+    ],
+  ])('rejects the %s of an unverified account', async (_, taken, expected) => {
+    const other = generateDummyAccount(taken);
+    await inactiveAccountRepository.create(
+      InactiveAccount.reconstruct({
+        id: other.getID(),
+        name: other.getName(),
+        mail: other.getMail(),
+        passphraseHash: 'hash',
+        role: 'normal',
+      }),
+    );
+
+    const res = await registerService.handle(
+      exampleInput.name,
+      exampleInput.mail,
+      exampleInput.passphrase,
+      exampleInput.role,
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(expected);
   });
 });

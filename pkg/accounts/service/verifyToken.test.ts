@@ -14,7 +14,12 @@ import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.t
 import { InMemoryInactiveAccountRepository } from '../adaptor/repository/dummy/inactiveAccount.ts';
 import { InMemoryAccountVerifyTokenRepository } from '../adaptor/repository/dummy/verifyToken.ts';
 import type { Account } from '../model/account.ts';
+import {
+  AccountMailAddressVerificationTokenInvalidError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
 import { InactiveAccount } from '../model/inactiveAccount.ts';
+import { generateDummyAccount } from '../testData/testData.ts';
 import { VerifyAccountTokenService } from './verifyToken.ts';
 
 const testInactiveAccount = InactiveAccount.reconstruct({
@@ -105,5 +110,22 @@ describe('VerifyAccountTokenService', () => {
 
     expect(Result.isOk(token)).toBe(true);
     expect(Result.isOk(verify)).toBe(false);
+  });
+
+  it.each([
+    [
+      'a verified account',
+      '@verified@example.com',
+      AccountMailAddressVerificationTokenInvalidError,
+    ],
+    ['an unknown account', '@nobody@example.com', AccountNotFoundError],
+  ] as const)('rejects verifying %s', async (_, name, expected) => {
+    await accountRepository.create(
+      generateDummyAccount({ name: '@verified@example.com' }),
+    );
+
+    const res = await service.verify(name, '000000');
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(expected);
   });
 });

@@ -20,8 +20,14 @@ import {
   type AccountName,
   type AccountRole,
 } from '../model/account.ts';
+import {
+  AccountMailAddressAlreadyInUseError,
+  AccountNameAlreadyInUseError,
+} from '../model/errors.ts';
 import { InactiveAccount } from '../model/inactiveAccount.ts';
 import {
+  type AccountRepository,
+  accountRepoSymbol,
   type InactiveAccountRepository,
   inactiveAccountRepoSymbol,
 } from '../model/repository.ts';
@@ -30,16 +36,9 @@ import {
   verifyAccountTokenSymbol,
 } from './verifyToken.ts';
 
-export class AccountAlreadyExistsError extends Error {
-  override readonly name = 'AccountAlreadyExistsError' as const;
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.cause = options?.cause;
-  }
-}
-
 export class RegisterService {
   readonly #inactiveAccountRepository: InactiveAccountRepository;
+  readonly #accountRepository: AccountRepository;
   readonly #snowflakeIDGenerator: SnowflakeIDGenerator;
   readonly #passwordEncoder: PasswordEncoder;
   readonly #notificationModule: NotificationModuleFacade;
@@ -48,6 +47,7 @@ export class RegisterService {
 
   constructor(arg: {
     repository: InactiveAccountRepository;
+    accountRepository: AccountRepository;
     idGenerator: SnowflakeIDGenerator;
     passwordEncoder: PasswordEncoder;
     notificationModule: NotificationModuleFacade;
@@ -55,6 +55,7 @@ export class RegisterService {
     eventPublisher: EventPublisher;
   }) {
     this.#inactiveAccountRepository = arg.repository;
+    this.#accountRepository = arg.accountRepository;
     this.#snowflakeIDGenerator = arg.idGenerator;
     this.#passwordEncoder = arg.passwordEncoder;
     this.#notificationModule = arg.notificationModule;
@@ -72,14 +73,7 @@ export class RegisterService {
 
     // ToDo: Notification Body
     return Cat.doT(monad)
-      .addMWith('exists', () => this.isExists(mail, name).then(Result.ok))
-      .when(
-        ({ exists }) => exists,
-        () =>
-          Promise.resolve(
-            Result.err(new AccountAlreadyExistsError('account already exists')),
-          ),
-      )
+      .run(monad.map(() => [])(this.#checkUnused(name, mail)))
       .runWith(() =>
         monad.map(() => [])(
           Promise.resolve(Account.validatePassphrase(passphrase)),
@@ -129,11 +123,41 @@ export class RegisterService {
       .finish(({ account }) => account);
   }
 
-  private async isExists(mail: string, name: string): Promise<boolean> {
-    const byName = await this.#inactiveAccountRepository.findByName(name);
-    const byMail = await this.#inactiveAccountRepository.findByMail(mail);
+  // A name and a mail address are shared by verified and unverified accounts.
+  async #checkUnused(
+    name: AccountName,
+    mail: string,
+  ): Promise<Result.Result<Error, void>> {
+    if (await this.#isNameUsed(name)) {
+      return Result.err(
+        new AccountNameAlreadyInUseError('account name is already in use', {
+          cause: null,
+        }),
+      );
+    }
+    if (await this.#isMailUsed(mail)) {
+      return Result.err(
+        new AccountMailAddressAlreadyInUseError(
+          'mail address is already in use',
+          { cause: null },
+        ),
+      );
+    }
+    return Result.ok(undefined);
+  }
 
-    return Option.isSome(byName) || Option.isSome(byMail);
+  async #isNameUsed(name: AccountName): Promise<boolean> {
+    const [verified, unverified] = await Promise.product(
+      this.#accountRepository.findByName(name),
+    )(this.#inactiveAccountRepository.findByName(name));
+    return Option.isSome(verified) || Option.isSome(unverified);
+  }
+
+  async #isMailUsed(mail: string): Promise<boolean> {
+    const [verified, unverified] = await Promise.product(
+      this.#accountRepository.findByMail(mail),
+    )(this.#inactiveAccountRepository.findByMail(mail));
+    return Option.isSome(verified) || Option.isSome(unverified);
   }
 }
 
@@ -143,6 +167,7 @@ export const register = Ether.newEther(
   (deps) => new RegisterService(deps),
   {
     repository: inactiveAccountRepoSymbol,
+    accountRepository: accountRepoSymbol,
     idGenerator: snowflakeIDGeneratorSymbol,
     passwordEncoder: passwordEncoderSymbol,
     notificationModule: notificationModuleFacadeSymbol,
