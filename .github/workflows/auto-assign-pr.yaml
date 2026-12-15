@@ -1,7 +1,7 @@
 name: Auto-assign PR
 
 on:
-  pull_request:
+  pull_request_target:
     types: ["opened"]
 
 permissions:
@@ -9,19 +9,36 @@ permissions:
 
 jobs:
   assign:
-    name: Assign PR to the author
+    name: Assign PR
     if: ${{ github.event.pull_request.user.login != 'renovate[bot]' && toJSON(github.event.pull_request.assignees) == '[]' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
+      # pull_request_target is required so that fork PRs get a writable token.
+      # Never check out or execute the PR head in this workflow.
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            github.rest.issues.addAssignees({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              assignees: `${{ github.actor }}`
-            })
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+
+            const collaborators = await github.paginate(
+              github.rest.repos.listCollaborators,
+              { owner, repo, per_page: 100 },
+            );
+            // `push` is true for write, maintain and admin.
+            // Sorted so that the round-robin index stays stable between runs.
+            const maintainers = collaborators
+              .filter((c) => c.permissions?.push)
+              .map((c) => c.login)
+              .sort();
+
+            const assignee = maintainers.includes(pr.user.login)
+              ? pr.user.login
+              : maintainers[Math.floor(Math.random() * maintainers.length)];
+
+            await github.rest.issues.addAssignees({
+              owner,
+              repo,
+              issue_number: pr.number,
+              assignees: [assignee],
+            });
