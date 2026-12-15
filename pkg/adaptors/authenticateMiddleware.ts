@@ -9,6 +9,7 @@ import {
 import type { AccountID, AccountName } from '../accounts/model/account.ts';
 import { AccountSessionInvalidError } from '../accounts/model/session.errors.ts';
 import type { SessionID } from '../accounts/model/session.ts';
+import { parseBearerToken } from '../internal/router/bearerToken.ts';
 
 /* eslint-disable-next-line @typescript-eslint/consistent-type-definitions */
 export type AuthMiddlewareVariable = {
@@ -79,20 +80,22 @@ export class AuthenticateMiddlewareService {
         return await next();
       }
 
-      const token = rawToken.split(' ')[1];
-      if (!token) {
-        return c.json({ error: 'UNAUTHORIZED', status: 401 });
+      const bearerToken = parseBearerToken(rawToken);
+      if (Option.isNone(bearerToken)) {
+        return c.json({ error: 'UNAUTHORIZED' }, { status: 401 });
       }
+      const token = Option.unwrap(bearerToken);
       c.set('token', token);
 
       const isValidToken = Result.isOk(
         await (await authenticationTokenService).verify(token),
       );
-      const parsed = this.parseToken(token);
       if (!isValidToken) {
         return c.json({ error: 'UNAUTHORIZED' }, { status: 401 });
       }
 
+      // parseToken assumes a well-formed JWT, so it must run after verification.
+      const parsed = this.parseToken(token);
       if (Option.isNone(parsed)) {
         return c.json({ error: 'UNAUTHORIZED' }, { status: 401 });
       }

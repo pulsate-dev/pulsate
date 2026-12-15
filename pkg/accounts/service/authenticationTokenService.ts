@@ -173,19 +173,20 @@ export class AuthenticationTokenService {
 
   public async verify(token: string): Promise<Result.Result<Error, void>> {
     try {
-      await jose.jwtVerify(token, this.#publicKey);
+      await jose.jwtVerify(token, this.#publicKey, { algorithms: ['ES256'] });
       return Result.ok(undefined);
     } catch (e) {
-      if (e instanceof jose.errors.JWTInvalid) {
+      if (e instanceof jose.errors.JWTExpired) {
         return Result.err(
-          new AccountAuthenticationTokenInvalidError('Token is invalid', {
+          new AccountAuthenticationTokenExpiredError('Token is expired', {
             cause: e,
           }),
         );
       }
-      if (e instanceof jose.errors.JWTExpired) {
+      // Every other error jose raises is caused by the given token.
+      if (e instanceof jose.errors.JOSEError) {
         return Result.err(
-          new AccountAuthenticationTokenExpiredError('Token is expired', {
+          new AccountAuthenticationTokenInvalidError('Token is invalid', {
             cause: e,
           }),
         );
