@@ -171,6 +171,21 @@ env DATABASE_URL='postgresql://pulsate:pulsate_db_pass@localhost:5432/pulsate?sc
 
 Run the second command again after you pull changes that add migrations.
 
+#### Add development accounts
+
+After applying the migrations, you can add accounts for development. Running the command again resets them to their initial values.
+
+```sh
+env DATABASE_URL='postgresql://pulsate:pulsate_db_pass@localhost:5432/pulsate?schema=public' pnpm exec prisma db seed
+```
+
+| Name                   | Mail address          |
+| ---------------------- | --------------------- |
+| `@john@example.com`    | `john@example.com`    |
+| `@johndoe@example.com` | `johndoe@example.com` |
+
+The passphrase of both accounts is `じゃすた・いぐざんぽぅ`. It is public, so never run this command against a production database.
+
 #### Use the development mail catcher
 
 `SMTP_HOST` for the `pulsate` container points to `mailpit`, which is only started with the `dev` profile. Without it, sending mail fails. To start it, run:
