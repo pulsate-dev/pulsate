@@ -34,7 +34,7 @@ jobs:
 
             const assignee = maintainers.includes(pr.user.login)
               ? pr.user.login
-              : maintainers[pr.number % maintainers.length];
+              : maintainers[Math.floor(Math.random() * maintainers.length)];
 
             await github.rest.issues.addAssignees({
               owner,
