@@ -10,6 +10,7 @@ A guide on how to participate in this project.
   - [Fixing and installing the Node.js version](#fixing-and-installing-the-nodejs-version)
   - [Install the package](#install-the-package)
   - [Generate and update Prisma Client](#generate-and-update-prisma-client)
+  - [Start with Docker Compose](#start-with-docker-compose)
 - [Style Guide](#style-guide)
   - [TypeScript](#typescript)
     - [null and undefined](#null-and-undefined)
@@ -138,6 +139,66 @@ pnpm build:prisma
 This command will create a Prisma Client in `node_modules/.prisma/client`. You can import the client from here when you want to use it.
 
 If you change the model, you can update the Prisma Client by running this command again.
+
+### Start with Docker Compose
+
+`compose.yaml` in the repository root starts the whole development stack: PostgreSQL, Valkey, NATS JetStream and Pulsate itself. You only need [Docker](https://docs.docker.com/get-started/) with Compose v2 installed.
+
+```sh
+docker compose up --build
+```
+
+Once the containers are running, the API is served at `http://localhost:3000` and the API reference at `http://localhost:3000/reference`.
+
+| Service   | Port                       | Description                                                              |
+| --------- | -------------------------- | ------------------------------------------------------------------------ |
+| `pulsate` | 3000                       | Pulsate, built from `Dockerfile` and run with `NODE_ENV=production`      |
+| `db`      | 5432                       | PostgreSQL 18                                                            |
+| `kv`      | 6379                       | Valkey                                                                   |
+| `nats`    | 4222                       | NATS with JetStream enabled                                              |
+| `mailpit` | 1025 (SMTP), 8025 (Web UI) | Development mail catcher, started only with `--profile dev` (see below)  |
+
+The source code is copied into the `pulsate` image instead of being mounted, so run `docker compose up --build` again after changing code.
+
+#### Apply database migrations
+
+The stack does not apply migrations automatically. The `pulsate` container runs in production mode and uses the Prisma repositories, so the schema must exist before you use the API. Start the database and apply the migrations from your host:
+
+```sh
+docker compose up -d db
+env DATABASE_URL='postgresql://pulsate:pulsate_db_pass@localhost:5432/pulsate?schema=public' pnpm exec prisma migrate deploy
+```
+
+Run the second command again after you pull changes that add migrations.
+
+#### Use the development mail catcher
+
+`SMTP_HOST` for the `pulsate` container points to `mailpit`, which is only started with the `dev` profile. Without it, sending mail fails. To start it, run:
+
+```sh
+docker compose --profile dev up --build
+```
+
+Sent mail can be inspected in the Mailpit Web UI at `http://localhost:8025`.
+
+#### Stop and reset
+
+```sh
+# Stop the containers and keep the data
+docker compose down
+
+# Stop the containers and delete the database, Valkey and NATS data
+docker compose down --volumes
+```
+
+#### Run Pulsate outside Docker
+
+To run `pnpm start` on your host while the infrastructure runs in Docker, start only the dependent services. `pnpm start` reads its environment from a `.env` file in the repository root, and the connection defaults point to `localhost`.
+
+```sh
+docker compose up -d kv nats
+pnpm start
+```
 
 ## Style Guide
 
