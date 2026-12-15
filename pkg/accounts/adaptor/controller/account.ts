@@ -303,26 +303,13 @@ export class AccountController {
           ),
       )
       .finish(({ account, avatar, header, followCount }) => ({
-        id: account.getID(),
-        email: account.getMail(),
-        name: account.getName() as string,
-        nickname: account.getNickname(),
-        bio: account.getBio(),
-        // ToDo: fill the following fields
+        ...account.toPartialAccount(),
         avatar,
         header,
         followed_count: followCount.followers,
         following_count: followCount.following,
+        // ToDo: fill note_count
         note_count: 0,
-        created_at: account.getCreatedAt(),
-        role: account.getRole(),
-        frozen: account.isFrozen() ? ('frozen' as const) : ('normal' as const),
-        status: account.isActivated()
-          ? ('active' as const)
-          : ('notActivated' as const),
-        silenced: account.isSilenced()
-          ? ('silenced' as const)
-          : ('normal' as const),
       }));
   }
 
@@ -364,26 +351,13 @@ export class AccountController {
           ),
       )
       .finish(({ account, avatar, header, followCount }) => ({
-        id: account.getID(),
-        email: account.getMail(),
-        name: account.getName() as string,
-        nickname: account.getNickname(),
-        bio: account.getBio(),
+        ...account.toPartialAccount(),
         avatar,
         header,
         followed_count: followCount.followers,
         following_count: followCount.following,
-        // ToDo: fill the following fields
+        // ToDo: fill note_count
         note_count: 0,
-        created_at: account.getCreatedAt(),
-        role: account.getRole(),
-        frozen: account.isFrozen() ? ('frozen' as const) : ('normal' as const),
-        status: account.isActivated()
-          ? ('active' as const)
-          : ('notActivated' as const),
-        silenced: account.isSilenced()
-          ? ('silenced' as const)
-          : ('normal' as const),
       }));
   }
 
@@ -565,26 +539,13 @@ export class AccountController {
             following: 0,
           };
           return {
-            id: v.getID(),
-            email: v.getMail(),
-            name: v.getName() as string,
-            nickname: v.getNickname(),
-            bio: v.getBio(),
+            ...v.toPartialAccount(),
             avatar,
             header,
             followed_count: followers,
             following_count: following,
             // ToDo: fill note_count
             note_count: 0,
-            created_at: v.getCreatedAt(),
-            role: v.getRole(),
-            frozen: v.isFrozen() ? ('frozen' as const) : ('normal' as const),
-            status: v.isActivated()
-              ? ('active' as const)
-              : ('notActivated' as const),
-            silenced: v.isSilenced()
-              ? ('silenced' as const)
-              : ('normal' as const),
           };
         }),
       );
