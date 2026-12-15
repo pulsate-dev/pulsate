@@ -1,8 +1,4 @@
 import { Cat, Ether, Option, Result } from '@mikuroxina/mini-fn';
-import { InMemoryAccountRepository } from '../accounts/adaptor/repository/dummy/account.ts';
-import { inMemoryAccountAvatarRepo } from '../accounts/adaptor/repository/dummy/avatar.ts';
-import { newFollowRepo } from '../accounts/adaptor/repository/dummy/follow.ts';
-import { inMemoryAccountHeaderRepo } from '../accounts/adaptor/repository/dummy/header.ts';
 import { prismaAccountAvatarRepo } from '../accounts/adaptor/repository/prisma/avatar.ts';
 import { prismaAccountHeaderRepo } from '../accounts/adaptor/repository/prisma/header.ts';
 import {
@@ -28,8 +24,6 @@ import {
   type AccountHeaderService,
   accountHeader,
 } from '../accounts/service/header.ts';
-import { dummyAccounts, dummyfollows } from '../accounts/testData/testData.ts';
-import { isProduction } from '../adaptors/env.ts';
 import { prismaClient } from '../adaptors/prisma.ts';
 import type { Medium } from '../drive/model/medium.ts';
 import { mediaModuleFacadeEther } from './media.ts';
@@ -194,24 +188,16 @@ export class AccountModuleFacade {
 export const accountModuleFacadeSymbol =
   Ether.newEtherSymbol<AccountModuleFacade>();
 
-const accountRepoObject = isProduction
-  ? new PrismaAccountRepository(prismaClient)
-  : new InMemoryAccountRepository([]);
+const accountRepoObject = new PrismaAccountRepository(prismaClient);
 const accountRepository = Ether.newEther(
   accountRepoSymbol,
   () => accountRepoObject,
 );
 
-const accountFollowRepository = isProduction
-  ? prismaFollowRepo(prismaClient)
-  : newFollowRepo();
+const accountFollowRepository = prismaFollowRepo(prismaClient);
 
-const accountHeaderRepository = isProduction
-  ? prismaAccountHeaderRepo(prismaClient)
-  : inMemoryAccountHeaderRepo([], []);
-const accountAvatarRepository = isProduction
-  ? prismaAccountAvatarRepo(prismaClient)
-  : inMemoryAccountAvatarRepo([], []);
+const accountHeaderRepository = prismaAccountHeaderRepo(prismaClient);
+const accountAvatarRepository = prismaAccountAvatarRepo(prismaClient);
 
 export const accountModule = new AccountModuleFacade(
   Ether.runEther(Cat.cat(fetch).feed(Ether.compose(accountRepository)).value),
@@ -234,35 +220,7 @@ export const accountModule = new AccountModuleFacade(
   ),
 );
 
-const inMemoryAccountRepository = Ether.newEther(
-  accountRepoSymbol,
-  () => new InMemoryAccountRepository(dummyAccounts),
-);
-const inMemoryFollowRepository = newFollowRepo(dummyfollows);
-export const dummyAccountModuleFacade = new AccountModuleFacade(
-  Ether.runEther(
-    Cat.cat(fetch).feed(Ether.compose(inMemoryAccountRepository)).value,
-  ),
-  Ether.runEther(
-    Cat.cat(fetchFollow)
-      .feed(Ether.compose(inMemoryFollowRepository))
-      .feed(Ether.compose(inMemoryAccountRepository)).value,
-  ),
-  Ether.runEther(
-    Cat.cat(accountAvatar)
-      .feed(Ether.compose(accountAvatarRepository))
-      .feed(Ether.compose(inMemoryAccountRepository))
-      .feed(Ether.compose(mediaModuleFacadeEther)).value,
-  ),
-  Ether.runEther(
-    Cat.cat(accountHeader)
-      .feed(Ether.compose(accountHeaderRepository))
-      .feed(Ether.compose(inMemoryAccountRepository))
-      .feed(Ether.compose(mediaModuleFacadeEther)).value,
-  ),
-);
-
 export const accountModuleEther = Ether.newEther(
   accountModuleFacadeSymbol,
-  () => (isProduction ? accountModule : dummyAccountModuleFacade),
+  () => accountModule,
 );

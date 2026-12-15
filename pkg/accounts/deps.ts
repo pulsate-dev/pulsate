@@ -10,12 +10,6 @@ import { eventPublisherEther } from '../internal/event/mod.ts';
 import { clockSymbol, snowflakeIDGenerator } from '../internal/id/mod.ts';
 import { argon2idPasswordEncoder } from '../internal/password/mod.ts';
 import { AccountController } from './adaptor/controller/account.ts';
-import { InMemoryAccountRepository } from './adaptor/repository/dummy/account.ts';
-import { inMemoryAccountAvatarRepo } from './adaptor/repository/dummy/avatar.ts';
-import { newFollowRepo } from './adaptor/repository/dummy/follow.ts';
-import { inMemoryAccountHeaderRepo } from './adaptor/repository/dummy/header.ts';
-import { inactiveAccountRepo } from './adaptor/repository/dummy/inactiveAccount.ts';
-import { verifyTokenRepo } from './adaptor/repository/dummy/verifyToken.ts';
 import { prismaAccountAvatarRepo } from './adaptor/repository/prisma/avatar.ts';
 import { prismaAccountHeaderRepo } from './adaptor/repository/prisma/header.ts';
 import { prismaInactiveAccountRepo } from './adaptor/repository/prisma/inactiveAccount.ts';
@@ -45,7 +39,6 @@ import { sessionService as sessionServiceEther } from './service/session.ts';
 import { silence } from './service/silence.ts';
 import { unfollow } from './service/unfollow.ts';
 import { verifyAccountToken } from './service/verifyToken.ts';
-import { dummyAccounts } from './testData/testData.ts';
 
 class Clock {
   now() {
@@ -69,25 +62,15 @@ export const authToken = Ether.newEtherT<Promise.PromiseHkt>()(
 
 export const authenticationTokenService = Ether.runEtherT(authToken);
 
-const isProduction = process.env.NODE_ENV === 'production';
-
-const accountRepoObject = isProduction
-  ? new PrismaAccountRepository(prismaClient)
-  : new InMemoryAccountRepository(dummyAccounts);
+const accountRepoObject = new PrismaAccountRepository(prismaClient);
 const accountRepository = Ether.newEther(
   accountRepoSymbol,
   () => accountRepoObject,
 );
 
-const accountFollowRepository = isProduction
-  ? prismaFollowRepo(prismaClient)
-  : newFollowRepo();
-const accountHeaderRepository = isProduction
-  ? prismaAccountHeaderRepo(prismaClient)
-  : inMemoryAccountHeaderRepo([], []);
-const accountAvatarRepository = isProduction
-  ? prismaAccountAvatarRepo(prismaClient)
-  : inMemoryAccountAvatarRepo([], []);
+const accountFollowRepository = prismaFollowRepo(prismaClient);
+const accountHeaderRepository = prismaAccountHeaderRepo(prismaClient);
+const accountAvatarRepository = prismaAccountAvatarRepo(prismaClient);
 
 const idGenerator = Ether.compose(clock)(snowflakeIDGenerator(0));
 
@@ -100,17 +83,11 @@ const sessionServiceWithDeps = Cat.cat(sessionServiceEther)
   .feed(Ether.compose(sessionRepository)).value;
 export const sessionService = Ether.runEther(sessionServiceWithDeps);
 
-const inactiveAccountRepository = isProduction
-  ? prismaInactiveAccountRepo(prismaClient)
-  : inactiveAccountRepo;
+const inactiveAccountRepository = prismaInactiveAccountRepo(prismaClient);
 
 const verifyAccountTokenService = Cat.cat(verifyAccountToken)
   .feed(Ether.compose(clock))
-  .feed(
-    Ether.compose(
-      isProduction ? prismaVerifyTokenRepo(prismaClient) : verifyTokenRepo,
-    ),
-  )
+  .feed(Ether.compose(prismaVerifyTokenRepo(prismaClient)))
   .feed(Ether.compose(inactiveAccountRepository))
   .feed(Ether.compose(accountRepository))
   .feed(Ether.compose(eventPublisherEther)).value;

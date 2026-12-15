@@ -5,7 +5,7 @@ import {
   dummyNormalAccount1,
   dummyNormalAccount2,
 } from '../../accounts/testData/testData.ts';
-import { dummyAccountModuleFacade } from '../../intermodule/account.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { InMemoryListRepository } from '../adaptor/repository/dummy.ts';
 import { generateDummyList } from '../testData/testData.ts';
 import { FetchListMemberService } from './fetchMember.ts';

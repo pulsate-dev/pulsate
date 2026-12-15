@@ -1,9 +1,6 @@
-import { Ether, Option, Result } from '@mikuroxina/mini-fn';
+import { Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../model/account.ts';
-import {
-  type AccountVerifyTokenRepository,
-  verifyTokenRepoSymbol,
-} from '../../../model/repository.ts';
+import type { AccountVerifyTokenRepository } from '../../../model/repository.ts';
 import { VerifyToken } from '../../../model/verifyToken.ts';
 
 export class InMemoryAccountVerifyTokenRepository
@@ -48,8 +45,3 @@ export class InMemoryAccountVerifyTokenRepository
     return Result.ok(undefined);
   }
 }
-
-export const verifyTokenRepo = Ether.newEther(
-  verifyTokenRepoSymbol,
-  () => new InMemoryAccountVerifyTokenRepository(),
-);

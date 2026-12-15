@@ -1,4 +1,4 @@
-import { Ether, Option, Result } from '@mikuroxina/mini-fn';
+import { Option, Result } from '@mikuroxina/mini-fn';
 
 import type { AccountID } from '../../../accounts/model/account.ts';
 import type { Medium, MediumID } from '../../../drive/model/medium.ts';
@@ -10,15 +10,11 @@ import {
 import type { Note, NoteID } from '../../model/note.ts';
 import type { Reaction, ReactionID } from '../../model/reaction.ts';
 import { RenoteStatus } from '../../model/renoteStatus.ts';
-import {
-  type BookmarkRepository,
-  bookmarkRepoSymbol,
-  type NoteAttachmentRepository,
-  type NoteRepository,
-  noteAttachmentRepoSymbol,
-  noteRepoSymbol,
-  type ReactionRepository,
-  reactionRepoSymbol,
+import type {
+  BookmarkRepository,
+  NoteAttachmentRepository,
+  NoteRepository,
+  ReactionRepository,
 } from '../../model/repository.ts';
 import type { NoteReadScope } from '../../policy/notePolicy.ts';
 
@@ -134,8 +130,6 @@ export class InMemoryNoteRepository implements NoteRepository {
     return Result.ok(status?.getIsRenoted() ?? false);
   }
 }
-export const inMemoryNoteRepo = (note: Note[]) =>
-  Ether.newEther(noteRepoSymbol, () => new InMemoryNoteRepository(note));
 
 export class InMemoryBookmarkRepository implements BookmarkRepository {
   readonly #bookmarks: Map<[NoteID, AccountID], Bookmark>;
@@ -213,11 +207,6 @@ export class InMemoryBookmarkRepository implements BookmarkRepository {
     return Promise.resolve(Option.some(bookmarks));
   }
 }
-export const inMemoryBookmarkRepo = (bookmarks: Bookmark[]) =>
-  Ether.newEther(
-    bookmarkRepoSymbol,
-    () => new InMemoryBookmarkRepository(bookmarks),
-  );
 
 export class InMemoryNoteAttachmentRepository
   implements NoteAttachmentRepository
@@ -277,14 +266,6 @@ export class InMemoryNoteAttachmentRepository
     return this.findByNoteID(scope.getNoteID());
   }
 }
-export const inMemoryNoteAttachmentRepo = (
-  medium: Medium[],
-  attachments: [NoteID, MediumID[]][],
-) =>
-  Ether.newEther(
-    noteAttachmentRepoSymbol,
-    () => new InMemoryNoteAttachmentRepository(medium, attachments),
-  );
 
 export class InMemoryReactionRepository implements ReactionRepository {
   readonly #reactions: Map<ReactionID, Reaction>;
@@ -379,8 +360,3 @@ export class InMemoryReactionRepository implements ReactionRepository {
     return Result.ok(undefined);
   }
 }
-export const inMemoryReactionRepo = (reactions: Reaction[]) =>
-  Ether.newEther(
-    reactionRepoSymbol,
-    () => new InMemoryReactionRepository(reactions),
-  );

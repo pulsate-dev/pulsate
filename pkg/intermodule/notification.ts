@@ -7,7 +7,6 @@ import type { NoteID } from '../notes/model/note.ts';
 import type { ReactionID } from '../notes/model/reaction.ts';
 import { DummyEmailSender } from '../notification/adaptor/email/dummySender.ts';
 import { SmtpEmailSender } from '../notification/adaptor/email/genericSender.ts';
-import { InMemoryNotificationRepository } from '../notification/adaptor/repository/dummy/notification.ts';
 import { PrismaNotificationRepository } from '../notification/adaptor/repository/prisma/notification.ts';
 import { emailSenderSymbol } from '../notification/model/emailSender.ts';
 import { notificationRepoSymbol } from '../notification/model/repository/notification.ts';
@@ -93,9 +92,7 @@ class Clock {
 const clock = Ether.newEther(clockSymbol, () => new Clock());
 const idGenerator = Ether.compose(clock)(snowflakeIDGenerator(0));
 
-const notificationRepoObject = isProduction
-  ? new PrismaNotificationRepository(prismaClient)
-  : new InMemoryNotificationRepository();
+const notificationRepoObject = new PrismaNotificationRepository(prismaClient);
 const notificationRepo = Ether.newEther(
   notificationRepoSymbol,
   () => notificationRepoObject,

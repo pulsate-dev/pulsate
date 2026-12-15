@@ -7,7 +7,7 @@ import {
   dummyNormalAccount2,
   partialAccount1,
 } from '../../accounts/testData/testData.ts';
-import { dummyAccountModuleFacade } from '../../intermodule/account.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import {
   dummyFollowersNote,
