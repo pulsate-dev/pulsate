@@ -7,7 +7,7 @@ A guide on how to participate in this project.
   - [Review](#review)
 - [Commit Message](#commit-message)
 - [Development Environment](#development-environment)
-  - [Fixing and installing the Node.js version](#fixing-and-installing-the-nodejs-version)
+  - [Installing the tools](#installing-the-tools)
   - [Install the package](#install-the-package)
   - [Generate and update Prisma Client](#generate-and-update-prisma-client)
 - [Style Guide](#style-guide)
@@ -93,37 +93,23 @@ Pulsate commit messages must follow [conventional commit](https://www.convention
 
 ## Development Environment
 
-Pulsate assumes the following development environment.
+Pulsate pins its development tools with [mise](https://mise.jdx.dev/). The versions of Node.js and pnpm are declared in the `.tool-versions` file at the repository root, and mise reads that file directly.
 
-- [Node.js](https://nodejs.org) v20.x
-- [Pnpm (pnpm)](https://pnpm.io/ja/) v9.x
-
-### Fixing and installing the Node.js version
-
-In order to develop with Pulsate, you need to fix the version of Node.js using the following tools.
-
-- [mise](https://mise.jdx.dev/) (recommended)
-  - This is a version control tool compatible with asdf. It is recommended to use mise unless there is some inconvenience.
-- [asdf](https://asdf-vm.com/)
-  - With `.tool-versions` file, you can also fix the version of Node.js with asdf.
-
-> [!WARNING]
-> If you are using a version of Node.js other than v20.x, which is the required environment for Pulsate, commands such as `pnpm run` will not be available to maintain compatibility. Please fix your version before starting development.
-
-To use mise, follow these steps:
+### Installing the tools
 
 1. Install mise. See [mise installation guide](https://mise.jdx.dev/getting-started.html) for details.
-2. Run `mise install` in the **Pulsate root directory**.
-3. Run `node --version` and make sure your Node.js version is `20.x`.
+2. Run `mise install` in the **Pulsate root directory**. This installs the Node.js and pnpm versions listed in `.tool-versions`.
+3. Run `node --version` and `pnpm --version`, and make sure they match `.tool-versions`.
+
+> [!WARNING]
+> Do not use a Node.js or pnpm installed outside mise (including Corepack). Pulsate's CI and Docker image only use the versions from `.tool-versions`.
 
 ### Install the package
 
-Pulsate uses [pnpm](https://pnpm.io/ja/) to manage packages. Run the following command to install the package.
+Pulsate uses [pnpm](https://pnpm.io/ja/) to manage packages. pnpm is provided by mise, so run `mise install` first, then install the package.
 
 ```sh
-# If pnpm is not enabled:
-
-corepack enable pnpm
+mise install
 pnpm install
 ```
 
