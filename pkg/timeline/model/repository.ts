@@ -43,7 +43,6 @@ export interface TimelineRepository {
    * @param noteIDs IDs of the notes to be fetched
    * @param filter Filter for fetching notes
    * @return {@link Note}[] list of home timeline Notes, sorted by CreatedAt descending
-   * ToDo: Add filter (noNSFW/hasAttachment)
    * */
   getHomeTimeline(
     noteIDs: readonly NoteID[],

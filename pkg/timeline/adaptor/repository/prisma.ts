@@ -69,6 +69,29 @@ export class PrismaTimelineRepository implements TimelineRepository {
     };
   }
 
+  private buildAttachmentFilter({
+    hasAttachment,
+    noNsfw,
+  }: Pick<
+    FetchHomeTimelineFilter,
+    'hasAttachment' | 'noNsfw'
+  >): Prisma.NoteWhereInput[] {
+    return [
+      ...(hasAttachment
+        ? [{ noteAttachment: { some: { deletedAt: null } } }]
+        : []),
+      ...(noNsfw
+        ? [
+            {
+              noteAttachment: {
+                none: { deletedAt: null, medium: { nsfw: true } },
+              },
+            },
+          ]
+        : []),
+    ];
+  }
+
   private deserialize(
     data: Awaited<ReturnType<PrismaClient['note']['findMany']> & {}>,
   ): Note[] {
@@ -123,6 +146,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
       where: {
         authorId: accountId,
         deletedAt: null,
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
@@ -143,13 +167,13 @@ export class PrismaTimelineRepository implements TimelineRepository {
       );
     }
 
-    // ToDo: filter hasAttachment, noNSFW
     const homeNotes = await this.#prisma.note.findMany({
       where: {
         id: {
           in: noteIDs as NoteID[],
         },
         deletedAt: null,
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
@@ -173,6 +197,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
       where: {
         visibility: 0, // NOTE: PUBLIC
         deletedAt: null,
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
@@ -200,24 +225,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
           in: noteIDs as NoteID[],
         },
         deletedAt: null,
-        ...(filter.hasAttachment
-          ? {
-              attachmentFiles: {
-                some: {},
-              },
-            }
-          : {}),
-        ...(filter.noNsfw
-          ? {
-              noteAttachment: {
-                every: {
-                  medium: {
-                    nsfw: false,
-                  },
-                },
-              },
-            }
-          : {}),
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
