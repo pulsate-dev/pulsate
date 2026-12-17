@@ -19,7 +19,7 @@
     "build:prisma": "prisma generate",
     "clean": "rm -r ./build",
     "format": "biome format --write .",
-    "lint": "oxlint pkg scripts",
+    "lint": "oxlint pkg scripts tests",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:coverage": "vitest run --coverage --project unit",
