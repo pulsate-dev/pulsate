@@ -1,5 +1,6 @@
 import { Ether, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { Note, NoteID } from '../../notes/model/note.ts';
 import {
   type BookmarkTimelineFilter,
@@ -8,6 +9,7 @@ import {
   type TimelineRepository,
   timelineRepoSymbol,
 } from '../model/repository.ts';
+import { TimelineAction, TimelinePolicy } from '../policy/timelinePolicy.ts';
 
 export class FetchBookmarkService {
   readonly #bookmarkRepository: BookmarkTimelineRepository;
@@ -21,9 +23,20 @@ export class FetchBookmarkService {
   }
 
   async fetchBookmarkByAccountID(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     filter: BookmarkTimelineFilter,
   ): Promise<Result.Result<Error, NoteID[]>> {
+    const authorized = TimelinePolicy.authorize(
+      principal,
+      TimelineAction.readBookmark,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     return await this.#bookmarkRepository.findByAccountID(accountID, filter);
   }
 

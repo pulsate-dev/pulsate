@@ -5,6 +5,7 @@ import {
   dummyNormalAccount1,
   dummyNormalAccount2,
   partialAccount1,
+  principalOf,
 } from '../../accounts/testData/testData.ts';
 import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
@@ -31,7 +32,7 @@ describe('NoteVisibilityService', () => {
     for (const note of testObjects) {
       expect(
         await visibilityService.handle({
-          accountID: dummyNoteAuthorID,
+          principal: { kind: 'account', accountId: dummyNoteAuthorID },
           notes: [note],
         }),
       ).toStrictEqual([note]);
@@ -47,21 +48,21 @@ describe('NoteVisibilityService', () => {
     // public
     expect(
       await visibilityService.handle({
-        accountID: dummyNormalAccount1.getID(),
+        principal: principalOf(dummyNormalAccount1),
         notes: [dummyPublicNote],
       }),
     ).toStrictEqual([dummyPublicNote]);
     // home
     expect(
       await visibilityService.handle({
-        accountID: dummyNormalAccount1.getID(),
+        principal: principalOf(dummyNormalAccount1),
         notes: [dummyHomeNote],
       }),
     ).toStrictEqual([dummyHomeNote]);
     // followers
     expect(
       await visibilityService.handle({
-        accountID: dummyNormalAccount1.getID(),
+        principal: principalOf(dummyNormalAccount1),
         notes: [dummyFollowersNote],
       }),
     ).toStrictEqual([dummyFollowersNote]);
@@ -76,20 +77,20 @@ describe('NoteVisibilityService', () => {
 
     expect(
       await visibilityService.handle({
-        accountID: dummyNormalAccount2.getID(),
+        principal: principalOf(dummyNormalAccount2),
         notes: [dummyPublicNote],
       }),
     ).toStrictEqual([dummyPublicNote]);
     expect(
       await visibilityService.handle({
-        accountID: dummyNormalAccount2.getID(),
+        principal: principalOf(dummyNormalAccount2),
         notes: [dummyHomeNote],
       }),
     ).toStrictEqual([dummyHomeNote]);
 
     expect(
       await visibilityService.handle({
-        accountID: dummyNormalAccount2.getID(),
+        principal: principalOf(dummyNormalAccount2),
         notes: [dummyFollowersNote],
       }),
     ).toStrictEqual([]);
@@ -103,7 +104,7 @@ describe('NoteVisibilityService', () => {
     );
 
     const res = await visibilityService.handle({
-      accountID: unrelatedAccountID,
+      principal: { kind: 'account', accountId: unrelatedAccountID },
       notes: [dummyPublicNote],
     });
     expect(res).toStrictEqual([dummyPublicNote]);
