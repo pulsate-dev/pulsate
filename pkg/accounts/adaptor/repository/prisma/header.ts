@@ -27,11 +27,10 @@ export class PrismaAccountHeaderRepository implements AccountHeaderRepository {
     mediumID: MediumID,
   ): Promise<Result.Result<Error, void>> {
     try {
-      await this.#prisma.accountHeader.create({
-        data: {
-          accountId: accountID,
-          mediumId: mediumID,
-        },
+      await this.#prisma.accountHeader.upsert({
+        where: { accountId: accountID },
+        create: { accountId: accountID, mediumId: mediumID },
+        update: { mediumId: mediumID },
       });
     } catch (e) {
       return Result.err(parsePrismaError(e));

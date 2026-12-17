@@ -37,11 +37,6 @@ export class InMemoryAccountAvatarRepository
     accountID: AccountID,
     mediumID: MediumID,
   ): Promise<Result.Result<Error, void>> {
-    if (this.#data.has(accountID)) {
-      // ToDo: Define AccountHeaderAlreadyExistsError
-      return Result.err(new Error('Account already exists'));
-    }
-
     this.#data.set(accountID, mediumID);
 
     return Result.ok(undefined);

@@ -27,11 +27,10 @@ export class PrismaAccountAvatarRepository implements AccountAvatarRepository {
     mediumID: MediumID,
   ): Promise<Result.Result<Error, void>> {
     try {
-      await this.#prisma.accountAvatar.create({
-        data: {
-          accountId: accountID,
-          mediumId: mediumID,
-        },
+      await this.#prisma.accountAvatar.upsert({
+        where: { accountId: accountID },
+        create: { accountId: accountID, mediumId: mediumID },
+        update: { mediumId: mediumID },
       });
     } catch (e) {
       return Result.err(parsePrismaError(e));
