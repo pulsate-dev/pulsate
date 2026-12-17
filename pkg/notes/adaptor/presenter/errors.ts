@@ -38,6 +38,9 @@ export const NoPermission = z.literal('NO_PERMISSION').openapi({
 export const AlreadyReacted = z.literal('ALREADY_REACTED').openapi({
   description: 'You already reacted to this note',
 });
+export const AlreadyBookmarked = z.literal('ALREADY_BOOKMARKED').openapi({
+  description: 'You already bookmarked this note',
+});
 export const EmojiNotFound = z.literal('EMOJI_NOT_FOUND').openapi({
   description:
     'Emoji not found (Custom Emoji) / Specified many emojis (Unicode Emoji)',

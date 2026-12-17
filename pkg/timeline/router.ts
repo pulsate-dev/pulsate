@@ -10,6 +10,8 @@ import {
   okResponse,
 } from '../internal/router/helper.ts';
 import {
+  AlreadyMember,
+  InvalidFilterRange,
   ListNotFound,
   NoPermission,
   NothingLeft,
@@ -51,6 +53,7 @@ export const GetHomeTimelineRoute = createRoute({
   responses: {
     200: okResponse(GetHomeTimelineResponseSchema),
     404: errorResponse('Nothing left', NothingLeft),
+    400: errorResponse('Invalid filter range', InvalidFilterRange),
     500: internalErrorResponse(timelineInternalErrorSchema, 'Internal error'),
   },
 });
@@ -65,6 +68,7 @@ export const GetPublicTimelineRoute = createRoute({
   responses: {
     200: okResponse(GetPublicTimelineResponseSchema),
     404: errorResponse('Nothing left', NothingLeft),
+    400: errorResponse('Invalid filter range', InvalidFilterRange),
     500: internalErrorResponse(timelineInternalErrorSchema, 'Internal error'),
   },
 });
@@ -97,6 +101,7 @@ export const GetAccountTimelineRoute = createRoute({
         },
       },
     },
+    400: errorResponse('Invalid filter range', InvalidFilterRange),
     500: internalErrorResponse(
       timelineInternalErrorSchemaWithDesc,
       'Internal error',
@@ -127,6 +132,7 @@ export const GetListTimelineRoute = createRoute({
         },
       },
     },
+    400: errorResponse('Invalid filter range', InvalidFilterRange),
     500: internalErrorResponse(
       timelineInternalErrorSchemaWithDesc,
       'Internal error',
@@ -240,7 +246,16 @@ export const AppendListMemberRoute = createRoute({
   },
   responses: {
     204: noContentResponse('OK'),
-    400: errorResponse('Too many members', TooManyMembers),
+    400: {
+      description: 'Too many members, or already a member',
+      content: {
+        'application/json': {
+          schema: z.object({
+            error: z.union([TooManyMembers, AlreadyMember]),
+          }),
+        },
+      },
+    },
     403: {
       description: 'You do not have permission to add member to this list',
       content: {
@@ -308,6 +323,7 @@ export const GetBookmarkTimelineRoute = createRoute({
   responses: {
     200: okResponse(GetHomeTimelineResponseSchema),
     404: errorResponse('Nothing left', NothingLeft),
+    400: errorResponse('Invalid filter range', InvalidFilterRange),
     500: internalErrorResponse(timelineInternalErrorSchema, 'Internal error'),
   },
 });

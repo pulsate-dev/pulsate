@@ -1,5 +1,6 @@
 import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../accounts/model/account.ts';
+import { AccountNotFoundError } from '../../../accounts/model/errors.ts';
 import { Prisma, type PrismaClient } from '../../../adaptors/prisma/client.ts';
 import type { prismaClient } from '../../../adaptors/prisma.ts';
 import {
@@ -459,6 +460,15 @@ export class PrismaListRepository implements ListRepository {
 
       return Result.ok(undefined);
     } catch (e) {
+      // NOTE: The list has been fetched, so a missing reference is the member.
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2003'
+      ) {
+        return Result.err(
+          new AccountNotFoundError('account not found', { cause: e }),
+        );
+      }
       return Result.err(this.parsePrismaError(e));
     }
   }

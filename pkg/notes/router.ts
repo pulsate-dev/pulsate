@@ -10,6 +10,7 @@ import {
   okResponse,
 } from '../internal/router/helper.ts';
 import {
+  AlreadyBookmarked,
   AlreadyReacted,
   AttachmentNotFound,
   EmojiNotFound,
@@ -230,6 +231,7 @@ export const CreateBookmarkRoute = createRoute({
   },
   responses: {
     200: okResponse(CreateBookmarkResponseSchema),
+    400: errorResponse('Already bookmarked', AlreadyBookmarked),
     404: errorResponse('Note not found', NoteNotFound, 'Note not found'),
     500: internalErrorResponse(noteInternalErrorSchema),
   },

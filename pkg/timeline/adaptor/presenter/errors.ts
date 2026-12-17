@@ -16,6 +16,14 @@ export const TooManyTargets = z.literal('TOO_MANY_TARGETS').openapi({
   description: 'Too many target accounts to remove from list',
 });
 
+export const InvalidFilterRange = z.literal('INVALID_FILTER_RANGE').openapi({
+  description: 'before_id and after_id cannot be specified at the same time',
+});
+
+export const AlreadyMember = z.literal('ALREADY_MEMBER').openapi({
+  description: 'The account is already a member of the list',
+});
+
 export const TitleTooLong = z.literal('TITLE_TOO_LONG').openapi({
   description: 'List title is too long',
 });
