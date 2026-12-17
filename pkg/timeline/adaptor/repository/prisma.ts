@@ -14,7 +14,7 @@ import {
 } from '../../../notes/model/note.ts';
 import {
   ListNotFoundError,
-  TimelineConflictingCursorsError,
+  TimelineCursorsConflictingError,
   TimelineInternalError,
 } from '../../model/errors.ts';
 import { List, type ListID } from '../../model/list.ts';
@@ -113,7 +113,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.afterId && filter.beforeId) {
       return Result.err(
-        new TimelineConflictingCursorsError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -137,7 +137,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.beforeId && filter.afterId) {
       return Result.err(
-        new TimelineConflictingCursorsError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -163,7 +163,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.afterId && filter.beforeId) {
       return Result.err(
-        new TimelineConflictingCursorsError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -187,7 +187,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.beforeId && filter.afterId) {
       return Result.err(
-        new TimelineConflictingCursorsError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -520,7 +520,7 @@ export class PrismaBookmarkTimelineRepository
   ): Promise<Result.Result<Error, NoteID[]>> {
     if (filter.afterId && filter.beforeId) {
       return Result.err(
-        new TimelineConflictingCursorsError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),

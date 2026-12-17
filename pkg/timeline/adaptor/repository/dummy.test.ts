@@ -10,7 +10,7 @@ import {
 import { addDuration } from '../../../internal/time/mod.ts';
 import { DirectNote } from '../../../notes/model/directNote.ts';
 import { generateDummyNote } from '../../../notes/testData/testData.ts';
-import { TimelineConflictingCursorsError } from '../../model/errors.ts';
+import { TimelineCursorsConflictingError } from '../../model/errors.ts';
 import type { List } from '../../model/list.ts';
 import { generateDummyList } from '../../testData/testData.ts';
 import {
@@ -123,7 +123,7 @@ describe('InMemoryTimelineRepository', () => {
     });
     expect(Result.isErr(actual)).toBe(true);
     expect(Result.unwrapErr(actual)).toBeInstanceOf(
-      TimelineConflictingCursorsError,
+      TimelineCursorsConflictingError,
     );
   });
 

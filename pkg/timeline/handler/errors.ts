@@ -10,7 +10,7 @@ import {
   ListTitleLengthInvalidError,
   ListTooManyMembersError,
   TimelineBlockedByAccountError,
-  TimelineConflictingCursorsError,
+  TimelineCursorsConflictingError,
   TimelineInsufficientPermissionError,
   TimelineNoMoreNotesError,
 } from '../model/errors.ts';
@@ -20,7 +20,7 @@ const timelineErrorCodes: ErrorCodes = {
     TITLE_TOO_LONG: ListTitleLengthInvalidError,
     TOO_MANY_MEMBERS: ListTooManyMembersError,
     ALREADY_MEMBER: ListMemberAlreadyExistsError,
-    CONFLICTING_CURSORS: TimelineConflictingCursorsError,
+    CONFLICTING_CURSORS: TimelineCursorsConflictingError,
   },
   403: {
     YOU_ARE_BLOCKED: TimelineBlockedByAccountError,
