@@ -85,8 +85,10 @@ export interface TimelineNotesCacheRepository {
     notes: readonly Note[],
   ): Promise<Result.Result<Error, void>>;
 
+  /** Returns the cached note IDs, newest first. */
   getListTimeline(listID: ListID): Promise<Result.Result<Error, NoteID[]>>;
 
+  /** Returns the cached note IDs, newest first. */
   getHomeTimeline(
     accountID: AccountID,
   ): Promise<Result.Result<Error, NoteID[]>>;

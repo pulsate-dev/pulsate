@@ -379,8 +379,9 @@ export class PrismaListRepository implements ListRepository {
         where: {
           deletedAt: null,
           listMember: {
-            every: {
+            some: {
               memberId: accountID,
+              deletedAt: null,
             },
           },
         },
