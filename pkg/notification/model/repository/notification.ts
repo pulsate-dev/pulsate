@@ -3,6 +3,8 @@ import type { AccountID } from '../../../accounts/model/account.ts';
 import type { Notification, NotificationID } from '../notificationBase.ts';
 
 export interface NotificationFilter {
+  /** Whether to return read notifications too */
+  includeRead: boolean;
   /**
    * Maximum number of notifications to return
    *

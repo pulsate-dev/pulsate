@@ -52,7 +52,11 @@ export class NotificationController {
 
   async fetchNotifications(
     actorID: AccountID,
-    { limit, after_id }: z.infer<typeof GetNotificationsQuerySchema>,
+    {
+      limit,
+      after_id,
+      include_read,
+    }: z.infer<typeof GetNotificationsQuerySchema>,
   ): Promise<
     Result.Result<Error, z.infer<typeof GetNotificationsResponseSchema>>
   > {
@@ -62,6 +66,7 @@ export class NotificationController {
       .addM(
         'notifications',
         this.#fetchNotificationService.fetchByRecipientID(actorID, {
+          includeRead: include_read ?? false,
           limit: !limit ? Option.none() : Option.some(limit),
           cursor: after_id
             ? Option.some({ type: 'after', id: after_id as NotificationID })
