@@ -6,7 +6,6 @@
   "main": "main.ts",
   "license": "Apache-2.0",
   "keywords": [],
-  "packageManager": "pnpm@11.28.13",
   "author": {
     "name": "pulsate-dev",
     "email": "info@pulsate.dev"

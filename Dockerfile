@@ -5,11 +5,14 @@ ARG NODE_MAJOR=26
 FROM node:${NODE_MAJOR}-slim AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH="${PNPM_HOME}:${PATH}"
-# Node 26 no longer bundles corepack, so install it explicitly.
-RUN npm install --global corepack@latest \
-    && npm cache clean --force \
-    && corepack enable
 WORKDIR /app
+# The pnpm version is read from .tool-versions (the single source of truth shared
+# with mise) instead of a `packageManager` field, because Node 26 no longer
+# bundles Corepack. Node.js is not read from it: the build stages only need the
+# major version, and the runtime image pins only the major as well.
+COPY .tool-versions ./
+RUN npm install --global "pnpm@$(awk '$1 == "pnpm" { print $2 }' .tool-versions)" \
+    && npm cache clean --force
 
 # --ignore-scripts skips postinstall (lefthook is a dev dependency).
 FROM base AS prod-deps
@@ -23,10 +26,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 FROM --platform=$BUILDPLATFORM node:${NODE_MAJOR}-slim AS generate
 ENV PNPM_HOME=/pnpm
 ENV PATH="${PNPM_HOME}:${PATH}"
-RUN npm install --global corepack@latest \
-    && npm cache clean --force \
-    && corepack enable
 WORKDIR /app
+COPY .tool-versions ./
+RUN npm install --global "pnpm@$(awk '$1 == "pnpm" { print $2 }' .tool-versions)" \
+    && npm cache clean --force
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-build,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
