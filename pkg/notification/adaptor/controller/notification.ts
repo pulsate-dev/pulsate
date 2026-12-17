@@ -134,7 +134,7 @@ export class NotificationController {
         const reacted = notification as ReactedNotification;
         return {
           type: 'reacted',
-          noteId: reacted.getActivityID(),
+          noteId: reacted.getSourceID(),
           // ToDo: リアクションを取得する
           content: '',
           ...baseFactory(),
