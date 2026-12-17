@@ -78,10 +78,10 @@ export class ListMemberAlreadyExistsError extends Error {
 /**
  * beforeID and afterID specified at the same time
  */
-export class TimelineInvalidFilterRangeError extends Error {
+export class TimelineConflictingCursorsError extends Error {
   constructor(message: string, options: { cause: unknown }) {
     super(message);
-    this.name = 'TimelineInvalidFilterRangeError';
+    this.name = 'TimelineConflictingCursorsError';
     this.cause = options.cause;
   }
 }

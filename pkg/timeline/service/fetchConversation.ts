@@ -2,7 +2,7 @@ import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { DirectNote, DirectNoteID } from '../../notes/model/directNote.ts';
-import { TimelineInvalidFilterRangeError } from '../model/errors.ts';
+import { TimelineConflictingCursorsError } from '../model/errors.ts';
 import {
   type ConversationNotesFilter,
   type ConversationRecipient,
@@ -65,7 +65,7 @@ export class FetchConversationService {
   ): Promise<Result.Result<Error, DirectNote[]>> {
     if (Option.isSome(args.beforeID) && Option.isSome(args.afterID)) {
       return Result.err(
-        new TimelineInvalidFilterRangeError(
+        new TimelineConflictingCursorsError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),

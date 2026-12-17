@@ -16,7 +16,7 @@ export const TooManyTargets = z.literal('TOO_MANY_TARGETS').openapi({
   description: 'Too many target accounts to remove from list',
 });
 
-export const InvalidFilterRange = z.literal('INVALID_FILTER_RANGE').openapi({
+export const ConflictingCursors = z.literal('CONFLICTING_CURSORS').openapi({
   description: 'before_id and after_id cannot be specified at the same time',
 });
 
