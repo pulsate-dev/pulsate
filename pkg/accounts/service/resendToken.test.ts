@@ -68,6 +68,32 @@ describe('ResendVerifyTokenService', () => {
     expect(Option.isNone(actual)).toBe(true);
   });
 
+  it('returns an error when the mail cannot be sent', async () => {
+    await inactiveAccountRepository.create(
+      InactiveAccount.reconstruct({
+        id: generateDummyID<Account>(),
+        name: '@john@example.com',
+        mail: 'johndoe@example.com',
+        passphraseHash: 'hash',
+        role: 'normal',
+      }),
+    );
+    const failure = new Error('mail server unavailable');
+    vi.spyOn(notificationModule, 'sendEmailNotification').mockResolvedValueOnce(
+      Result.err(failure),
+    );
+    const service = new ResendVerifyTokenService(
+      inactiveAccountRepository,
+      accountRepository,
+      verifyAccountTokenService,
+      notificationModule,
+    );
+
+    const actual = await service.handle('@john@example.com');
+
+    expect(Option.unwrap(actual)).toBe(failure);
+  });
+
   it('when account not found', async () => {
     const service = new ResendVerifyTokenService(
       inactiveAccountRepository,
