@@ -311,11 +311,19 @@ export class PrismaBookmarkRepository implements BookmarkRepository {
     accountID: AccountID;
   }): Promise<Result.Result<Error, void>> {
     try {
-      await this.#client.bookmark.create({
-        data: {
+      // NOTE: A removed bookmark remains as a soft deleted row, which has to be revived.
+      await this.#client.bookmark.upsert({
+        where: {
+          noteId_accountId: {
+            noteId: id.noteID,
+            accountId: id.accountID,
+          },
+        },
+        create: {
           noteId: id.noteID,
           accountId: id.accountID,
         },
+        update: { deletedAt: null, createdAt: new Date() },
       });
       return Result.ok(undefined);
     } catch (e) {
