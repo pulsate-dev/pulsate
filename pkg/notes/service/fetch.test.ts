@@ -1,6 +1,5 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
 import { InMemoryAccountRepository } from '../../accounts/adaptor/repository/dummy/account.ts';
 import type { Account, AccountID } from '../../accounts/model/account.ts';
 import { AccountNotFoundError } from '../../accounts/model/errors.ts';

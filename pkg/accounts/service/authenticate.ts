@@ -1,5 +1,4 @@
 import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
-
 import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
 import {
   type PasswordEncoder,

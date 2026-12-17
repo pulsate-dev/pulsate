@@ -1,5 +1,4 @@
 import { Result } from '@mikuroxina/mini-fn';
-
 import { type Policy, PolicyAction } from '../../internal/policy/policy.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID, AccountRole } from '../model/account.ts';

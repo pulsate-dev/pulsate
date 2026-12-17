@@ -1,5 +1,4 @@
 import { expectTypeOf, it } from 'vitest';
-
 import type { PolicyAction } from '../../internal/policy/policy.ts';
 import type { AccountModerationAction } from './accountModerationPolicy.ts';
 import type { AccountAction } from './accountPolicy.ts';

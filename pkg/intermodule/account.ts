@@ -34,10 +34,7 @@ import { prismaClient } from '../adaptors/prisma.ts';
 import type { Medium } from '../drive/model/medium.ts';
 import { mediaModuleFacadeEther } from './media.ts';
 
-export type {
-  Account,
-  PartialAccount,
-} from '../accounts/model/account.ts';
+export type { Account, PartialAccount } from '../accounts/model/account.ts';
 
 const toURL = (medium: Medium | undefined): string =>
   medium ? Option.unwrapOr('')(medium.getUrl()) : '';
