@@ -490,9 +490,9 @@ export class AccountController {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM(
-        'follows',
-        this.#fetchFollowService.fetchFollowingsByID(id as AccountID),
+      .addM('account', this.#fetchService.fetchAccountByID(id as AccountID))
+      .addMWith('follows', ({ account }) =>
+        this.#fetchFollowService.fetchFollowingsByID(account.getID()),
       )
       .finishM(({ follows }) =>
         this.#fetchAccountResponses(follows.map((v) => v.getTargetID())),
@@ -507,9 +507,9 @@ export class AccountController {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM(
-        'follows',
-        this.#fetchFollowService.fetchFollowersByID(id as AccountID),
+      .addM('account', this.#fetchService.fetchAccountByID(id as AccountID))
+      .addMWith('follows', ({ account }) =>
+        this.#fetchFollowService.fetchFollowersByID(account.getID()),
       )
       .finishM(({ follows }) =>
         this.#fetchAccountResponses(follows.map((v) => v.getFromID())),

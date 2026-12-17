@@ -38,6 +38,7 @@ const accountErrorCodes: ErrorCodes = {
     VULNERABLE_PASSPHRASE: AccountPassphraseRequirementsNotMetError,
     ACCOUNT_ALREADY_VERIFIED: AccountMailAddressAlreadyVerifiedError,
     ALREADY_FROZEN: AccountAlreadyFrozenError,
+    YOU_ARE_NOT_FOLLOWING: AccountNotFollowingError,
     FAILED_TO_LOGIN: AccountAuthenticationFailedError,
     INVALID_TOKEN: [
       AccountMailAddressVerificationTokenInvalidError,
@@ -55,7 +56,6 @@ const accountErrorCodes: ErrorCodes = {
     YOU_ARE_FROZEN: AccountLoginRejectedError,
     YOU_ARE_BLOCKED: AccountFollowingBlockedError,
     ALREADY_FOLLOWING: AccountAlreadyFollowingError,
-    YOU_ARE_NOT_FOLLOW_ACCOUNT: AccountNotFollowingError,
   },
   404: {
     ACCOUNT_NOT_FOUND: AccountNotFoundError,

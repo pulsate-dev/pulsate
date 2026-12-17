@@ -1,4 +1,4 @@
-import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
+import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
 
 import {
   type EventPublisher,
@@ -7,7 +7,10 @@ import {
 import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID, AccountName } from '../model/account.ts';
-import { AccountNotFoundError } from '../model/errors.ts';
+import {
+  AccountAlreadyFollowingError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
 import { AccountFollow } from '../model/follow.ts';
 import {
   type AccountFollowRepository,
@@ -77,6 +80,21 @@ export class FollowService {
             createdAt: new Date(Number(this.#clock.now())),
           }),
         ),
+      )
+      .addMWith('allFollows', ({ follow }) =>
+        this.#followRepository.fetchAllFollowing(follow.getFromID()),
+      )
+      .when(
+        ({ allFollows, follow }) =>
+          allFollows.some((v) => v.getTargetID() === follow.getTargetID()),
+        () =>
+          Promise.resolve(
+            Result.err(
+              new AccountAlreadyFollowingError('already following', {
+                cause: null,
+              }),
+            ),
+          ),
       )
       .runWith(({ follow }) =>
         monad.map(() => [])(this.#followRepository.follow(follow)),
