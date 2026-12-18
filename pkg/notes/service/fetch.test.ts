@@ -6,7 +6,7 @@ import type { Account, AccountID } from '../../accounts/model/account.ts';
 import { AccountNotFoundError } from '../../accounts/model/errors.ts';
 import { generateDummyAccount } from '../../accounts/testData/testData.ts';
 import { dummyMedium, dummyNSFWMedium } from '../../drive/testData/testData.ts';
-import { dummyAccountModuleFacade } from '../../intermodule/account.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import {

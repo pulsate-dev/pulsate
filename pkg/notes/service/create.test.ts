@@ -8,7 +8,7 @@ import {
 } from '../../accounts/testData/testData.ts';
 import type { Medium } from '../../drive/model/medium.ts';
 import { generateDummyMedium } from '../../drive/testData/testData.ts';
-import { dummyAccountModuleFacade } from '../../intermodule/account.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { generateDummyIDs } from '../../internal/id/dummy.ts';
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';

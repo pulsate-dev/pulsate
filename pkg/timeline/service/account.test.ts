@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Account } from '../../accounts/model/account.ts';
 import { generateDummyAccount } from '../../accounts/testData/testData.ts';
 import type { PartialAccount } from '../../intermodule/account.ts';
-import { dummyAccountModuleFacade } from '../../intermodule/account.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { DUMMY_BASE_DATE, generateDummyID } from '../../internal/id/dummy.ts';
 import { addDuration } from '../../internal/time/mod.ts';
 import { generateDummyNote } from '../../notes/testData/testData.ts';

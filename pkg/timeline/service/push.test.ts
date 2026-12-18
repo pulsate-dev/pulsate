@@ -5,7 +5,7 @@ import {
   dummyNormalAccount1,
   partialAccount1,
 } from '../../accounts/testData/testData.ts';
-import { dummyAccountModuleFacade } from '../../intermodule/account.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { addDuration } from '../../internal/time/mod.ts';
 import { generateDummyNote } from '../../notes/testData/testData.ts';
 import { InMemoryListRepository } from '../adaptor/repository/dummy.ts';

@@ -2,37 +2,21 @@ import { Cat, Ether } from '@mikuroxina/mini-fn';
 import { AuthenticateMiddlewareService } from '../adaptors/authenticateMiddleware.ts';
 import { prismaClient } from '../adaptors/prisma.ts';
 import { valkeyClient } from '../adaptors/valkey.ts';
-import {
-  accountModule,
-  accountModuleEther,
-  dummyAccountModuleFacade,
-} from '../intermodule/account.ts';
+import { accountModule, accountModuleEther } from '../intermodule/account.ts';
 import { noteModule } from '../intermodule/note.ts';
-import {
-  listRepositoryInstance,
-  timelineCacheRepositoryInstance,
-} from '../intermodule/timeline.ts';
 import { eventPublisherEther } from '../internal/event/mod.ts';
 import { clockSymbol, snowflakeIDGenerator } from '../internal/id/mod.ts';
 import { NoteEventHandler } from './adaptor/controller/noteEvent.ts';
 import { TimelineController } from './adaptor/controller/timeline.ts';
 import { TimelinePresenter } from './adaptor/presenter/timeline.ts';
 import {
-  inMemoryBookmarkTimelineRepo,
-  inMemoryConversationRepo,
-  inMemoryTimelineRepo,
-} from './adaptor/repository/dummy.ts';
-import {
   prismaBookmarkTimelineRepo,
   prismaConversationRepo,
+  prismaListRepo,
   prismaTimelineRepo,
 } from './adaptor/repository/prisma.ts';
 import { valkeyTimelineCacheRepo } from './adaptor/repository/valkeyCache.ts';
-import {
-  listRepoSymbol,
-  timelineNotesCacheRepoSymbol,
-  timelineRepoSymbol,
-} from './model/repository.ts';
+import { timelineRepoSymbol } from './model/repository.ts';
 import { accountTimeline } from './service/account.ts';
 import { appendListMember } from './service/appendMember.ts';
 import { createList } from './service/createList.ts';
@@ -50,8 +34,6 @@ import { publicTimeline } from './service/public.ts';
 import { PushTimelineService } from './service/push.ts';
 import { removeListMember } from './service/removeMember.ts';
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 class Clock {
   now() {
     return BigInt(Date.now());
@@ -60,41 +42,27 @@ class Clock {
 const clock = Ether.newEther(clockSymbol, () => new Clock());
 const idGenerator = Ether.compose(clock)(snowflakeIDGenerator(0));
 
-const timelineRepositoryEther = isProduction
-  ? prismaTimelineRepo(prismaClient)
-  : inMemoryTimelineRepo(undefined, noteModule);
+const timelineRepositoryEther = prismaTimelineRepo(prismaClient);
 const timelineRepositoryInstanceLocal = Ether.runEther(timelineRepositoryEther);
 const timelineRepository = Ether.newEther(
   timelineRepoSymbol,
   () => timelineRepositoryInstanceLocal,
 );
-const listRepository = Ether.newEther(
-  listRepoSymbol,
-  () => listRepositoryInstance,
-);
+const listRepository = prismaListRepo(prismaClient);
 export const AuthMiddleware = new AuthenticateMiddlewareService();
 const noteVisibilityService = Cat.cat(noteVisibility).feed(
   Ether.compose(accountModuleEther),
 ).value;
-const timelineCacheRepository = isProduction
-  ? valkeyTimelineCacheRepo(valkeyClient)
-  : Ether.newEther(
-      timelineNotesCacheRepoSymbol,
-      () => timelineCacheRepositoryInstance,
-    );
-const bookmarkTimelineRepository = isProduction
-  ? prismaBookmarkTimelineRepo(prismaClient)
-  : inMemoryBookmarkTimelineRepo();
-const conversationRepository = isProduction
-  ? prismaConversationRepo(prismaClient)
-  : inMemoryConversationRepo();
+const timelineCacheRepository = valkeyTimelineCacheRepo(valkeyClient);
+const bookmarkTimelineRepository = prismaBookmarkTimelineRepo(prismaClient);
+const conversationRepository = prismaConversationRepo(prismaClient);
 
 const fetchSubscribedListService = new FetchSubscribedListService(
   Ether.runEther(listRepository),
 );
 export const noteEventHandlerInstance = new NoteEventHandler({
   pushTimelineService: new PushTimelineService(
-    isProduction ? accountModule : dummyAccountModuleFacade,
+    accountModule,
     Ether.runEther(noteVisibilityService),
     Ether.runEther(timelineCacheRepository),
     fetchSubscribedListService,
@@ -126,7 +94,7 @@ export const controller = new TimelineController({
       .feed(Ether.compose(listRepository))
       .feed(Ether.compose(eventPublisherEther)).value,
   ),
-  accountModule: isProduction ? accountModule : dummyAccountModuleFacade,
+  accountModule,
   fetchMemberService: Ether.runEther(
     Cat.cat(fetchListMember)
       .feed(Ether.compose(listRepository))

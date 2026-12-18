@@ -6,7 +6,7 @@ import {
   dummyNormalAccount2,
   dummyNormalAccount3,
 } from '../accounts/testData/testData.ts';
-import { dummyAccountModuleFacade } from './account.ts';
+import { dummyAccountModuleFacade } from './testData/account.ts';
 
 describe('AccountModuleFacade.isFollowing', () => {
   it('returns true when the account follows the target', async () => {

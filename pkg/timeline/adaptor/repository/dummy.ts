@@ -15,18 +15,15 @@ import { List, type ListID } from '../../model/list.ts';
 import {
   type BookmarkTimelineFilter,
   type BookmarkTimelineRepository,
-  bookmarkTimelineRepoSymbol,
   type ConversationNotesFilter,
   type ConversationRecipient,
   type ConversationRepository,
-  conversationRepoSymbol,
   type FetchAccountTimelineFilter,
   type FetchHomeTimelineFilter,
   type FetchListTimelineFilter,
   type ListRepository,
   listRepoSymbol,
   type TimelineRepository,
-  timelineRepoSymbol,
 } from '../../model/repository.ts';
 
 export class InMemoryTimelineRepository implements TimelineRepository {
@@ -237,14 +234,6 @@ export class InMemoryTimelineRepository implements TimelineRepository {
     this.#data = new Map(data.map((v) => [v.getID(), v]));
   }
 }
-export const inMemoryTimelineRepo = (
-  data?: Note[],
-  noteModuleFacade?: NoteModuleFacade,
-) =>
-  Ether.newEther(
-    timelineRepoSymbol,
-    () => new InMemoryTimelineRepository(data, noteModuleFacade),
-  );
 
 export class InMemoryListRepository implements ListRepository {
   #listData: Map<ListID, List>;
@@ -417,11 +406,6 @@ export class InMemoryBookmarkTimelineRepository
     return Result.ok(accountNotes.slice(0, 20).map((v) => v[1].getNoteID()));
   }
 }
-export const inMemoryBookmarkTimelineRepo = (data?: Bookmark[]) =>
-  Ether.newEther(
-    bookmarkTimelineRepoSymbol,
-    () => new InMemoryBookmarkTimelineRepository(data),
-  );
 
 const sortDirectNoteByCreatedAtDesc = (a: DirectNote, b: DirectNote): number =>
   b.getCreatedAt().getTime() - a.getCreatedAt().getTime();
@@ -500,8 +484,3 @@ export class InMemoryConversationRepository implements ConversationRepository {
     return Result.ok(notes.slice(start, cursorIndex));
   }
 }
-export const inMemoryConversationRepo = (data?: DirectNote[]) =>
-  Ether.newEther(
-    conversationRepoSymbol,
-    () => new InMemoryConversationRepository(data),
-  );

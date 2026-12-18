@@ -1,24 +1,16 @@
 import { Cat, Ether } from '@mikuroxina/mini-fn';
 
-import { isProduction } from '../adaptors/env.ts';
 import { prismaClient } from '../adaptors/prisma.ts';
 import {
   accountModule,
   accountModuleEther,
   accountModuleFacadeSymbol,
-  dummyAccountModuleFacade,
 } from '../intermodule/account.ts';
 import { eventPublisherEther } from '../internal/event/mod.ts';
 import { clockSymbol, snowflakeIDGenerator } from '../internal/id/mod.ts';
 import { BookmarkController } from './adaptor/controller/bookmark.ts';
 import { NoteController } from './adaptor/controller/note.ts';
 import { ReactionController } from './adaptor/controller/reaction.ts';
-import {
-  inMemoryBookmarkRepo,
-  inMemoryNoteAttachmentRepo,
-  inMemoryNoteRepo,
-  inMemoryReactionRepo,
-} from './adaptor/repository/dummy.ts';
 import { prismaDirectNoteRepo } from './adaptor/repository/prisma/directNote.ts';
 import {
   prismaBookmarkRepo,
@@ -35,20 +27,14 @@ import { fetch } from './service/fetch.ts';
 import { renote } from './service/renote.ts';
 
 // These dependency Ethers are shared with the intermodule layer so both use the same instances.
-// DirectNote has no in-memory fallback and uses Prisma in every environment.
 export const directNoteRepoEther = prismaDirectNoteRepo(prismaClient);
-export const noteAttachmentRepoEther = isProduction
-  ? prismaNoteAttachmentRepo(prismaClient)
-  : inMemoryNoteAttachmentRepo([], []);
-export const noteReactionRepoEther = isProduction
-  ? prismaReactionRepo(prismaClient)
-  : inMemoryReactionRepo([]);
-export const noteRepoEther = isProduction
-  ? prismaNoteRepo(prismaClient)
-  : inMemoryNoteRepo([]);
+export const noteAttachmentRepoEther = prismaNoteAttachmentRepo(prismaClient);
+export const noteReactionRepoEther = prismaReactionRepo(prismaClient);
+export const noteRepoEther = prismaNoteRepo(prismaClient);
 
-const accountModuleFacade = Ether.newEther(accountModuleFacadeSymbol, () =>
-  isProduction ? accountModule : dummyAccountModuleFacade,
+const accountModuleFacade = Ether.newEther(
+  accountModuleFacadeSymbol,
+  () => accountModule,
 );
 
 class Clock {
@@ -81,9 +67,7 @@ export const noteCreateServiceInstance = Ether.runEther(
     .feed(Ether.compose(eventPublisherEther)).value,
 );
 
-const bookmarkRepository = isProduction
-  ? prismaBookmarkRepo(prismaClient)
-  : inMemoryBookmarkRepo([]);
+const bookmarkRepository = prismaBookmarkRepo(prismaClient);
 
 export const noteRenoteServiceInstance = Ether.runEther(
   Cat.cat(renote)
@@ -99,7 +83,7 @@ export const noteController = new NoteController(
   noteCreateServiceInstance,
   noteFetchServiceInstance,
   noteRenoteServiceInstance,
-  isProduction ? accountModule : dummyAccountModuleFacade,
+  accountModule,
 );
 
 const createBookmarkServiceObj = Ether.runEther(

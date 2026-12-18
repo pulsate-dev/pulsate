@@ -1,11 +1,8 @@
-import { Ether, Option, Result } from '@mikuroxina/mini-fn';
+import { Option, Result } from '@mikuroxina/mini-fn';
 
 import type { AccountID } from '../../../accounts/model/account.ts';
 import type { Medium, MediumID } from '../../model/medium.ts';
-import {
-  type MediaRepository,
-  mediaRepoSymbol,
-} from '../../model/repository.ts';
+import type { MediaRepository } from '../../model/repository.ts';
 
 export class InMemoryMediaRepository implements MediaRepository {
   readonly #data: Map<string, Medium> = new Map();
@@ -36,5 +33,3 @@ export class InMemoryMediaRepository implements MediaRepository {
     return Option.some(res);
   }
 }
-export const inMemoryMediaRepo = (media: Medium[]) =>
-  Ether.newEther(mediaRepoSymbol, () => new InMemoryMediaRepository(media));

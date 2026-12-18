@@ -40,8 +40,6 @@ export default defineConfig({
           // All test files share one database, so they must not run concurrently.
           fileParallelism: false,
           env: {
-            // FIXME: Remove after #2014, which makes Prisma the only repository implementation.
-            NODE_ENV: 'production',
             // Must match compose.yaml and the ports in compose.test.yaml.
             DATABASE_URL:
               'postgresql://pulsate:pulsate_db_pass@localhost:54329/pulsate?schema=public',
