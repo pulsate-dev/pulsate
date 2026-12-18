@@ -5,7 +5,7 @@ import {
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
 import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
-import type { AccountName } from '../model/account.ts';
+import type { AccountID, AccountName } from '../model/account.ts';
 import {
   AccountMailAddressVerificationTokenInvalidError,
   AccountNotFoundError,
@@ -74,6 +74,10 @@ export class VerifyAccountTokenService {
         ),
       )
       .finish(({ token }) => token.getToken());
+  }
+
+  async revoke(accountID: AccountID): Promise<Result.Result<Error, void>> {
+    return await this.#repository.delete(accountID);
   }
 
   async verify(

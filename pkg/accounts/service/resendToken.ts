@@ -47,13 +47,13 @@ export class ResendVerifyTokenService {
         this.#verifyAccountTokenService.generate(account.getName()),
       )
       .runWith(({ account, token }) =>
-        this.#notificationModule
-          .sendEmailNotification({
+        monad.map(() => [])(
+          this.#notificationModule.sendEmailNotification({
             to: account.getMail(),
             subject: 'Verify your email address',
             body: `Please verify your email address using the following token: ${token}`,
-          })
-          .then(() => Result.ok([])),
+          }),
+        ),
       )
       .finish(() => undefined);
 

@@ -47,8 +47,16 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     recipientID: AccountID,
     filter: NotificationFilter,
   ): Promise<Result.Result<Error, Notification[]>> {
+    const cursorID = Option.isSome(filter.cursor)
+      ? Option.unwrap(filter.cursor).id
+      : undefined;
+    // NOTE: The cursor notification stays to mark the position, even if it has been read.
     const res = [...this.#data.values()].filter(
-      (notification) => notification.getRecipientID() === recipientID,
+      (notification) =>
+        notification.getRecipientID() === recipientID &&
+        (filter.includeRead ||
+          !notification.getIsRead() ||
+          notification.getID() === cursorID),
     );
 
     res.sort((a, b) => b.getCreatedAt().getTime() - a.getCreatedAt().getTime());
