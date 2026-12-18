@@ -1,6 +1,7 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { ID } from '../../internal/id/type.ts';
+import { NotificationAlreadyReadError } from './errors.ts';
 
 export type NotificationID = ID<NotificationBase>;
 export type NotificationType =
@@ -149,7 +150,11 @@ export class NotificationBase {
 
   markAsRead(date: Date): Result.Result<Error, void> {
     if (Option.isSome(this.#readAt)) {
-      return Result.err(new Error('Notification already read'));
+      return Result.err(
+        new NotificationAlreadyReadError('Notification already read', {
+          cause: null,
+        }),
+      );
     }
     this.#readAt = Option.some(date);
     return Result.ok(undefined);

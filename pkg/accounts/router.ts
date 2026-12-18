@@ -131,6 +131,7 @@ export const UpdateAccountRoute = createRoute({
       },
     },
     404: errorResponse('Not Found', AccountNotFound, 'account not found'),
+    409: errorResponse('Conflict', EMailInUse),
     500: internalErrorResponse(accountInternalErrorSchema),
   },
 });

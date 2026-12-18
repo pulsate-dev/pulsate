@@ -59,7 +59,13 @@ export const GetNotificationsQuerySchema = z.object({
     description:
       'Return notes after this notification ID. Specified notification is not included.',
   }),
-  include_read: z.coerce.boolean().default(false).optional(),
+  // NOTE: z.stringbool() is case-insensitive; "true", "1", "yes", "on", "y" and
+  // "enabled" are true, "false", "0", "no", "off", "n" and "disabled" are false.
+  include_read: z
+    .stringbool()
+    .default(false)
+    .optional()
+    .openapi({ type: 'boolean' }),
 });
 
 export const NotificationIDParamsSchema = z.object({

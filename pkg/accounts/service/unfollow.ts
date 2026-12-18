@@ -7,7 +7,10 @@ import {
 import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID, AccountName } from '../model/account.ts';
-import { AccountNotFoundError } from '../model/errors.ts';
+import {
+  AccountNotFollowingError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
 import {
   type AccountFollowRepository,
   type AccountRepository,
@@ -78,7 +81,7 @@ export class UnfollowService {
         return follow
           ? Result.ok(follow)
           : Result.err(
-              new AccountNotFoundError('follow not found', {
+              new AccountNotFollowingError('not following', {
                 cause: null,
               }),
             );

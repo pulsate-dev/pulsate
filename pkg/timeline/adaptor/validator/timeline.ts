@@ -73,7 +73,7 @@ export const CreateListRequestSchema = z
       example: 'Pulsate developers',
       description: 'List title (1-100 characters)',
     }),
-    public: z.coerce.boolean().default(false).openapi({
+    public: z.boolean().default(false).openapi({
       type: 'boolean',
       example: false,
       description: 'If true, list is public',
@@ -213,11 +213,13 @@ export const GetConversationsResponseSchema = z
 */
 export const TimelineFilterQuerySchema = z
   .object({
-    has_attachment: z.coerce.boolean().optional().default(false).openapi({
+    // NOTE: z.stringbool() is case-insensitive; "true", "1", "yes", "on", "y" and
+    // "enabled" are true, "false", "0", "no", "off", "n" and "disabled" are false.
+    has_attachment: z.stringbool().optional().default(false).openapi({
       type: 'boolean',
       description: 'If true, only return notes with attachment',
     }),
-    no_nsfw: z.coerce.boolean().optional().default(false).openapi({
+    no_nsfw: z.stringbool().optional().default(false).openapi({
       type: 'boolean',
       description: 'If true, only return notes without sensitive content',
     }),

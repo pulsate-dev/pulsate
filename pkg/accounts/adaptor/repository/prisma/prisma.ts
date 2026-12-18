@@ -15,6 +15,7 @@ import {
 } from '../../../model/account.ts';
 import {
   AccountInternalError,
+  AccountMailAddressAlreadyInUseError,
   AccountNotFoundError,
 } from '../../../model/errors.ts';
 import { AccountFollow } from '../../../model/follow.ts';
@@ -115,6 +116,18 @@ export class PrismaAccountRepository implements AccountRepository {
         data: this.toPrismaArgs(account),
       });
     } catch (e) {
+      // NOTE: A name never changes, so only the mail address can conflict here.
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        return Result.err(
+          new AccountMailAddressAlreadyInUseError(
+            'mail address is already in use',
+            { cause: e },
+          ),
+        );
+      }
       return Result.err(parsePrismaError(e));
     }
 

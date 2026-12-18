@@ -6,6 +6,7 @@ import type {
 } from '../../../../adaptors/prisma/client.ts';
 import type { NoteID } from '../../../../notes/model/note.ts';
 import type { ReactionID } from '../../../../notes/model/reaction.ts';
+import { NotificationNotFoundError } from '../../../model/errors.ts';
 import {
   FollowAcceptedNotification,
   FollowedNotification,
@@ -160,8 +161,11 @@ export class PrismaNotificationRepository implements NotificationRepository {
     >,
   ): Result.Result<Error, Notification> {
     if (!notification) {
-      // ToDo: Define NotificationNotFoundError
-      return Result.err(new Error('Notification not found'));
+      return Result.err(
+        new NotificationNotFoundError('Notification not found', {
+          cause: null,
+        }),
+      );
     }
     const notificationType =
       NOTIFICATION_TYPE_CODE_MAP[notification.notificationType];

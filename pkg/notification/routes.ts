@@ -60,6 +60,22 @@ export const PostMakeAsReadNotificationRoute = createRoute({
     204: {
       description: 'No content',
     },
+    400: {
+      description: 'Already read',
+      content: {
+        'application/json': {
+          schema: z.object({ error: z.literal('ALREADY_READ') }),
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: z.object({ error: z.literal('NOTIFICATION_NOT_FOUND') }),
+        },
+      },
+    },
     403: {
       description: 'Forbidden',
       content: {

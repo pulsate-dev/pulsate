@@ -1,13 +1,16 @@
 import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../../accounts/model/account.ts';
-import type {
+import {
   Prisma,
-  PrismaClient,
+  type PrismaClient,
 } from '../../../../adaptors/prisma/client.ts';
 import type { prismaClient } from '../../../../adaptors/prisma.ts';
 import { Medium, type MediumID } from '../../../../drive/model/medium.ts';
 import { Bookmark } from '../../../model/bookmark.ts';
-import { NoteNotFoundError } from '../../../model/errors.ts';
+import {
+  NoteAlreadyReactedError,
+  NoteNotFoundError,
+} from '../../../model/errors.ts';
 import { Note, type NoteID, type NoteVisibility } from '../../../model/note.ts';
 import { Reaction, type ReactionID } from '../../../model/reaction.ts';
 import { RenoteStatus } from '../../../model/renoteStatus.ts';
@@ -556,6 +559,15 @@ export class PrismaReactionRepository implements ReactionRepository {
 
       return Result.ok(undefined);
     } catch (e) {
+      // NOTE: An account can react to a note only once, which the database enforces.
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        return Result.err(
+          new NoteAlreadyReactedError('already reacted', { cause: e }),
+        );
+      }
       return Result.err(e as Error);
     }
   }

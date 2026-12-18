@@ -4,7 +4,10 @@ import type { EventPublisher } from '../../internal/event/mod.ts';
 import { MockClock } from '../../internal/id/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
 import { InMemoryAccountFollowRepository } from '../adaptor/repository/dummy/follow.ts';
-import { AccountInsufficientPermissionError } from '../model/errors.ts';
+import {
+  AccountAlreadyFollowingError,
+  AccountInsufficientPermissionError,
+} from '../model/errors.ts';
 import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { FollowService } from './follow.ts';
 
@@ -51,6 +54,23 @@ describe('FollowService', () => {
       expect.objectContaining({ eventName: 'account.follow.requested' }),
       expect.objectContaining({ eventName: 'account.follow.accepted' }),
     ]);
+  });
+
+  it('should not follow an account which is already followed', async () => {
+    const followed = new FollowService(
+      new InMemoryAccountFollowRepository(),
+      accountRepository,
+      mockClock,
+      eventPublisher,
+    );
+    await followed.handle(principalOf(follower), '@testuser@example.com');
+
+    const res = await followed.handle(
+      principalOf(follower),
+      '@testuser@example.com',
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(AccountAlreadyFollowingError);
   });
 
   it.each([

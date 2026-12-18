@@ -5,10 +5,12 @@ import {
 } from '../../internal/router/errorMapping.ts';
 import { timelineModuleLogger } from '../adaptor/logger.ts';
 import {
+  ListMemberAlreadyExistsError,
   ListNotFoundError,
   ListTitleLengthInvalidError,
   ListTooManyMembersError,
   TimelineBlockedByAccountError,
+  TimelineCursorsConflictingError,
   TimelineInsufficientPermissionError,
   TimelineNoMoreNotesError,
 } from '../model/errors.ts';
@@ -17,6 +19,8 @@ const timelineErrorCodes: ErrorCodes = {
   400: {
     TITLE_TOO_LONG: ListTitleLengthInvalidError,
     TOO_MANY_MEMBERS: ListTooManyMembersError,
+    ALREADY_MEMBER: ListMemberAlreadyExistsError,
+    CONFLICTING_CURSORS: TimelineCursorsConflictingError,
   },
   403: {
     YOU_ARE_BLOCKED: TimelineBlockedByAccountError,

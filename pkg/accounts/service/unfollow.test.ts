@@ -5,7 +5,10 @@ import type { EventPublisher } from '../../internal/event/mod.ts';
 import { MockClock } from '../../internal/id/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
 import { InMemoryAccountFollowRepository } from '../adaptor/repository/dummy/follow.ts';
-import { AccountInsufficientPermissionError } from '../model/errors.ts';
+import {
+  AccountInsufficientPermissionError,
+  AccountNotFollowingError,
+} from '../model/errors.ts';
 import {
   generateDummyAccount,
   generateDummyFollow,
@@ -74,5 +77,16 @@ describe('UnfollowService', () => {
     expect(eventPublisher.publishMany).toHaveBeenCalledWith([
       expect.objectContaining({ eventName: 'account.follow.unfollowed' }),
     ]);
+  });
+
+  it('should not unfollow an account which is not followed', async () => {
+    const res = await new UnfollowService(
+      new InMemoryAccountFollowRepository(),
+      accountRepository,
+      new MockClock(new Date('2023-09-11T00:00:00Z')),
+      eventPublisher,
+    ).handle(principalOf(follower), '@testuser@example.com');
+
+    expect(Option.unwrap(res)).toBeInstanceOf(AccountNotFollowingError);
   });
 });

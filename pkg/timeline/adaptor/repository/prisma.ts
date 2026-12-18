@@ -1,5 +1,6 @@
 import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../accounts/model/account.ts';
+import { AccountNotFoundError } from '../../../accounts/model/errors.ts';
 import { Prisma, type PrismaClient } from '../../../adaptors/prisma/client.ts';
 import type { prismaClient } from '../../../adaptors/prisma.ts';
 import {
@@ -13,8 +14,8 @@ import {
 } from '../../../notes/model/note.ts';
 import {
   ListNotFoundError,
+  TimelineCursorsConflictingError,
   TimelineInternalError,
-  TimelineInvalidFilterRangeError,
 } from '../../model/errors.ts';
 import { List, type ListID } from '../../model/list.ts';
 import {
@@ -112,7 +113,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.afterId && filter.beforeId) {
       return Result.err(
-        new TimelineInvalidFilterRangeError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -136,7 +137,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.beforeId && filter.afterId) {
       return Result.err(
-        new TimelineInvalidFilterRangeError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -162,7 +163,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.afterId && filter.beforeId) {
       return Result.err(
-        new TimelineInvalidFilterRangeError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -186,7 +187,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>> {
     if (filter.beforeId && filter.afterId) {
       return Result.err(
-        new TimelineInvalidFilterRangeError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),
@@ -459,6 +460,15 @@ export class PrismaListRepository implements ListRepository {
 
       return Result.ok(undefined);
     } catch (e) {
+      // NOTE: The list has been fetched, so a missing reference is the member.
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2003'
+      ) {
+        return Result.err(
+          new AccountNotFoundError('account not found', { cause: e }),
+        );
+      }
       return Result.err(this.parsePrismaError(e));
     }
   }
@@ -510,7 +520,7 @@ export class PrismaBookmarkTimelineRepository
   ): Promise<Result.Result<Error, NoteID[]>> {
     if (filter.afterId && filter.beforeId) {
       return Result.err(
-        new TimelineInvalidFilterRangeError(
+        new TimelineCursorsConflictingError(
           'beforeID and afterID cannot be specified at the same time',
           { cause: null },
         ),

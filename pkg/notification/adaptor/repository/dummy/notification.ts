@@ -1,5 +1,6 @@
 import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../../accounts/model/account.ts';
+import { NotificationNotFoundError } from '../../../model/errors.ts';
 import type {
   Notification,
   NotificationID,
@@ -33,7 +34,11 @@ export class InMemoryNotificationRepository implements NotificationRepository {
   ): Promise<Result.Result<Error, Notification>> {
     const res = this.#data.get(id);
     if (!res) {
-      return Result.err(new Error('notification not found'));
+      return Result.err(
+        new NotificationNotFoundError('notification not found', {
+          cause: null,
+        }),
+      );
     }
     return Result.ok(res);
   }

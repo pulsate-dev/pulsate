@@ -4,6 +4,7 @@ import type { AccountID } from '../../../accounts/model/account.ts';
 import type { Medium, MediumID } from '../../../drive/model/medium.ts';
 import { Bookmark } from '../../model/bookmark.ts';
 import {
+  NoteAlreadyReactedError,
   NoteNotFoundError,
   NoteNotReactedYetError,
 } from '../../model/errors.ts';
@@ -304,7 +305,9 @@ export class InMemoryReactionRepository implements ReactionRepository {
         }),
       )
     ) {
-      return Result.err(new Error('already reacted'));
+      return Result.err(
+        new NoteAlreadyReactedError('already reacted', { cause: null }),
+      );
     }
 
     this.#reactions.set(reaction.getID(), reaction);
