@@ -162,7 +162,7 @@ The source code is copied into the `pulsate` image instead of being mounted, so 
 
 #### Apply database migrations
 
-The stack does not apply migrations automatically. The `pulsate` container runs in production mode and uses the Prisma repositories, so the schema must exist before you use the API. Start the database and apply the migrations from your host:
+The stack does not apply migrations automatically. Pulsate always uses the Prisma repositories, so the schema must exist before you use the API. Start the database and apply the migrations from your host:
 
 ```sh
 docker compose up -d db
@@ -195,10 +195,14 @@ docker compose down --volumes
 
 To run `pnpm start` on your host while the infrastructure runs in Docker, start only the dependent services. `pnpm start` reads its environment from a `.env` file in the repository root, and the connection defaults point to `localhost`.
 
+PostgreSQL and Valkey are required to start, and the [migrations](#apply-database-migrations) must be applied.
+
 ```sh
-docker compose up -d kv nats
+docker compose up -d db kv
 pnpm start
 ```
+
+To use NATS (EventBus) and mail as well, also start `nats` and set `NODE_ENV=production`.
 
 ## Style Guide
 
