@@ -1,5 +1,5 @@
-name: "Feature request"
-description: "Create a feature request"
+name: "機能リクエスト"
+description: "Pulsate の新機能をリクエストします"
 labels:
   - "T: feature"
 
@@ -7,25 +7,25 @@ body:
   - type: checkboxes
     id: confirmation
     attributes:
-      label: Before requesting
-      description: Before requesting, you have to check follows
+      label: リクエスト前の確認
+      description: リクエストする前に以下の項目を確認してください
       options:
-        - label: Checked [same request](https://github.com/pulsate-dev/pulsate/issues?q=) already has not already been reported
+        - label: "[同じリクエスト](https://github.com/pulsate-dev/pulsate/issues?q=) が既に報告されていないことを確認しました"
           required: true
-        - label: Understand that this request is not certain to be adopted.
+        - label: このリクエストが採用されるとは限らないことを理解しています．
           required: true
   - type: textarea
     attributes:
-      label: Problem
-      description: Please describe the problem you want to solve.
+      label: 課題
+      description: 解決したい課題を記載してください．
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Proposed Solution
-      description: Please describe how you would like to solve this problem.
+      label: 提案する解決策
+      description: この課題をどのように解決したいかを記載してください．
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Other information
+      label: その他の情報

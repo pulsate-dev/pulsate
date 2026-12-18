@@ -1,4 +1,4 @@
-# Contributors
+# コントリビューター一覧
 
 - [Sho Sakuma](https://github.com/m1sk9)
 - [Tatsuto Yamamoto](https://github.com/laminne)
