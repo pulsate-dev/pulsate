@@ -228,7 +228,6 @@ Pulsate 開発のためのスタイルガイドです．
 - 型名は `PascalCase` にします．
   - 型のメンバー名は `camelCase` にします．
 - 名前空間名は `PascalCase` にします．
-
 - ファイル名は `camelCase` にします．
   - 単語が 1 つの場合は `lowercase` を使用します．
 
