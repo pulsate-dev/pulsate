@@ -76,20 +76,18 @@ export class PrismaTimelineRepository implements TimelineRepository {
     FetchHomeTimelineFilter,
     'hasAttachment' | 'noNsfw'
   >): Prisma.NoteWhereInput[] {
-    return [
-      ...(hasAttachment
-        ? [{ noteAttachment: { some: { deletedAt: null } } }]
-        : []),
-      ...(noNsfw
-        ? [
-            {
-              noteAttachment: {
-                none: { deletedAt: null, medium: { nsfw: true } },
-              },
-            },
-          ]
-        : []),
-    ];
+    const inputs: Prisma.NoteWhereInput[] = [];
+    if (hasAttachment) {
+      inputs.push({ noteAttachment: { some: { deletedAt: null } } });
+    }
+    if (noNsfw) {
+      inputs.push({
+        noteAttachment: {
+          none: { deletedAt: null, medium: { nsfw: true } },
+        },
+      });
+    }
+    return inputs;
   }
 
   private deserialize(
