@@ -1,7 +1,32 @@
-import { afterAll, beforeEach } from 'vitest';
+import { afterAll, beforeEach, vi } from 'vitest';
 
 import { prismaClient } from '../../pkg/adaptors/prisma.ts';
 import { valkeyClient } from '../../pkg/adaptors/valkey.ts';
+
+// The app wires its adapters when the modules load, so tests cannot inject them; the external ones are replaced here instead.
+vi.mock('../../pkg/accounts/adaptor/captcha/turnstile.ts', async () => {
+  const { Ether } = await import('@mikuroxina/mini-fn');
+  const { captchaSymbol } = await import('../../pkg/accounts/model/captcha.ts');
+  const { StubCaptchaValidator } = await import('./stubs/captcha.ts');
+  return {
+    TurnstileCaptchaValidator: StubCaptchaValidator,
+    newTurnstileCaptchaValidator: () =>
+      Ether.newEther(captchaSymbol, () => new StubCaptchaValidator()),
+  };
+});
+
+vi.mock('../../pkg/notification/adaptor/email/genericSender.ts', async () => {
+  const { Ether } = await import('@mikuroxina/mini-fn');
+  const { emailSenderSymbol } = await import(
+    '../../pkg/notification/model/emailSender.ts'
+  );
+  const { StubEmailSender } = await import('./stubs/emailSender.ts');
+  return {
+    SmtpEmailSender: StubEmailSender,
+    smtpEmailSender: () =>
+      Ether.newEther(emailSenderSymbol, () => new StubEmailSender()),
+  };
+});
 
 beforeEach(async () => {
   // Read from the catalog instead of hardcoding so that new tables are cleaned without editing this file.
