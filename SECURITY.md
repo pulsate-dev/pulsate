@@ -1,28 +1,29 @@
-# Security Policy
+# セキュリティポリシー
 
-A Guide to Pulsate's Security Policy.
+Pulsate のセキュリティポリシーに関するガイドです．
 
-## Supported Versions
+## サポート対象バージョン
 
-Below is the support status for each version of Pulsate.
+以下に，Pulsate の各バージョンのサポート状況を示します．
 
-| Version | Release | Released | Active Support | Security Support |
-| ------- | ------- | -------- | -------------- | ---------------- |
-| v0      | Antenna | ---      | ---            | ---              |
+| バージョン | リリース | リリース日 | 通常サポート | セキュリティサポート |
+| ---------- | -------- | ---------- | ------------ | -------------------- |
+| v0         | Antenna  | ---        | ---          | ---                  |
 
-## Vulnerability Reporting
+## 脆弱性の報告
 
-If you find a serious security vulnerability in Pulsate, you must follow the proper procedures to report it. **DO NOT** report in Issues.
+Pulsate に重大なセキュリティ脆弱性を見つけた場合は，所定の手順に従って報告してください．**Issue には報告しないでください．**
 
-The reporting procedure is as follows.
+報告手順は次のとおりです．
 
-1. Go to [Security Advisories](https://github.com/pulsate-dev/pulsate/security/advisories).
-2. Click on **New draft security advisory**.
-3. Fill in **Advisory Details**.
-   - See the [GitHub Docs](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/creating-a-repository-security-advisory#creating-a-security-advisory) for more information on what to enter.
-4. Click on **Create draft security advisory**.
+1. [Security Advisories](https://github.com/pulsate-dev/pulsate/security/advisories) にアクセスします．
+2. **New draft security advisory** をクリックします．
+3. **Advisory Details** を入力します．
+   - 入力内容の詳細については [GitHub Docs](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/creating-a-repository-security-advisory#creating-a-security-advisory) を参照してください．
+4. **Create draft security advisory** をクリックします．
 
-The advisory will be reviewed by the maintainer and released to the public.
+アドバイザリはメンテナーによって確認され，公開されます．
 
-> [!WARNING]  
-> **DO NOT PUBLISH EXTERNALLY** until full disclosure of the reported advisory has been made.
+> [!WARNING]
+>
+> 報告されたアドバイザリの全容が公開されるまでは，**外部に公開しないでください**．

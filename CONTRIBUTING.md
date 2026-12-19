@@ -1,83 +1,83 @@
-# Contribute Guide
+# コントリビュートガイド
 
-A guide on how to participate in this project.
+Pulsate プロジェクトへの参加方法を説明するガイドです．
 
 - [Issues](#issues)
 - [Pull Requests](#pull-requests)
-  - [Review](#review)
-- [Commit Message](#commit-message)
-- [Development Environment](#development-environment)
-  - [Installing the tools](#installing-the-tools)
-  - [Install the package](#install-the-package)
-  - [Generate and update Prisma Client](#generate-and-update-prisma-client)
-  - [Start with Docker Compose](#start-with-docker-compose)
-- [Style Guide](#style-guide)
+  - [レビュー](#レビュー)
+- [コミットメッセージ](#コミットメッセージ)
+- [開発環境](#開発環境)
+  - [ツールのインストール](#ツールのインストール)
+  - [パッケージのインストール](#パッケージのインストール)
+  - [Prisma Client の生成と更新](#prisma-client-の生成と更新)
+  - [Docker Compose で起動](#docker-compose-で起動)
+- [スタイルガイド](#スタイルガイド)
   - [TypeScript](#typescript)
-    - [null and undefined](#null-and-undefined)
-    - [any and unknown](#any-and-unknown)
-    - [Quote marks](#quote-marks)
-    - [Arrays](#arrays)
-- [Database Schema Migration](#database-schema-migration)
-  - [Creating a New Migration File](#creating-a-new-migration-file)
-    - [Recommendations for Creating SQL Migration Files](#recommendations-for-creating-sql-migration-files)
-  - [Applying migration](#applying-migration)
-  - [Rolling back a migration](#rolling-back-a-migration)
+    - [null と undefined](#null-と-undefined)
+    - [any と unknown](#any-と-unknown)
+    - [引用符](#引用符)
+    - [配列](#配列)
+- [データベーススキーマのマイグレーション](#データベーススキーマのマイグレーション)
+  - [新しいマイグレーションファイルの作成](#新しいマイグレーションファイルの作成)
+    - [SQL マイグレーションファイル作成の推奨事項](#sql-マイグレーションファイル作成の推奨事項)
+  - [マイグレーションの適用](#マイグレーションの適用)
+  - [マイグレーションのロールバック](#マイグレーションのロールバック)
 
-**Before "Contribution"**:
+**「Contribution」の前に**:
 
-- All Contributors and Maintainers are required to follow the [Code of Conduct](https://github.com/pulsate-dev/.github?tab=coc-ov-file).
-- See [Pulsate Specification](https://spec.pulsate.dev) about the Pulsate's model and design.
+- すべてのコントリビューターおよびメンテナーは [Code of Conduct](https://github.com/pulsate-dev/.github?tab=coc-ov-file) に従う必要があります．
+- Pulsate のモデルと設計については [Pulsate Specification](https://spec.pulsate.dev) を参照してください．
 
 ## Issues
 
-Pulsate accepts the following issues:
+Pulsate では以下の Issue を受け付けています．
 
-- [Bug reports](https://github.com/pulsate-dev/pulsate/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml)
-- [Feature requests](https://github.com/pulsate-dev/pulsate/issues/new?assignees=&labels=feature&projects=&template=feature_request.yml)
+- [バグ報告](https://github.com/pulsate-dev/pulsate/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml)
+- [機能要望](https://github.com/pulsate-dev/pulsate/issues/new?assignees=&labels=feature&projects=&template=feature_request.yml)
 
-These issues can be submitted by filling out the form.
+これらの Issue は，フォームに記入することで投稿できます．
 
-If the issue type you wish to submit is not listed here, you can submit an empty issue [here](https://github.com/pulsate-dev/pulsate/issues/new).
+投稿したい Issue の種類がここに記載されていない場合は，[こちら](https://github.com/pulsate-dev/pulsate/issues/new) から空の Issue を投稿できます．
 
-Please check the following points before submission.
+投稿前に以下の点を確認してください．
 
-- Similar issues have not already been submitted.
-  - Click [here](https://github.com/pulsate-dev/pulsate/issues?q=) to check.
-- (Bug report only) Is it not a security-related bug?
-  - If you are submitting such a bug report, you must submit it in an appropriate manner, **not as an Issue**. Please check our [security policy](./SECURITY.md) for details.
+- 同様の Issue がすでに投稿されていないこと．
+  - [こちら](https://github.com/pulsate-dev/pulsate/issues?q=) で確認できます．
+- (バグ報告のみ)セキュリティに関するバグではないこと．
+  - セキュリティに関するバグ報告を行う場合は，**Issue としてではなく**，適切な方法で報告してください．詳しくは [セキュリティポリシー](./SECURITY.md) を確認してください．
 
 ## Pull Requests
 
-Pulsate welcomes pull request submissions.
+Pulsate では Pull Request の提出を歓迎します．
 
-To submit a pull request to Pulsate, you need to clarify **why this change is needed**, **summary of changes**.
+Pull Request を提出するには，**なぜこの変更が必要か**と**変更内容の概要**を明確にする必要があります．
 
-When you try to submit a pull request, a pre-prepared template will be displayed as a placeholder. Follow the template to describe the pull request you are submitting.
+Pull Request を作成すると，あらかじめ用意されたテンプレートがプレースホルダーとして表示されます．テンプレートに従って，提出する Pull Request の内容を記述してください．
 
-Before submitting a pull request, please check the following points:
+Pull Request を提出する前に，以下の点を確認してください．
 
-- Check to see if the pull request you are submitting is the same as the one you are submitting.
-  - Click [here](https://github.com/pulsate-dev/pulsate/pulls?q=) to check.
-- You are not trying to submit a PR that is still in progress.
-  - If you want to submit a PR in progress, [please submit it as "Draft"](https://docs.github.com/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request).
-- Pull request title conforms to [Conventional Commits](#commit-message)
+- 提出しようとしている Pull Request が，すでに提出されている Pull Request と同じではないこと．
+  - [こちら](https://github.com/pulsate-dev/pulsate/pulls?q=) で確認できます．
+- 作業中の Pull Request を提出しようとしていないこと．
+  - 作業中の Pull Request を提出する場合は，[Draft として提出](https://docs.github.com/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request) してください．
+- Pull Request のタイトルが [Conventional Commits](#コミットメッセージ) に従っていること
 
-After finishing, please run `pnpm format` to format the code. (If you are using VSCode, it will be formatted automatically.)
+作成が完了したら，`pnpm format` を実行してコードを整形してください．(VSCode を使用している場合は自動で整形されます．)
 
-Once it has been reviewed and approved by the Pulsate maintainer, it can be merged.
+Pull Request はメンテナーによるレビューと承認を経たあとでマージできます．
 
-### Review
+### レビュー
 
-During the review, keep the following in mind.
+レビュー中は以下の点を心がけてください．
 
-- Answer questions from the maintainer.
-  - Reply to any questions about changes from the maintainer during the review. This will be helpful during the review.
+- メンテナーからの質問に答えること．
+  - レビュー中に変更内容についてメンテナーから質問があった場合は，回答してください．レビューを円滑に進めるために役立ちます．
 
-## Commit Message
+## コミットメッセージ
 
-Pulsate commit messages must follow [conventional commit](https://www.conventionalcommits.org/ja/v1.0.0/).
+Pulsate のコミットメッセージは [Conventional Commits](https://www.conventionalcommits.org/ja/v1.0.0/) に従う必要があります．
 
-- The commit message should be in the following form.
+- コミットメッセージは以下の形式で記述してください．
 
 ```text
 <type>[optional scope]: <description>
@@ -87,87 +87,88 @@ Pulsate commit messages must follow [conventional commit](https://www.convention
 [optional footer(s)]
 ```
 
-- The `type` must be the correct "type" for the change.
-  - For example, **Add new feature** is `feat`, **Fix bug** is `fix`.
-- If you make any backward-compatibility-breaking changes, you must set `scope` to `!` and add a description of the destructive change to `body`.
-  - Please contact the maintainer via Issue or Discussion once you make such a change. In most cases, such changes are not desired.
+- `type` には変更内容に適した「種類」を指定してください．
+  - 例えば **新機能の追加** は `feat`，**バグ修正** は `fix` です．
+- 後方互換性を損なう変更を行う場合は，`scope` に `!` を設定し，`body` に破壊的変更の内容を記述してください．
+  - このような変更を行う場合は，Issue または Discussion でメンテナーに連絡してください．多くの場合，このような変更は望まれていません．
 
-## Development Environment
+## 開発環境
 
-Pulsate pins its development tools with [mise](https://mise.jdx.dev/). The versions of Node.js and pnpm are declared in the `.tool-versions` file at the repository root, and mise reads that file directly.
+Pulsate は [mise](https://mise.jdx.dev/) で開発ツールのバージョンを固定しています．Node.js と pnpm のバージョンはリポジトリルートの `.tool-versions` ファイルに記載されており，mise がこのファイルを直接読み込みます．
 
-### Installing the tools
+### ツールのインストール
 
-1. Install mise. See [mise installation guide](https://mise.jdx.dev/getting-started.html) for details.
-2. Run `mise install` in the **Pulsate root directory**. This installs the Node.js and pnpm versions listed in `.tool-versions`.
-3. Run `node --version` and `pnpm --version`, and make sure they match `.tool-versions`.
+1. mise をインストールします．詳しくは [mise のインストールガイド](https://mise.jdx.dev/getting-started.html) を参照してください．
+2. **Pulsate のルートディレクトリ**で `mise install` を実行します．これにより，`.tool-versions` に記載された Node.js と pnpm がインストールされます．
+3. `node --version` と `pnpm --version` を実行し，`.tool-versions` のバージョンと一致していることを確認してください．
 
 > [!WARNING]
-> Do not use a Node.js or pnpm installed outside mise (including Corepack). Pulsate's CI and Docker image only use the versions from `.tool-versions`.
+>
+> mise の外でインストールされた Node.js や pnpm(Corepack を含む)は使用しないでください．Pulsate の CI と Docker イメージは `.tool-versions` のバージョンのみを使用します．
 
-### Install the package
+### パッケージのインストール
 
-Pulsate uses [pnpm](https://pnpm.io/ja/) to manage packages. pnpm is provided by mise, so run `mise install` first, then install the package.
+Pulsate はパッケージの管理に [pnpm](https://pnpm.io/ja/) を使用します．pnpm は mise から提供されるため，先に `mise install` を実行してから，パッケージをインストールしてください．
 
 ```sh
 mise install
 pnpm install
 ```
 
-### Generate and update Prisma Client
+### Prisma Client の生成と更新
 
-To generate a Prisma Client from a defined Prisma schema, execute the following command. (Originally defined in the `prepare` script, this is done automatically when updating dependencies.)
+Prisma のスキーマ定義から Prisma Client を生成するには，以下のコマンドを実行します．(`prepare` スクリプトで定義されており，依存関係の更新時に自動で実行されます．)
 
 ```sh
 pnpm build:prisma
 ```
 
-This command will create a Prisma Client in `node_modules/.prisma/client`. You can import the client from here when you want to use it.
+このコマンドは `node_modules/.prisma/client` に Prisma Client を生成します．使用するときは，ここからクライアントをインポートできます．
 
-If you change the model, you can update the Prisma Client by running this command again.
+モデルを変更した場合は，このコマンドを再度実行することで Prisma Client を更新できます．
 
-### Start with Docker Compose
+### Docker Compose で起動
 
-`compose.yaml` in the repository root starts the whole development stack: PostgreSQL, Valkey, NATS JetStream and Pulsate itself. You only need [Docker](https://docs.docker.com/get-started/) with Compose v2 installed.
+リポジトリルートの `compose.yaml` は，PostgreSQL，Valkey，NATS JetStream，Pulsate 本体を含む開発環境全体を起動します．必要なのは Compose v2 がインストールされた [Docker](https://docs.docker.com/get-started/) のみです．
 
 ```sh
 docker compose up --build
 ```
 
-Once the containers are running, the API is served at `http://localhost:3000` and the API reference at `http://localhost:3000/reference`.
+コンテナが起動すると，API は `http://localhost:3000` で，API リファレンスは `http://localhost:3000/reference` で提供されます．
 
 | Service   | Port                       | Description                                                              |
 | --------- | -------------------------- | ------------------------------------------------------------------------ |
-| `pulsate` | 3000                       | Pulsate, built from `Dockerfile` and run with `NODE_ENV=production`      |
+| `pulsate` | 3000                       | `Dockerfile` からビルドされ，`NODE_ENV=production` で実行される Pulsate |
 | `db`      | 5432                       | PostgreSQL 18                                                            |
 | `kv`      | 6379                       | Valkey                                                                   |
-| `nats`    | 4222                       | NATS with JetStream enabled                                              |
-| `mailpit` | 1025 (SMTP), 8025 (Web UI) | Development mail catcher, started only with `--profile dev` (see below)  |
+| `nats`    | 4222                       | JetStream が有効な NATS                                                  |
+| `mailpit` | 1025 (SMTP), 8025 (Web UI) | 開発用のメールキャッチャー．`--profile dev` を指定した場合のみ起動します(下記参照)  |
 
-The source code is copied into the `pulsate` image instead of being mounted, so run `docker compose up --build` again after changing code.
+ソースコードはマウントされるのではなく `pulsate` イメージにコピーされるため，コードを変更した後は `docker compose up --build` を再度実行してください．
 
-#### Apply database migrations
+#### データベースマイグレーションの適用
 
-The stack does not apply migrations automatically. The `pulsate` container runs in production mode and uses the Prisma repositories, so the schema must exist before you use the API. Start the database and apply the migrations from your host:
+この環境はマイグレーションを自動で適用しません．`pulsate` コンテナは本番モードで動作し，Prisma リポジトリを使用するため，API を使用する前にスキーマが存在している必要があります．データベースを起動し，ホストからマイグレーションを適用してください．
 
 ```sh
 docker compose up -d db
 env DATABASE_URL='postgresql://pulsate:pulsate_db_pass@localhost:5432/pulsate?schema=public' pnpm exec prisma migrate deploy
 ```
 
-Run the second command again after you pull changes that add migrations.
+マイグレーションを追加する変更を pull した後は，2 つ目のコマンドを再度実行してください．
 
-#### Use the development mail catcher
+#### 開発用メールキャッチャーの利用
 
-`SMTP_HOST` for the `pulsate` container points to `mailpit`, which is only started with the `dev` profile. Without it, sending mail fails. To start it, run:
+`pulsate` コンテナの `SMTP_HOST` は `mailpit` を指していますが，`mailpit` は `dev` プロファイルを指定した場合のみ起動します．指定しないとメール送信に失敗します．起動するには，以下のコマンドを実行してください．
 
 ```sh
 docker compose --profile dev up --build
 ```
 
-Sent mail can be inspected in the Mailpit Web UI at `http://localhost:8025`.
+送信されたメールは，`http://localhost:8025` の Mailpit Web UI で確認できます．
 
-#### Stop and reset
+#### 停止とリセット
 
 ```sh
 # Stop the containers and keep the data
@@ -177,63 +178,62 @@ docker compose down
 docker compose down --volumes
 ```
 
-#### Run Pulsate outside Docker
+#### Docker の外で Pulsate を実行する
 
-To run `pnpm start` on your host while the infrastructure runs in Docker, start only the dependent services. `pnpm start` reads its environment from a `.env` file in the repository root, and the connection defaults point to `localhost`.
+インフラを Docker で実行したまま，ホスト上で `pnpm start` を実行する場合は，依存するサービスのみを起動してください．`pnpm start` はリポジトリルートの `.env` ファイルから環境変数を読み込み，接続先のデフォルトは `localhost` を指しています．
 
 ```sh
 docker compose up -d kv nats
 pnpm start
 ```
 
-## Style Guide
+## スタイルガイド
 
-A style guide for Pulsate development.
+Pulsate 開発のためのスタイルガイドです．
 
-- These settings are bound by Prettier, ESLint, .editorconfig.
-  - Some editors and IDEs require special plug-ins to be installed.
-  - For more details, click [here](https://editorconfig.org/#download).
+- これらの設定は Biome，.editorconfig によって適用されます．
+  - エディターや IDE によっては，専用のプラグインのインストールが必要な場合があります．
+  - 詳しくは [こちら](https://editorconfig.org/#download) を参照してください．
 
 ---
 
-- All files must have spaces at the end of lines removed.
-  - In the case of Markdown, it is not necessary to remove it because it also means a line break.
-- All files must have a single newline at the end.
-- All files should be opened with `space` intent.
-  - The size of the intent is about `2` characters.
-- Use `lf` for line breaks.
-- Use `utf-8` character encoding.
+- すべてのファイルで，行末の空白を削除してください．
+  - Markdown の場合は，行末の空白が改行を意味するため，削除する必要はありません．
+- すべてのファイルで，末尾に改行を 1 つ入れてください．
+- すべてのファイルで，インデントには `space` を使用してください．
+  - インデントの幅は `2` 文字程度です．
+- 改行コードには `lf` を使用してください．
+- 文字エンコーディングには `utf-8` を使用してください．
 
 ### TypeScript
 
-The basic naming conventions follow the [TypeScript Coding guidelines](https://github.com/microsoft/TypeScript/wiki/Coding-guidelines).
+基本的な命名規則は [TypeScript Coding guidelines](https://github.com/microsoft/TypeScript/wiki/Coding-guidelines) に従います．
 
-Acronyms and contractions of compound words are counted as one word. For example, for `UUUID`, use `Uuid`. For `HTTPS`, use `Https`.
+略語や複合語の短縮形は，1 つの単語として扱います．例えば，`UUUID` の場合は `Uuid` を，`HTTPS` の場合は `Https` を使用します．
 
-In cases where the word is a single character, such as `X_CONTENT`, the `_` is omitted and `XCONTENT` is used.
+1 文字の単語の場合(例: `X_CONTENT`)は，`_` を省略して `XCONTENT` のように書きます．
 
-Also, in situations where `camelCase` should be used, it is counted as a single word. For example, the name of a variable representing an account ID is `accountId`.
+また，`camelCase` を使用する場面では，全体を 1 つの単語として扱います．例えば，アカウント ID を表す変数名は `accountId` です．
 
-- The variable and function name is `camelCase`.
-- The class name is `PascalCase`.
-  - The class member and method name is `camelCase`.
-- The interface name is `PascalCase`.
-  - The interface member name is `camelCase`.
-- The enum name and member is `PascalCase`.
-- The type name is `PascalCase`.
-  - The type member name is `camelCase`.
-- The namespace name is `PascalCase`.
+- 変数名と関数名は `camelCase` にします．
+- クラス名は `PascalCase` にします．
+  - クラスのメンバーとメソッド名は `camelCase` にします．
+- インターフェース名は `PascalCase` にします．
+  - インターフェースのメンバー名は `camelCase` にします．
+- enum の名前とメンバーは `PascalCase` にします．
+- 型名は `PascalCase` にします．
+  - 型のメンバー名は `camelCase` にします．
+- 名前空間名は `PascalCase` にします．
+- ファイル名は `camelCase` にします．
+  - 単語が 1 つの場合は `lowercase` を使用します．
 
-- The file name should be in `camelCase`.
-  - Use `lowercase` for a single word.
+#### null と undefined
 
-#### null and undefined
+Pulsate は `mini-fn` と呼ばれる関数型プログラミングのライブラリを使用しています．
 
-Pulsate uses a functional programming library called `mini-fn`.
+`mini-fn` には直和型 `Option<T>` があるため，型を `T | undefined` にするか `T | null` にするかを考える必要はありません．
 
-`mini-fn` has a direct sum type `Option<T>`, so you don't have to think whether the type should be `T | undefined` or `T | null`.
-
-There is a dedicated function to handle the direct sum type, so you can use `Option` or `Result` instead if you want to handle `null` or `undefined` types.
+直和型を扱うための専用の関数があるため，`null` や `undefined` を扱いたい場合は，代わりに `Option` や `Result` を使用できます．
 
 ```ts
 /* Type Guard. Required for TypeScript to determine the type at code branches. */
@@ -248,7 +248,7 @@ if (Option.isNone(res)) {
 const account = Option.unwrap(res);
 ```
 
-If you need to define a property whose value may not exist. Do not use `null` or `undefined`, but use `?`.
+値が存在しないかもしれないプロパティを定義する場合は，`null` や `undefined` を使わず，`?` を使用してください．
 
 ```ts
 // Good
@@ -263,11 +263,11 @@ interface Foo {
 }
 ```
 
-#### any and unknown
+#### any と unknown
 
-Do not use `any`, use `unknown`.
+`any` は使用せず，`unknown` を使用してください．
 
-If you use an API with typing that returns `any`, immediately make a type assertion to `unknown`.
+`any` を返す型付けされた API を使用する場合は，すぐに `unknown` への型アサーションを行ってください．
 
 ```ts
 // Good
@@ -277,9 +277,9 @@ const foo = 'apple' as unknown
 const foo = 'apple' as any
 ```
 
-#### Quote marks
+#### 引用符
 
-Use single quotes for strings.
+文字列にはシングルクォートを使用してください．
 
 ```ts
 // Good
@@ -289,9 +289,9 @@ const a = 'hoge';
 const a = "hoge";
 ```
 
-#### Arrays
+#### 配列
 
-Use annotations when declaring arrays to ensure readability.
+配列を宣言するときは，読みやすさのために型注釈を付けてください．
 
 ```ts
 // Good
@@ -301,9 +301,9 @@ const a: string[]
 const a: Array<string>
 ```
 
-#### Classes
+#### クラス
 
-Use hard private `#foo` for fields of classes.
+クラスのフィールドには，ハードプライベートの `#foo` を使用してください．
 
 ```ts
 // Good
@@ -317,8 +317,7 @@ class Foo {
 }
 ```
 
-## Database Schema Migration
+## データベーススキーマのマイグレーション
 
-Pulsate uses Prisma to manage the database schema migration.  
-For more information, see the [Prisma documentation](https://www.prisma.io/docs/orm/prisma-migrate/getting-started).
-
+Pulsate はデータベーススキーマのマイグレーションに Prisma を使用しています．  
+詳しくは [Prisma のドキュメント](https://www.prisma.io/docs/orm/prisma-migrate/getting-started) を参照してください．
