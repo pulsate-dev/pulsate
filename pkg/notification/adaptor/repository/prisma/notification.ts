@@ -106,6 +106,22 @@ export class PrismaNotificationRepository implements NotificationRepository {
     return data;
   }
 
+  private serializeReadFilter({
+    includeRead,
+    cursor,
+  }: NotificationFilter): Prisma.NotificationWhereInput {
+    if (includeRead) {
+      return {};
+    }
+    // NOTE: Prisma returns nothing when the cursor row is filtered out, so it stays even if it has been read.
+    return {
+      OR: [
+        { readAt: null },
+        ...(Option.isSome(cursor) ? [{ id: Option.unwrap(cursor).id }] : []),
+      ],
+    };
+  }
+
   private serializeFilter(
     filter: NotificationFilter,
   ): Prisma.NotificationFindManyArgs {
@@ -280,6 +296,7 @@ export class PrismaNotificationRepository implements NotificationRepository {
       const res = await this.#prisma.notification.findMany({
         where: {
           recipientID: recipientID,
+          ...this.serializeReadFilter(filter),
         },
         ...this.serializeFilter(filter),
       });

@@ -5,6 +5,7 @@ import {
   dummyMedium,
   dummyNSFWMedium,
   dummyOtherMedium,
+  generateDummyMedium,
 } from '../../drive/testData/testData.ts';
 import { dummyMediaModuleFacade } from '../../intermodule/media.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
@@ -38,13 +39,12 @@ describe('AccountHeaderService', () => {
     ]);
   });
 
-  const mediaModule = dummyMediaModuleFacade(
-    new InMemoryMediaRepository([
-      dummyMedium,
-      dummyNSFWMedium,
-      dummyOtherMedium,
-    ]),
-  );
+  const mediaRepository = new InMemoryMediaRepository([
+    dummyMedium,
+    dummyNSFWMedium,
+    dummyOtherMedium,
+  ]);
+  const mediaModule = dummyMediaModuleFacade(mediaRepository);
   const service = new AccountHeaderService(
     headerRepository,
     accountRepository,
@@ -67,6 +67,26 @@ describe('AccountHeaderService', () => {
       dummyNSFWMedium.getId(),
     );
     expect(Result.isErr(res)).toBe(true);
+  });
+
+  it('should replace the header image which is already set', async () => {
+    await service.create(principalOf(ownerAccount), owner, dummyMedium.getId());
+    const next = generateDummyMedium({ authorId: owner });
+    await mediaRepository.create(next);
+    headerRepository.reset(
+      [dummyMedium, next],
+      [{ accountID: owner, mediumID: dummyMedium.getId() }],
+    );
+
+    const res = await service.create(
+      principalOf(ownerAccount),
+      owner,
+      next.getId(),
+    );
+
+    expect(Result.isOk(res)).toBe(true);
+    const current = await service.fetchByAccountID(owner);
+    expect(Result.unwrap(current).getId()).toBe(next.getId());
   });
 
   it('should unset account header image', async () => {
