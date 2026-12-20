@@ -25,32 +25,41 @@ export class SmtpEmailSender implements EmailSender {
     subject: string,
     body: string,
   ): Promise<Result.Result<Error, void>> {
-    const message = createMessage({
-      from: this.#smtpConfig.from,
-      to: to,
-      subject: subject,
-      content: {
-        text: body,
-      },
-    });
-
-    const res = await new SmtpTransport({
-      host: this.#smtpConfig.host,
-      port: this.#smtpConfig.port,
-      secure: false,
-      auth: {
-        user: this.#smtpConfig.user,
-        pass: this.#smtpConfig.pass,
-      },
-    }).send(message);
-
-    if (!res.successful) {
-      return Result.err(
-        new Error('Failed to send email', { cause: res.errorMessages }),
+    const { host, port, user, pass, from } = this.#smtpConfig;
+    // NOTE: Server replies can echo the recipient, and errors end up in the logs.
+    const toError = (details: readonly unknown[]) =>
+      Result.err(
+        new Error('Failed to send email', {
+          cause: details.map((v) => String(v).replaceAll(to, '<recipient>')),
+        }),
       );
-    }
 
-    return Result.ok(undefined);
+    try {
+      const message = createMessage({
+        from,
+        to: to,
+        subject: subject,
+        content: {
+          text: body,
+        },
+      });
+
+      const res = await new SmtpTransport({
+        host,
+        port,
+        secure: false,
+        // NOTE: Some servers accept mail without authentication, and offering it to them fails.
+        ...(user === '' ? {} : { auth: { user, pass } }),
+      }).send(message);
+
+      if (!res.successful) {
+        return toError(res.errorMessages);
+      }
+
+      return Result.ok(undefined);
+    } catch (e) {
+      return toError([e]);
+    }
   }
 }
 

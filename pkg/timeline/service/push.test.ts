@@ -64,6 +64,24 @@ describe('PushTimelineService', () => {
     expect(Result.unwrap(res)).toBe(undefined);
   });
 
+  it('pushes to timelines which have no cache yet', async () => {
+    timelineCacheRepository.reset();
+
+    const res = await pushTimelineService.handle(dummyPublicNote);
+
+    expect(Result.isOk(res)).toBe(true);
+    const timelines = [
+      await timelineCacheRepository.getHomeTimeline(
+        dummyNormalAccount1.getID(),
+      ),
+      await timelineCacheRepository.getHomeTimeline(dummyNoteAuthorID),
+      await timelineCacheRepository.getListTimeline(dummyList.getId()),
+    ];
+    for (const timeline of timelines) {
+      expect(Result.unwrap(timeline)).toEqual([dummyPublicNote.getID()]);
+    }
+  });
+
   it('push to author home timeline', async () => {
     const res = await pushTimelineService.handle(dummyPublicNote);
     const homeTimeline =
@@ -118,5 +136,9 @@ describe('PushTimelineService', () => {
     );
     expect(listData.length).toBe(300);
     expect(listData.includes(oldestNote.getID())).toBe(false);
+    const authorHome = Result.unwrap(
+      await timelineCacheRepository.getHomeTimeline(dummyNoteAuthorID),
+    );
+    expect(authorHome.length).toBe(300);
   });
 });

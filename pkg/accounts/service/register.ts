@@ -103,24 +103,48 @@ export class RegisterService {
       .runWith(({ account }) =>
         monad.map(() => [])(this.#inactiveAccountRepository.create(account)),
       )
+      .addMWith('token', ({ account }) =>
+        this.#verifyAccountTokenService.generate(account.getName()),
+      )
+      .runWith(({ account, token }) =>
+        monad.map(() => [])(this.#sendVerifyToken(account, token)),
+      )
       .runWith(({ account }) =>
         monad.map(() => [])(
           this.#eventPublisher.publishMany(account.pullEvents()),
         ),
       )
-      .addMWith('token', ({ account }) =>
-        this.#verifyAccountTokenService.generate(account.getName()),
-      )
-      .runWith(({ token }) =>
-        this.#notificationModule
-          .sendEmailNotification({
-            to: mail,
-            subject: 'Verify your email address',
-            body: `token: ${token}`,
-          })
-          .then(() => Result.ok([])),
-      )
       .finish(({ account }) => account);
+  }
+
+  // NOTE: The account is removed when the mail cannot be sent, so that the same name and mail address can be registered again.
+  async #sendVerifyToken(
+    account: InactiveAccount,
+    token: string,
+  ): Promise<Result.Result<Error, void>> {
+    const sent = await this.#notificationModule.sendEmailNotification({
+      to: account.getMail(),
+      subject: 'Verify your email address',
+      body: `token: ${token}`,
+    });
+    if (Result.isOk(sent)) {
+      return sent;
+    }
+
+    // NOTE: The token refers to the account, so it has to go first.
+    const revoked = await this.#verifyAccountTokenService.revoke(
+      account.getID(),
+    );
+    if (Result.isErr(revoked)) {
+      return revoked;
+    }
+    const deleted = await this.#inactiveAccountRepository.delete(
+      account.getID(),
+    );
+    if (Result.isErr(deleted)) {
+      return deleted;
+    }
+    return sent;
   }
 
   // A name and a mail address are shared by verified and unverified accounts.

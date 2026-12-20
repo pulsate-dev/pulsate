@@ -66,8 +66,45 @@ describe('FetchNotificationService', () => {
     );
   });
 
+  it('leaves out read notifications unless requested', async () => {
+    const [old, read, latest] = [0, 1, 2].map((days) =>
+      FollowedNotification.new({
+        id: generateDummyID<NotificationBase>(addDuration(baseDate, { days })),
+        recipientID: accountA,
+        createdAt: addDuration(baseDate, { days }),
+        actorID: accountB,
+        actorType: 'account',
+        notificationType: 'followed',
+      }),
+    ) as [FollowedNotification, FollowedNotification, FollowedNotification];
+    Result.unwrap(read.markAsRead(baseDate));
+    const fetch = async (includeRead: boolean, after?: NotificationBase) =>
+      Result.unwrap(
+        await new FetchNotificationService(
+          new InMemoryNotificationRepository([old, read, latest]),
+        ).fetchByRecipientID(accountA, {
+          includeRead,
+          limit: Option.none(),
+          cursor: after
+            ? Option.some({ type: 'after', id: after.getID() })
+            : Option.none(),
+        }),
+      ).map((v) => v.getID());
+
+    expect(await fetch(false)).toEqual([latest.getID(), old.getID()]);
+    expect(await fetch(true)).toEqual([
+      latest.getID(),
+      read.getID(),
+      old.getID(),
+    ]);
+    expect(await fetch(false, read as unknown as NotificationBase)).toEqual([
+      latest.getID(),
+    ]);
+  });
+
   it('can fetch multiple notifications', async () => {
     const res = await service.fetchByRecipientID(accountA, {
+      includeRead: false,
       cursor: Option.none(),
       limit: Option.none(),
     });
@@ -78,6 +115,7 @@ describe('FetchNotificationService', () => {
 
   it("cannot fetch another person's notifications", async () => {
     const res = await service.fetchByRecipientID(accountA, {
+      includeRead: false,
       cursor: Option.none(),
       limit: Option.none(),
     });

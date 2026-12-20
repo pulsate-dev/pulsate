@@ -91,7 +91,7 @@ export class ValkeyTimelineCacheRepository
         );
       }
 
-      const fetched = await this.#redisClient.zrange(objectKey, 0, -1);
+      const fetched = await this.#redisClient.zrange(objectKey, 0, -1, 'REV');
       return Result.ok(fetched as NoteID[]);
     } catch (e) {
       return Result.err(
@@ -117,11 +117,7 @@ export class ValkeyTimelineCacheRepository
         );
       }
 
-      const fetched = await this.#redisClient.zrange(
-        this.generateObjectKey(listID, 'list'),
-        0,
-        -1,
-      );
+      const fetched = await this.#redisClient.zrange(objectKey, 0, -1, 'REV');
       return Result.ok(fetched as NoteID[]);
     } catch (e) {
       return Result.err(

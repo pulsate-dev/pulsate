@@ -88,6 +88,7 @@ describe('InMemoryNotificationRepository', () => {
      * ```
      */
     const actual = await repository.findByRecipientID(recipientID, {
+      includeRead: true,
       limit: Option.none(),
       cursor: Option.some({
         type: 'before',
@@ -113,6 +114,7 @@ describe('InMemoryNotificationRepository', () => {
      * ```
      */
     const actual = await repository.findByRecipientID(recipientID, {
+      includeRead: true,
       limit: Option.none(),
       cursor: Option.some({
         type: 'after',
@@ -131,6 +133,7 @@ describe('InMemoryNotificationRepository', () => {
     // if limit not set, returns 5 notifications
     // NOTE: If the number of all notifications is less than the limit, return all notifications
     const limitNotSet = await repository.findByRecipientID(recipientID, {
+      includeRead: true,
       limit: Option.none(),
       cursor: Option.none(),
     });
@@ -145,6 +148,7 @@ describe('InMemoryNotificationRepository', () => {
 
     // if limit set 2, returns 2 notifications
     const limit2 = await repository.findByRecipientID(recipientID, {
+      includeRead: true,
       limit: Option.some(2),
       cursor: Option.none(),
     });

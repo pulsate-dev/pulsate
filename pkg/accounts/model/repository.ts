@@ -85,8 +85,7 @@ export const followRepoSymbol = Ether.newEtherSymbol<AccountFollowRepository>();
 
 export interface AccountAvatarRepository {
   /**
-   * Set an avatar image to account.\
-   * NOTE: This method **WILL NOT** overwrite the existing avatar. (returns error)
+   * Set an avatar image to account, replacing the existing one.
    * @param accountID
    * @param mediumID
    */
@@ -106,8 +105,7 @@ export const accountAvatarRepoSymbol =
 
 export interface AccountHeaderRepository {
   /**
-   * Set a header image to account.\
-   * NOTE: This method **WILL NOT** overwrite the existing header. (returns error)
+   * Set a header image to account, replacing the existing one.
    * @param accountID
    * @param mediumID
    */

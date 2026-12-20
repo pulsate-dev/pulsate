@@ -43,7 +43,6 @@ export interface TimelineRepository {
    * @param noteIDs IDs of the notes to be fetched
    * @param filter Filter for fetching notes
    * @return {@link Note}[] list of home timeline Notes, sorted by CreatedAt descending
-   * ToDo: Add filter (noNSFW/hasAttachment)
    * */
   getHomeTimeline(
     noteIDs: readonly NoteID[],
@@ -85,8 +84,10 @@ export interface TimelineNotesCacheRepository {
     notes: readonly Note[],
   ): Promise<Result.Result<Error, void>>;
 
+  /** Returns the cached note IDs, newest first. */
   getListTimeline(listID: ListID): Promise<Result.Result<Error, NoteID[]>>;
 
+  /** Returns the cached note IDs, newest first. */
   getHomeTimeline(
     accountID: AccountID,
   ): Promise<Result.Result<Error, NoteID[]>>;

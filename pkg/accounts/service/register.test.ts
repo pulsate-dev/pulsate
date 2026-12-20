@@ -1,4 +1,4 @@
-import { Result } from '@mikuroxina/mini-fn';
+import { Option, Result } from '@mikuroxina/mini-fn';
 import { afterEach, describe, expect, it, type MockedObject, vi } from 'vitest';
 import { notificationModule } from '../../intermodule/notification.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
@@ -68,6 +68,36 @@ describe('RegisterService', () => {
     expect(account.getMail()).toBe(exampleInput.mail);
     expect(account.getRole()).toBe(exampleInput.role);
     expect(account.isActivated()).toBe(false);
+  });
+
+  it('leaves no account behind when the mail cannot be sent', async () => {
+    const failure = new Error('mail server unavailable');
+    vi.spyOn(verifyRepository, 'create');
+    vi.spyOn(notificationModule, 'sendEmailNotification').mockResolvedValueOnce(
+      Result.err(failure),
+    );
+
+    const res = await registerService.handle(
+      exampleInput.name,
+      exampleInput.mail,
+      exampleInput.passphrase,
+      exampleInput.role,
+    );
+
+    expect(Result.unwrapErr(res)).toBe(failure);
+    const [accountID] = vi.mocked(verifyRepository.create).mock.calls[0] ?? [];
+    if (!accountID) throw new Error('no token was created');
+    expect(Option.isNone(await verifyRepository.findByID(accountID))).toBe(
+      true,
+    );
+    expect(
+      Option.isNone(
+        await inactiveAccountRepository.findByName(exampleInput.name),
+      ),
+    ).toBe(true);
+    expect(eventPublisher.publishMany).not.toHaveBeenCalledWith([
+      expect.objectContaining({ eventName: 'account.registered' }),
+    ]);
   });
 
   it('publishes account.registered event', async () => {
