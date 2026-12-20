@@ -3,8 +3,11 @@ import { Ether, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { AccountModuleFacade } from '../../intermodule/account.ts';
 import { NoteVisibilityInvalidError } from '../../notes/model/errors.ts';
-import type { Note } from '../../notes/model/note.ts';
-import { TimelineInternalError } from '../model/errors.ts';
+import type { Note, NoteID } from '../../notes/model/note.ts';
+import {
+  TimelineCacheNotFoundError,
+  TimelineInternalError,
+} from '../model/errors.ts';
 import type { ListID } from '../model/list.ts';
 import {
   type TimelineNotesCacheRepository,
@@ -37,6 +40,15 @@ export class PushTimelineService {
     this.#TIMELINE_CACHE_LIMIT = TIMELINE_CACHE_LIMIT;
   }
 
+  // NOTE: There is no cache until the first note is pushed to it, so a missing one has nothing to trim.
+  #ignoreMissingCache(
+    failure: Result.Result<Error, NoteID[]> & Result.Err<Error>,
+  ): Result.Result<Error, void> {
+    return Result.unwrapErr(failure) instanceof TimelineCacheNotFoundError
+      ? Result.ok(undefined)
+      : failure;
+  }
+
   /**
    * @description Check the number of cached timelines and delete old ones if the limit is reached
    * @private
@@ -51,7 +63,7 @@ export class PushTimelineService {
           timelineID as AccountID,
         );
       if (Result.isErr(timelineRes)) {
-        return timelineRes;
+        return this.#ignoreMissingCache(timelineRes);
       }
       const timeline = Result.unwrap(timelineRes);
       if (timeline.length >= this.#TIMELINE_CACHE_LIMIT) {
@@ -70,7 +82,7 @@ export class PushTimelineService {
           timelineID as ListID,
         );
       if (Result.isErr(timelineRes)) {
-        return timelineRes;
+        return this.#ignoreMissingCache(timelineRes);
       }
       const timeline = Result.unwrap(timelineRes);
       if (timeline.length >= this.#TIMELINE_CACHE_LIMIT) {
@@ -111,28 +123,25 @@ export class PushTimelineService {
     if (Result.isErr(followers)) {
       return followers;
     }
-    const unwrappedFollowers = Result.unwrap(followers);
+    // NOTE: The author also sees the note in their own home timeline.
+    const recipientIDs = [
+      ...Result.unwrap(followers).map((v) => v.id),
+      note.getAuthorID(),
+    ];
 
-    for (const v of unwrappedFollowers) {
-      const checkRes = await this.timelineLimitCheck('home', v.id);
+    for (const id of recipientIDs) {
+      const checkRes = await this.timelineLimitCheck('home', id);
       if (Result.isErr(checkRes)) {
         return checkRes;
       }
     }
 
     // ToDo: bulk insert
-    const res = await Promise.all([
-      ...unwrappedFollowers.map((v) => {
-        return this.#timelineNotesCacheRepository.addNotesToHomeTimeline(v.id, [
-          note,
-        ]);
-      }),
-      // NOTE: add note to author's home timeline
-      this.#timelineNotesCacheRepository.addNotesToHomeTimeline(
-        note.getAuthorID(),
-        [note],
+    const res = await Promise.all(
+      recipientIDs.map((id) =>
+        this.#timelineNotesCacheRepository.addNotesToHomeTimeline(id, [note]),
       ),
-    ]);
+    );
     return res.find(Result.isErr) ?? Result.ok(undefined);
   }
 

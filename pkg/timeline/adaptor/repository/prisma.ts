@@ -70,6 +70,27 @@ export class PrismaTimelineRepository implements TimelineRepository {
     };
   }
 
+  private buildAttachmentFilter({
+    hasAttachment,
+    noNsfw,
+  }: Pick<
+    FetchHomeTimelineFilter,
+    'hasAttachment' | 'noNsfw'
+  >): Prisma.NoteWhereInput[] {
+    const inputs: Prisma.NoteWhereInput[] = [];
+    if (hasAttachment) {
+      inputs.push({ noteAttachment: { some: { deletedAt: null } } });
+    }
+    if (noNsfw) {
+      inputs.push({
+        noteAttachment: {
+          none: { deletedAt: null, medium: { nsfw: true } },
+        },
+      });
+    }
+    return inputs;
+  }
+
   private deserialize(
     data: Awaited<ReturnType<PrismaClient['note']['findMany']> & {}>,
   ): Note[] {
@@ -124,6 +145,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
       where: {
         authorId: accountId,
         deletedAt: null,
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
@@ -144,13 +166,13 @@ export class PrismaTimelineRepository implements TimelineRepository {
       );
     }
 
-    // ToDo: filter hasAttachment, noNSFW
     const homeNotes = await this.#prisma.note.findMany({
       where: {
         id: {
           in: noteIDs as NoteID[],
         },
         deletedAt: null,
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
@@ -174,6 +196,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
       where: {
         visibility: 0, // NOTE: PUBLIC
         deletedAt: null,
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
@@ -201,24 +224,7 @@ export class PrismaTimelineRepository implements TimelineRepository {
           in: noteIDs as NoteID[],
         },
         deletedAt: null,
-        ...(filter.hasAttachment
-          ? {
-              attachmentFiles: {
-                some: {},
-              },
-            }
-          : {}),
-        ...(filter.noNsfw
-          ? {
-              noteAttachment: {
-                every: {
-                  medium: {
-                    nsfw: false,
-                  },
-                },
-              },
-            }
-          : {}),
+        AND: this.buildAttachmentFilter(filter),
       },
       ...this.buildCursorFilter(filter),
     });
@@ -380,8 +386,9 @@ export class PrismaListRepository implements ListRepository {
         where: {
           deletedAt: null,
           listMember: {
-            every: {
+            some: {
               memberId: accountID,
+              deletedAt: null,
             },
           },
         },
