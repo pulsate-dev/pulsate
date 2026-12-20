@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  createAccount,
+  errorOf,
+  getAccount,
+  login,
+  request,
+  summarize,
+} from './helpers.ts';
+
+const publicFields = [
+  'id',
+  'name',
+  'nickname',
+  'bio',
+  'avatar',
+  'header',
+  'followed_count',
+  'following_count',
+  'note_count',
+];
+
+describe('GET /v0/accounts/:identifier (schema)', () => {
+  it('returns only the public fields to an anonymous request', async () => {
+    const account = await createAccount('alice');
+
+    const body = await getAccount(account.id);
+
+    expect(Object.keys(body).sort()).toStrictEqual([...publicFields].sort());
+    expect(body).toMatchObject({
+      followed_count: 0,
+      following_count: 0,
+      note_count: 0,
+    });
+  });
+
+  it('hides the privileged fields from another account', async () => {
+    const account = await createAccount('alice');
+    const other = await createAccount('bob');
+
+    const body = await getAccount(account.id, other.token);
+
+    expect(Object.keys(body).sort()).toStrictEqual([...publicFields].sort());
+  });
+
+  it('returns 404 for an unknown ID', async () => {
+    const res = await request('GET', '/v0/accounts/100000000000000000');
+
+    expect(await summarize(res)).toStrictEqual(
+      errorOf(404, 'ACCOUNT_NOT_FOUND'),
+    );
+  });
+});
+
+describe('PATCH /v0/accounts/:name', () => {
+  const patch = async (
+    name: string,
+    token: string,
+    body: Record<string, unknown>,
+  ) => request('PATCH', `/v0/accounts/${name}`, { body, token });
+
+  it('updates nickname and bio', async () => {
+    const account = await createAccount('alice');
+
+    const res = await patch('alice', account.token, {
+      nickname: 'Alice',
+      bio: 'hello',
+    });
+
+    const updated = { nickname: 'Alice', bio: 'hello' };
+    expect(await summarize(res)).toStrictEqual({
+      status: 200,
+      body: {
+        id: account.id,
+        name: 'alice',
+        email: account.email,
+        ...updated,
+      },
+    });
+    expect(await getAccount(account.id)).toMatchObject(updated);
+  });
+
+  it('returns 202 when the email is updated', async () => {
+    const account = await createAccount('alice');
+
+    const res = await patch('alice', account.token, {
+      email: 'new@example.com',
+      bio: '',
+    });
+
+    expect(res.status).toBe(202);
+  });
+
+  it('replaces the passphrase', async () => {
+    const account = await createAccount('alice');
+
+    const res = await patch('alice', account.token, {
+      passphrase: 'New-Correct-Horse-Battery-9',
+      bio: '',
+    });
+
+    expect(res.status).toBe(200);
+    expect(
+      (await login(account.email, 'New-Correct-Horse-Battery-9')).status,
+    ).toBe(200);
+    expect((await login(account.email)).status).toBe(400);
+  });
+
+  it('returns 404 for an unknown account', async () => {
+    const account = await createAccount('alice');
+
+    const res = await patch('nobody', account.token, { bio: '' });
+
+    expect(await summarize(res)).toStrictEqual(
+      errorOf(404, 'ACCOUNT_NOT_FOUND'),
+    );
+  });
+
+  it('does not update another account', async () => {
+    const account = await createAccount('alice');
+    const other = await createAccount('bob');
+
+    const res = await patch('alice', other.token, {
+      nickname: 'Mallory',
+      bio: 'hijacked',
+    });
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBeLessThan(500);
+    expect(await getAccount(account.id)).toMatchObject({
+      nickname: '',
+      bio: '',
+    });
+  });
+});
