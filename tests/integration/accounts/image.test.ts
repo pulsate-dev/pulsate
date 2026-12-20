@@ -39,6 +39,17 @@ describe.each(['avatar', 'header'] as const)('%s', (kind) => {
     expect((await getAccount(alice.id))[kind]).toBe(before);
   });
 
+  it('keeps the image when the same medium is set twice', async () => {
+    const medium = await createMedium(alice.id);
+    await set('alice', medium.id, alice.token);
+    const afterFirst = (await getAccount(alice.id))[kind];
+
+    const res = await set('alice', medium.id, alice.token);
+
+    expect(await summarize(res)).toStrictEqual({ status: 204, body: '' });
+    expect((await getAccount(alice.id))[kind]).toBe(afterFirst);
+  });
+
   it('returns 403 when setting on another account', async () => {
     const medium = await createMedium(bob.id);
 
