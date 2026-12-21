@@ -112,6 +112,8 @@ describe('Account', () => {
 
     it.each([
       { title: 'too long', passphrase: 'ab'.repeat(257) },
+      { title: 'too long in UTF-16 code units', passphrase: 'a'.repeat(1025) },
+      { title: 'huge', passphrase: 'ab'.repeat(1_000_000) },
       { title: 'a space', passphrase: 'pass word' },
       { title: 'a tab', passphrase: 'pass\tword' },
       { title: 'a full-width space', passphrase: 'pass\u3000word' },

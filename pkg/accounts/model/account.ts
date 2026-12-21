@@ -605,6 +605,14 @@ export class Account {
     | AccountPassphraseRequirementsNotMetError,
     void
   > {
+    // Checked before any scan or allocation so that an oversized input is rejected cheaply.
+    // A code point is at most 2 UTF-16 code units, so a longer string can never fit in the limit.
+    if (passphrase.length > PASSPHRASE_MAX_LENGTH * 2) {
+      return Result.err(
+        new AccountPassphraseInvalidSequenceError('passphrase is too long'),
+      );
+    }
+
     if (
       !passphrase.isWellFormed() ||
       passphraseForbiddenChars.test(passphrase)
