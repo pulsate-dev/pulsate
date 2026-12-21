@@ -12,12 +12,13 @@ import {
   UnSilenceAccountRoute,
 } from '../router.ts';
 import { toAccountErrorResponse } from './errors.ts';
+import { accountValidationHook } from './validation.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 
 export const followHandlers = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
-}>();
+}>({ defaultHook: accountValidationHook });
 
 followHandlers[SilenceAccountRoute.method](
   SilenceAccountRoute.path,

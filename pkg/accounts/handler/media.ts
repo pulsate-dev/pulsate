@@ -12,12 +12,13 @@ import {
   UnsetAccountHeaderRoute,
 } from '../router.ts';
 import { toAccountErrorResponse } from './errors.ts';
+import { accountValidationHook } from './validation.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 
 export const mediaHandlers = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
-}>();
+}>({ defaultHook: accountValidationHook });
 
 mediaHandlers[SetAccountAvatarRoute.method](
   SetAccountAvatarRoute.path,

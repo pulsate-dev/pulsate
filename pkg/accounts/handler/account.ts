@@ -20,6 +20,7 @@ import {
   VerifyEmailRoute,
 } from '../router.ts';
 import { toAccountErrorResponse } from './errors.ts';
+import { accountValidationHook } from './validation.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 const CaptchaMiddleware = Ether.runEther(
@@ -30,7 +31,7 @@ const CaptchaMiddleware = Ether.runEther(
 
 export const accountHandlers = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
-}>();
+}>({ defaultHook: accountValidationHook });
 
 accountHandlers[CreateAccountRoute.method](
   CreateAccountRoute.path,

@@ -9,12 +9,13 @@ import type { AccountID } from '../model/account.ts';
 import type { SessionID } from '../model/session.ts';
 import { RevokeAllSessionsRoute, RevokeSessionRoute } from '../router.ts';
 import { toAccountErrorResponse } from './errors.ts';
+import { accountValidationHook } from './validation.ts';
 
 const AuthMiddleware = new AuthenticateMiddlewareService();
 
 export const sessionHandlers = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
-}>();
+}>({ defaultHook: accountValidationHook });
 
 sessionHandlers[RevokeSessionRoute.method](
   RevokeSessionRoute.path,

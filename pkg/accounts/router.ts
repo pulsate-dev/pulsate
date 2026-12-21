@@ -73,7 +73,13 @@ export const CreateAccountRoute = createRoute({
         'application/json': {
           schema: z.object({
             error: z
-              .union([InvalidAccountName, TooLongAccountName, YouAreBot])
+              .union([
+                InvalidAccountName,
+                TooLongAccountName,
+                InvalidSequence,
+                VulnerablePassphrase,
+                YouAreBot,
+              ])
               .openapi({
                 example: 'INVALID_ACCOUNT_NAME',
                 description: 'Error codes',

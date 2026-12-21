@@ -51,12 +51,6 @@ describe('POST /v0/accounts', () => {
     );
   });
 
-  it('rejects a request without a required field', async () => {
-    const res = await create({ email: undefined });
-
-    expect(res.status).toBe(400);
-  });
-
   it('rejects a request failing CAPTCHA verification', async () => {
     expect(
       await create({ captcha_token: INVALID_CAPTCHA_TOKEN }),

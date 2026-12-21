@@ -7,10 +7,11 @@ import { AccountNotFoundError } from '../model/errors.ts';
 import { AccountSessionInvalidError } from '../model/session.errors.ts';
 import { LoginRoute, RefreshRoute } from '../router.ts';
 import { toAccountErrorResponse } from './errors.ts';
+import { accountValidationHook } from './validation.ts';
 
 export const authHandlers = new OpenAPIHono<{
   Variables: AuthMiddlewareVariable;
-}>();
+}>({ defaultHook: accountValidationHook });
 
 authHandlers.openapi(LoginRoute, async (c) => {
   const res = await controller.login(c.req.valid('json'));
