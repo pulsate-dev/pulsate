@@ -169,9 +169,9 @@ export const GetListMemberResponseSchema = z
           example: 'John Doe',
           description: 'Assignee nickname',
         }),
-        avatar: z.string().url().openapi({
+        avatar: z.string().url().or(z.literal('')).openapi({
           example: 'https://example.com/avatar.png',
-          description: 'avatar URL',
+          description: 'avatar URL (empty string if not set)',
         }),
       }),
     ),
@@ -194,9 +194,9 @@ export const GetConversationsResponseSchema = z
           example: 'John Doe',
           description: 'Assignee nickname',
         }),
-        avatar: z.string().url().openapi({
+        avatar: z.string().url().or(z.literal('')).openapi({
           example: 'https://example.com/avatar.png',
-          description: 'avatar URL',
+          description: 'avatar URL (empty string if not set)',
         }),
       }),
       updatedAt: z.string().datetime().openapi({

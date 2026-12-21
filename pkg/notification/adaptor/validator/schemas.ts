@@ -5,7 +5,7 @@ export const notificationActorSchema = z.object({
   id: z.string(),
   name: z.string(),
   nickname: z.string(),
-  avatar: z.string().url(),
+  avatar: z.string().url().or(z.literal('')),
 });
 
 export const notificationBaseSchema = z.object({

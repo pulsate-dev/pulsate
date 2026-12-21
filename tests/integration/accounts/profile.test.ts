@@ -35,6 +35,15 @@ describe('GET /v0/accounts/:identifier (schema)', () => {
     });
   });
 
+  it('returns empty strings for the avatar and header that are not set', async () => {
+    const account = await createAccount('alice');
+
+    expect(await getAccount(account.id)).toMatchObject({
+      avatar: '',
+      header: '',
+    });
+  });
+
   it('hides the privileged fields from another account', async () => {
     const account = await createAccount('alice');
     const other = await createAccount('bob');
