@@ -73,6 +73,7 @@ export const noteEventHandlerInstance = new NoteEventHandler({
 export const controller = new TimelineController({
   accountTimelineService: Ether.runEther(
     Cat.cat(accountTimeline)
+      .feed(Ether.compose(accountModuleEther))
       .feed(Ether.compose(noteVisibilityService))
       .feed(Ether.compose(timelineRepository)).value,
   ),

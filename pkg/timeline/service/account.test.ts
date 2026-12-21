@@ -1,7 +1,8 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Account } from '../../accounts/model/account.ts';
+import { AccountNotFoundError } from '../../accounts/model/errors.ts';
 import { generateDummyAccount } from '../../accounts/testData/testData.ts';
 import type { PartialAccount } from '../../intermodule/account.ts';
 import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
@@ -58,8 +59,15 @@ describe('AccountTimelineService', () => {
     dummyDirectNote,
   ]);
   const accountTimelineService = new AccountTimelineService({
+    accountModule: dummyAccountModuleFacade,
     noteVisibilityService,
     timelineRepository,
+  });
+
+  beforeEach(() => {
+    vi.spyOn(dummyAccountModuleFacade, 'fetchAccount').mockImplementation(
+      async () => Result.ok(author),
+    );
   });
 
   it('if following', async () => {
@@ -103,5 +111,24 @@ describe('AccountTimelineService', () => {
     expect(
       unwrapped.map((v) => v.getVisibility() === 'FOLLOWERS').includes(true),
     ).toBe(false);
+  });
+
+  it('if the target account does not exist', async () => {
+    vi.spyOn(dummyAccountModuleFacade, 'fetchAccount').mockImplementation(
+      async () =>
+        Result.err(
+          new AccountNotFoundError('account not found', { cause: null }),
+        ),
+    );
+    const res = await accountTimelineService.handle(
+      generateDummyID<Account>(),
+      {
+        id: dummyAccount1.getID(),
+        hasAttachment: false,
+        noNsfw: false,
+      },
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(AccountNotFoundError);
   });
 });
