@@ -10,7 +10,7 @@ import {
   AccountMailAddressLengthError,
   AccountNickNameLengthError,
   AccountPassphraseRequirementsNotMetError,
-} from './account.errors.ts';
+} from './errors.ts';
 import {
   type AccountEvent,
   accountEventFactory,
@@ -405,6 +405,11 @@ export class Account {
     if (this.#isDeleted()) {
       return Result.err(
         new AccountAlreadyDeletedError('account already deleted'),
+      );
+    }
+    if (this.isFrozen()) {
+      return Result.err(
+        new AccountAlreadyFrozenError('account already frozen'),
       );
     }
 

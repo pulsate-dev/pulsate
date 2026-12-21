@@ -109,10 +109,10 @@ export class AccountNicknameTooLongError extends Error {
  * Account mail address length out of range
  */
 export class AccountMailAddressLengthError extends Error {
-  constructor(message: string, options: { cause: unknown }) {
+  constructor(message: string, options?: { cause?: unknown }) {
     super(message);
     this.name = 'AccountMailAddressLengthError';
-    this.cause = options.cause;
+    this.cause = options?.cause;
   }
 }
 
@@ -142,10 +142,10 @@ export class AccountCaptchaTokenInvalidError extends Error {
  * Account passphrase is too weak
  */
 export class AccountPassphraseRequirementsNotMetError extends Error {
-  constructor(message: string, options: { cause: unknown }) {
+  constructor(message: string, options?: { cause?: unknown }) {
     super(message);
-    this.name = '';
-    this.cause = options.cause;
+    this.name = 'AccountPassphraseRequirementsNotMetError';
+    this.cause = options?.cause;
   }
 }
 
@@ -230,10 +230,10 @@ export class AccountRefreshTokenExpiredError extends Error {
  * Specified account is already frozen
  */
 export class AccountAlreadyFrozenError extends Error {
-  constructor(message: string, options: { cause: unknown }) {
+  constructor(message: string, options?: { cause?: unknown }) {
     super(message);
-    this.name = '';
-    this.cause = options.cause;
+    this.name = 'AccountAlreadyFrozenError';
+    this.cause = options?.cause;
   }
 }
 
@@ -278,5 +278,49 @@ export class AccountNotFollowingError extends Error {
     super(message);
     this.name = 'AccountNotFollowingError';
     this.cause = options.cause;
+  }
+}
+
+/**
+ * Account nickname length is out of range
+ */
+export class AccountNickNameLengthError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message);
+    this.name = 'AccountNickNameLengthError';
+    this.cause = options?.cause;
+  }
+}
+
+/**
+ * Account bio length is out of range
+ */
+export class AccountBioLengthError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message);
+    this.name = 'AccountBioLengthError';
+    this.cause = options?.cause;
+  }
+}
+
+/**
+ * Date is invalid
+ */
+export class AccountDateInvalidError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message);
+    this.name = 'AccountDateInvalidError';
+    this.cause = options?.cause;
+  }
+}
+
+/**
+ * Account is already deleted
+ */
+export class AccountAlreadyDeletedError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message);
+    this.name = 'AccountAlreadyDeletedError';
+    this.cause = options?.cause;
   }
 }

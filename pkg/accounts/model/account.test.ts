@@ -8,6 +8,7 @@ import {
   accountNameSchema,
   type CreateAccountArgs,
 } from './account.ts';
+import { AccountAlreadyFrozenError } from './errors.ts';
 
 const exampleInput = {
   id: generateDummyID<Account>(),
@@ -113,6 +114,17 @@ describe('Account', () => {
     const deleted = newAccount();
     deleted.setDeletedAt(new Date());
     expect(Result.isErr(call(deleted))).toBe(true);
+  });
+});
+
+describe('Account.setFreeze', () => {
+  it('fails with AccountAlreadyFrozenError when the account is already frozen', () => {
+    const account = newAccount();
+    account.setFreeze(account.getID());
+
+    const res = account.setFreeze(account.getID());
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(AccountAlreadyFrozenError);
   });
 });
 
