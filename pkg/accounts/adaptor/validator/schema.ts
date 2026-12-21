@@ -20,10 +20,10 @@ export const CreateAccountRequestSchema = z
         'Characters must be [A-Za-z0-9-.] The first and last characters must be [A-Za-z0-9-.]',
     }),
     email: z.email().openapi({ example: 'foo@example.com' }),
-    passphrase: z.string().min(8).max(512).openapi({
+    passphrase: z.string().openapi({
       example: 'じゃすた・いぐざんぽぅ',
       description:
-        'Passphrase must be a UTF-8 string excluding spaces, tabs, full-width spaces, newlines, and null characters.',
+        'Passphrase must be a UTF-8 string of 8 to 512 code points, excluding spaces, tabs, full-width spaces, newlines, and null characters. Length and characters are checked by the model so that the response carries INVALID_SEQUENCE or VULNERABLE_PASSPHRASE.',
     }),
     captcha_token: z.string().openapi({
       description: 'Captcha token (e.g. reCAPTCHA, Cloudflare Trunstile)',
@@ -58,8 +58,9 @@ export const UpdateAccountRequestSchema = z
       description: 'Email address',
       example: 'john@example.com',
     }),
-    passphrase: z.optional(z.string().min(8).max(512)).openapi({
-      description: 'Passphrase',
+    passphrase: z.optional(z.string()).openapi({
+      description:
+        'Passphrase (8 to 512 code points, no whitespace or control characters)',
       example: 'じゃすた・いぐざんぽぅ',
     }),
     bio: z

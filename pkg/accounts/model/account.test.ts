@@ -8,7 +8,11 @@ import {
   accountNameSchema,
   type CreateAccountArgs,
 } from './account.ts';
-import { AccountAlreadyFrozenError } from './errors.ts';
+import {
+  AccountAlreadyFrozenError,
+  AccountPassphraseInvalidSequenceError,
+  AccountPassphraseRequirementsNotMetError,
+} from './errors.ts';
 
 const exampleInput = {
   id: generateDummyID<Account>(),
@@ -81,17 +85,45 @@ describe('Account', () => {
 
   describe('validatePassphrase', () => {
     it.each([
-      { title: 'length 8', passphrase: 'a'.repeat(8) },
-      { title: 'length 512', passphrase: 'a'.repeat(512) },
+      { title: 'length 8', passphrase: 'abcdefgh' },
+      { title: 'length 512', passphrase: 'ab'.repeat(256) },
+      {
+        title: '8 code points of 2 UTF-16 code units',
+        passphrase: '🍎🍊🍋🍇🍓🍒🍑🥝',
+      },
     ])('succeeds when $title', ({ passphrase }) => {
       expect(Result.isOk(Account.validatePassphrase(passphrase))).toBe(true);
     });
 
     it.each([
-      { title: 'too short', passphrase: 'a'.repeat(7) },
-      { title: 'too long', passphrase: 'a'.repeat(513) },
-    ])('fails when $title', ({ passphrase }) => {
-      expect(Result.isErr(Account.validatePassphrase(passphrase))).toBe(true);
+      { title: 'too short', passphrase: 'abcdefg' },
+      {
+        title: '7 code points of 2 UTF-16 code units',
+        passphrase: '😀😀😀😀😀😀😀',
+      },
+      { title: 'a single repeated character', passphrase: 'a'.repeat(8) },
+    ])('fails as not met when $title', ({ passphrase }) => {
+      const res = Account.validatePassphrase(passphrase);
+
+      expect(Result.unwrapErr(res)).toBeInstanceOf(
+        AccountPassphraseRequirementsNotMetError,
+      );
+    });
+
+    it.each([
+      { title: 'too long', passphrase: 'ab'.repeat(257) },
+      { title: 'a space', passphrase: 'pass word' },
+      { title: 'a tab', passphrase: 'pass\tword' },
+      { title: 'a full-width space', passphrase: 'pass\u3000word' },
+      { title: 'a newline', passphrase: 'pass\nword' },
+      { title: 'a null character', passphrase: 'pass\u0000word' },
+      { title: 'a lone surrogate', passphrase: 'password\ud800' },
+    ])('fails as invalid sequence when $title', ({ passphrase }) => {
+      const res = Account.validatePassphrase(passphrase);
+
+      expect(Result.unwrapErr(res)).toBeInstanceOf(
+        AccountPassphraseInvalidSequenceError,
+      );
     });
   });
 

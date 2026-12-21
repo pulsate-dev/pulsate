@@ -150,6 +150,17 @@ export class AccountPassphraseRequirementsNotMetError extends Error {
 }
 
 /**
+ * Account passphrase contains unusable characters or is out of the allowed length
+ */
+export class AccountPassphraseInvalidSequenceError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message);
+    this.name = 'AccountPassphraseInvalidSequenceError';
+    this.cause = options?.cause;
+  }
+}
+
+/**
  * Failed to log in
  */
 export class AccountAuthenticationFailedError extends Error {

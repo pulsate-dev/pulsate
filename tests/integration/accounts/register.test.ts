@@ -20,6 +20,23 @@ const body = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+// each case is one rule of the passphrase specification; the sequence cases use the characters the schema excludes
+const invalidSequences = [
+  ['a space', 'pass word-1234'],
+  ['a tab', 'pass\tword-1234'],
+  ['a full-width space', 'pass\u3000word-1234'],
+  ['a newline', 'pass\nword-1234'],
+  ['a null character', 'pass\u0000word-1234'],
+  ['a lone surrogate', 'password-\ud800-1234'],
+  ['more than 512 characters', 'a1'.repeat(257)],
+] as const;
+
+const vulnerablePassphrases = [
+  ['fewer than 8 characters', 'abc-123'],
+  ['fewer than 8 characters counted as code points', '😀😀😀😀😀😀😀'],
+  ['a single repeated character', 'aaaaaaaaaaaa'],
+] as const;
+
 const create = async (overrides: Record<string, unknown> = {}) =>
   summarize(await request('POST', '/v0/accounts', { body: body(overrides) }));
 
@@ -49,6 +66,28 @@ describe('POST /v0/accounts', () => {
     expect(await create({ email: 'other@example.com' })).toStrictEqual(
       errorOf(409, 'ACCOUNT_NAME_IN_USE'),
     );
+  });
+
+  it.each(invalidSequences)(
+    'rejects a passphrase containing %s',
+    async (_, passphrase) => {
+      expect(await create({ passphrase })).toStrictEqual(
+        errorOf(400, 'INVALID_SEQUENCE'),
+      );
+    },
+  );
+
+  it.each(vulnerablePassphrases)(
+    'rejects a passphrase with %s',
+    async (_, passphrase) => {
+      expect(await create({ passphrase })).toStrictEqual(
+        errorOf(400, 'VULNERABLE_PASSPHRASE'),
+      );
+    },
+  );
+
+  it('accepts a passphrase of 8 code points', async () => {
+    expect((await create({ passphrase: '🍎🍊🍋🍇🍓🍒🍑🥝' })).status).toBe(200);
   });
 
   it('rejects a request without a required field', async () => {

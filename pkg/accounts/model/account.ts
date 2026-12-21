@@ -9,6 +9,7 @@ import {
   AccountDateInvalidError,
   AccountMailAddressLengthError,
   AccountNickNameLengthError,
+  AccountPassphraseInvalidSequenceError,
   AccountPassphraseRequirementsNotMetError,
 } from './errors.ts';
 import {
@@ -78,10 +79,10 @@ export const mailSchema = v.pipe(
   v.check((s) => s.length >= 7 && s.length <= 319),
 );
 
-const passphraseSchema = v.pipe(
-  v.string(),
-  v.check((s) => s.length >= 8 && s.length <= 512),
-);
+const PASSPHRASE_MIN_LENGTH = 8;
+const PASSPHRASE_MAX_LENGTH = 512;
+// The schema excludes spaces, tabs, full-width spaces, newlines and null characters from passphrases.
+const passphraseForbiddenChars = /[\p{White_Space}\p{Cc}]/u;
 
 const bioSchema = v.pipe(
   v.string(),
@@ -593,10 +594,38 @@ export class Account {
     return account;
   }
 
+  /**
+   * Length is counted in code points (Unicode scalar values), not UTF-16 code units.
+   * Too long is reported as an invalid sequence rather than a weak passphrase, because length is not what makes it weak.
+   */
   static validatePassphrase(
     passphrase: string,
-  ): Result.Result<AccountPassphraseRequirementsNotMetError, void> {
-    if (!v.safeParse(passphraseSchema, passphrase).success) {
+  ): Result.Result<
+    | AccountPassphraseInvalidSequenceError
+    | AccountPassphraseRequirementsNotMetError,
+    void
+  > {
+    if (
+      !passphrase.isWellFormed() ||
+      passphraseForbiddenChars.test(passphrase)
+    ) {
+      return Result.err(
+        new AccountPassphraseInvalidSequenceError(
+          'passphrase contains unusable characters',
+        ),
+      );
+    }
+
+    const codePoints = [...passphrase];
+    if (codePoints.length > PASSPHRASE_MAX_LENGTH) {
+      return Result.err(
+        new AccountPassphraseInvalidSequenceError('passphrase is too long'),
+      );
+    }
+    if (
+      codePoints.length < PASSPHRASE_MIN_LENGTH ||
+      new Set(codePoints).size === 1
+    ) {
       return Result.err(
         new AccountPassphraseRequirementsNotMetError(
           'passphrase requirements not met',
