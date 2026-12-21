@@ -35,6 +35,14 @@ const list = async (id: string, kind: 'following' | 'follower') =>
   summarize(await request('GET', `/v0/accounts/${id}/${kind}`));
 
 describe('POST /v0/accounts/:name/follow', () => {
+  it('follows the account without a response body', async () => {
+    const res = await follow('bob');
+
+    expect(await summarize(res)).toStrictEqual({ status: 204, body: '' });
+    expect(await getAccount(alice.id)).toMatchObject({ following_count: 1 });
+    expect(await getAccount(bob.id)).toMatchObject({ followed_count: 1 });
+  });
+
   it('rejects following twice', async () => {
     await follow('bob');
 

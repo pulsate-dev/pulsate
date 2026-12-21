@@ -62,7 +62,7 @@ followHandlers.openapi(FollowAccountRoute, async (c) => {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
 
-  return c.json({}, 201);
+  return new Response(null, { status: 204 });
 });
 
 followHandlers[UnFollowAccountRoute.method](
