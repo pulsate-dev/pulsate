@@ -1,4 +1,4 @@
-import { Ether, Option, Result } from '@mikuroxina/mini-fn';
+import { Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../../accounts/model/account.ts';
 import { NotificationNotFoundError } from '../../../model/errors.ts';
 import type {
@@ -10,7 +10,6 @@ import {
   NOTIFICATION_MAX_LIMIT,
   type NotificationFilter,
   type NotificationRepository,
-  notificationRepoSymbol,
 } from '../../../model/repository/notification.ts';
 
 export class InMemoryNotificationRepository implements NotificationRepository {
@@ -111,8 +110,3 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     return Result.ok(undefined);
   }
 }
-export const inMemoryNotificationRepo = (data?: Notification[]) =>
-  Ether.newEther(
-    notificationRepoSymbol,
-    () => new InMemoryNotificationRepository(data),
-  );

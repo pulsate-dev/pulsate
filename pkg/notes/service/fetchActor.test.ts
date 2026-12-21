@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Account } from '../../accounts/model/account.ts';
 import { AccountNotFoundError } from '../../accounts/model/errors.ts';
 import { dummyNormalAccount1 } from '../../accounts/testData/testData.ts';
-import { dummyAccountModuleFacade } from '../../intermodule/account.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import { fetchActor } from './fetchActor.ts';
 
