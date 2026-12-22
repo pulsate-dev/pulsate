@@ -108,15 +108,15 @@ describe('EditService', () => {
     it.each([
       {
         title: 'passphrase',
-        passphrase: 'new password',
+        passphrase: 'new-password',
       },
       {
         title: 'when passphrase length 8',
-        passphrase: 'a'.repeat(8),
+        passphrase: 'abcdefgh',
       },
       {
         title: 'when passphrase length 512',
-        passphrase: 'a'.repeat(512),
+        passphrase: 'ab'.repeat(256),
       },
     ])('should be success to update $title', async ({ passphrase }) => {
       //
@@ -143,16 +143,16 @@ describe('EditService', () => {
     it.each([
       {
         title: 'shorter more than 8',
-        passphrase: 'a'.repeat(7),
+        passphrase: 'abcdefg',
       },
       {
         title: 'longer more than 512',
-        passphrase: 'a'.repeat(513),
+        passphrase: 'ab'.repeat(257),
       },
       {
         title: 'account not found',
         name: '@foo@example.com' as const,
-        passphrase: 'new password',
+        passphrase: 'new-password',
       },
     ])(
       'should be failed to update passphrase when $title',
@@ -180,7 +180,7 @@ describe('EditService', () => {
       },
       {
         title: 'when email length 8',
-        email: 'a'.repeat(8),
+        email: 'abcdefgh',
       },
       {
         title: 'when email length 319',
@@ -295,7 +295,7 @@ describe('EditService', () => {
       const passphrase = await editService.editPassphrase(
         principalOf(testNormalAccount),
         account.getName(),
-        'new password',
+        'new-password',
       );
       const email = await editService.editEmail(
         principalOf(testNormalAccount),
@@ -341,7 +341,7 @@ describe('EditService', () => {
       const passphrase = await editService.editPassphrase(
         principalOf(testFrozenAccount),
         testFrozenAccount.getName(),
-        'new password',
+        'new-password',
       );
       const email = await editService.editEmail(
         principalOf(testFrozenAccount),
@@ -373,7 +373,7 @@ describe('EditService', () => {
       const passphrase = await editService.editPassphrase(
         principalOf(testNotAcvivatedAccount),
         testNotAcvivatedAccount.getName(),
-        'new password',
+        'new-password',
       );
       const email = await editService.editEmail(
         principalOf(testNotAcvivatedAccount),

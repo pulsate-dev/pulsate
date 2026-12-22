@@ -59,6 +59,16 @@ describe.each(['freeze', 'silence'] as const)('%s', (kind) => {
   });
 });
 
+describe('freeze twice', () => {
+  it('returns 400 ALREADY_FROZEN for an account already frozen', async () => {
+    await moderate('PUT', 'alice', 'freeze', admin.token);
+
+    const res = await moderate('PUT', 'alice', 'freeze', admin.token);
+
+    expect(await summarize(res)).toStrictEqual(errorOf(400, 'ALREADY_FROZEN'));
+  });
+});
+
 describe('freeze effects', () => {
   it('allows logging in again after unfreezing', async () => {
     await moderate('PUT', 'alice', 'freeze', admin.token);

@@ -107,6 +107,20 @@ describe('PATCH /v0/accounts/:name', () => {
     expect((await login(account.email)).status).toBe(400);
   });
 
+  it.each([
+    ['a space', 'pass word-1234', 'INVALID_SEQUENCE'],
+    ['a null character', 'pass\u0000word-1234', 'INVALID_SEQUENCE'],
+    ['fewer than 8 code points', '😀😀😀😀😀😀😀', 'VULNERABLE_PASSPHRASE'],
+    ['a single repeated character', 'aaaaaaaaaaaa', 'VULNERABLE_PASSPHRASE'],
+  ])('rejects a passphrase with %s', async (_, passphrase, code) => {
+    const account = await createAccount('alice');
+
+    const res = await patch('alice', account.token, { passphrase, bio: '' });
+
+    expect(await summarize(res)).toStrictEqual(errorOf(400, code));
+    expect((await login(account.email)).status).toBe(200);
+  });
+
   it('returns 404 for an unknown account', async () => {
     const account = await createAccount('alice');
 
