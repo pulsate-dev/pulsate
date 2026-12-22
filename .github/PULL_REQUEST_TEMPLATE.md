@@ -1,22 +1,22 @@
 <!--
 
-Pull Request を提出していただきありがとうございます！
+Thanks for submitting a pull request!
 
-- 初めてのコントリビューションの場合は "CONTRIBUTING.md" を読んでください．
+- If this pr is your first contribution, read "CONTRIBUTING.md".:
   https://github.com/pulsate-dev/pulsate/blob/main/CONTRIBUTING.md
-- `pnpm format && pnpm lint` を実行して，コードを整形してください．
-- PR がまだ完成していない場合は，"draft" PR に設定してください．
-  詳しくは次を参照してください: https://docs.github.com/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request
+- Run `pnpm format && pnpm lint` to format your code.
+- If your PR is not finished, set it as "draft" PR.
+  See more: https://docs.github.com/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request
 
-## この PR は何をするものですか？
+## What does this PR do?
 
-この PR の動機と変更内容を説明してください．
-詳しく，明確な理由とともに説明するのが望ましいです．
+Explain the motivation behind this PR and change.
+It is better to explain in detail and have a clear reason.
 
-キーワード "Fixes #issue-number" を使うと，Issue を自動でクローズできます．
+You can use keyword "Fixes #issue-number" to close issue automatically.
 
-## 補足情報
+## Additional information
 
-ほかに伝えたい情報があれば記載してください．
+Please describe any additional information you would like to convey.
 
 -->
