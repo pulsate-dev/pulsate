@@ -19,7 +19,7 @@ export default defineConfig({
         'pkg/**/adaptor/presenter/**',
         'pkg/**/adaptor/validator/**',
       ],
-      reporter: ['text', 'json', 'html', 'lcov'],
+      reporter: ['text', 'html', 'lcov'],
     },
     testTimeout: 2 * 60 * 1000,
     projects: [
