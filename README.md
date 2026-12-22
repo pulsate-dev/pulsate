@@ -71,6 +71,6 @@ Pulsate に関する議論は，公式 Discord で行われています．[こ�
 
 ## ライセンス
 
-Copyright © 2023-2026 Sho Sakuma & Pulsate Project Team ([コントリビューター一覧](./AUTHORS.md))
+Copyright © 2023-2026 Sho Sakuma & Pulsate Project Team ([コントリビューター](./AUTHORS.md))
 
 Pulsate は [**Apache License 2.0**](./LICENSE) のもとで頒布されるオープンソースソフトウェアです．
