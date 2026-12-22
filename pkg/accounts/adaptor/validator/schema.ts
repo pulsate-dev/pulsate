@@ -190,12 +190,12 @@ export const GetAccountResponseSchema = z
           'This is bio hello^~ <:javascript:358409384>',
         ],
       }),
-    avatar: z.string().url().openapi({
-      description: 'avatar URL',
+    avatar: z.string().url().or(z.literal('')).openapi({
+      description: 'avatar URL (empty string if not set)',
       example: 'https://example.com/avatar.png',
     }),
-    header: z.string().url().openapi({
-      description: 'header URL',
+    header: z.string().url().or(z.literal('')).openapi({
+      description: 'header URL (empty string if not set)',
       example: 'https://example.com/header.png',
     }),
     followed_count: z.number().openapi({
