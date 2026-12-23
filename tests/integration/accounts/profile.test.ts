@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { Argon2idPasswordEncoder } from '../../../pkg/internal/password/mod.ts';
 import {
   createAccount,
   errorOf,
@@ -130,6 +131,43 @@ describe('PATCH /v0/accounts/:name', () => {
     const res = await patch('alice', account.token, { bio: '' });
 
     expect(await summarize(res)).toStrictEqual(errorOf(401, 'UNAUTHORIZED'));
+  });
+
+  it('rejects a login that read the old hash before the change', async () => {
+    const account = await createAccount('alice');
+    // The login has already read the old hash when it verifies the passphrase.
+    vi.spyOn(
+      Argon2idPasswordEncoder.prototype,
+      'isMatchPassword',
+    ).mockImplementationOnce(async () => {
+      const res = await patch('alice', account.token, {
+        passphrase: 'New-Correct-Horse-Battery-9',
+        current_passphrase: PASSPHRASE,
+        bio: '',
+      });
+      expect(res.status).toBe(200);
+      return true;
+    });
+
+    const res = await login(account.email);
+
+    expect(await summarize(res)).toStrictEqual(errorOf(400, 'FAILED_TO_LOGIN'));
+  });
+
+  it('keeps the passphrase and the sessions when another field is rejected', async () => {
+    const account = await createAccount('alice');
+    const other = await createAccount('bob');
+
+    const res = await patch('alice', account.token, {
+      passphrase: 'New-Correct-Horse-Battery-9',
+      current_passphrase: PASSPHRASE,
+      email: other.email,
+      bio: '',
+    });
+
+    expect(await summarize(res)).toStrictEqual(errorOf(409, 'EMAIL_IN_USE'));
+    expect((await login(account.email)).status).toBe(200);
+    expect((await patch('alice', account.token, { bio: '' })).status).toBe(200);
   });
 
   it.each([

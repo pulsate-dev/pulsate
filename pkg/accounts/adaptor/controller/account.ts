@@ -164,19 +164,16 @@ export class AccountController {
 
     return (
       Cat.doT(monad)
-        // Runs first so that a wrong current passphrase leaves the other fields unchanged.
+        // Checked first so that a rejected passphrase leaves the other fields unchanged.
         .when(
           () => !!body.passphrase,
           () =>
             monad.map(() => [])(
-              this.#editService.editPassphrase(
+              this.#editService.checkPassphraseChange(
                 this.#principalOf(actor.accountID),
                 name as AccountName,
                 body.passphrase as string,
-                {
-                  passphrase: body.current_passphrase ?? '',
-                  sessionID: actor.sessionID,
-                },
+                body.current_passphrase ?? '',
               ),
             ),
         )
@@ -210,6 +207,22 @@ export class AccountController {
               body.bio,
             ),
           ),
+        )
+        // Runs last because it revokes the sessions, so that no error of another field can follow it.
+        .when(
+          () => !!body.passphrase,
+          () =>
+            monad.map(() => [])(
+              this.#editService.editPassphrase(
+                this.#principalOf(actor.accountID),
+                name as AccountName,
+                body.passphrase as string,
+                {
+                  passphrase: body.current_passphrase ?? '',
+                  sessionID: actor.sessionID,
+                },
+              ),
+            ),
         )
         .addMWith('account', () =>
           this.#fetchService.fetchAccount(name as AccountName),

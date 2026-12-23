@@ -26,6 +26,7 @@ const service = new SessionService(
   new SnowflakeIDGenerator(0, mockClock),
   mockClock,
 );
+const reserve = async () => Result.unwrap(await service.reserve());
 
 describe('SessionService', () => {
   beforeEach(() => {
@@ -35,7 +36,9 @@ describe('SessionService', () => {
   it('returns the saved session after one repository operation', async () => {
     const expiresAt = expiration();
 
-    const session = Result.unwrap(await service.create(accountID, expiresAt));
+    const session = Result.unwrap(
+      await service.create(await reserve(), accountID, expiresAt),
+    );
 
     expect(session.getAccountID()).toBe(accountID);
     expect(session.getExpiresAt()).toEqual(expiresAt);
@@ -58,7 +61,9 @@ describe('SessionService', () => {
     vi.mocked(repository.create).mockResolvedValueOnce(Result.err(error));
 
     expect(
-      Result.unwrapErr(await service.create(accountID, expiration())),
+      Result.unwrapErr(
+        await service.create(await reserve(), accountID, expiration()),
+      ),
     ).toBe(error);
     expect(repository.create).toHaveBeenCalledTimes(1);
   });
@@ -66,16 +71,18 @@ describe('SessionService', () => {
   it.each([new Date(Number.NaN), new Date('2026-01-01T00:00:00Z')])(
     'does not save a session with invalid expiration %s',
     async (expiresAt) => {
-      expect(Result.isErr(await service.create(accountID, expiresAt))).toBe(
-        true,
-      );
+      expect(
+        Result.isErr(
+          await service.create(await reserve(), accountID, expiresAt),
+        ),
+      ).toBe(true);
       expect(repository.create).not.toHaveBeenCalled();
     },
   );
 
   it('shares the ID sequence between session creation and account revocation', async () => {
     const session = Result.unwrap(
-      await service.create(accountID, expiration()),
+      await service.create(await reserve(), accountID, expiration()),
     );
 
     await service.revokeAccountAllSessions(owner, accountID, session.getID());
@@ -98,7 +105,7 @@ describe('SessionService', () => {
     const expiresAt = expiration();
     const expected = new Date(expiresAt);
 
-    const result = service.create(accountID, expiresAt);
+    const result = service.create(await reserve(), accountID, expiresAt);
     expiresAt.setTime(expiresAt.getTime() + 10000);
 
     expect(Result.unwrap(await result).getExpiresAt()).toEqual(expected);

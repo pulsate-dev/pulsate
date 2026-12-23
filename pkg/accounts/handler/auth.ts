@@ -16,7 +16,10 @@ authHandlers.openapi(LoginRoute, async (c) => {
   const res = await controller.login(c.req.valid('json'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res), {
-      400: { FAILED_TO_LOGIN: AccountNotFoundError },
+      400: {
+        // The session is invalid when all sessions were revoked during the login.
+        FAILED_TO_LOGIN: [AccountNotFoundError, AccountSessionInvalidError],
+      },
     });
   }
 

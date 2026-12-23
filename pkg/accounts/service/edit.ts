@@ -70,12 +70,13 @@ export class EditService {
       .finish(() => true);
   }
 
-  async editPassphrase(
+  /** Returns the account whose passphrase may be changed, without changing it. */
+  async checkPassphraseChange(
     principal: Principal<AccountID>,
     target: AccountName,
     newPassphrase: string,
-    current: { passphrase: string; sessionID: SessionID },
-  ): Promise<Result.Result<Error, boolean>> {
+    currentPassphrase: string,
+  ): Promise<Result.Result<Error, Account>> {
     const monad = Promise.resultMonad<Error>();
 
     return (
@@ -91,7 +92,7 @@ export class EditService {
         .addMWith('isMatch', ({ account }) =>
           this.#passwordEncoder
             .isMatchPassword(
-              current.passphrase,
+              currentPassphrase,
               account.getPassphraseHash() ?? '',
             )
             .then(Result.ok),
@@ -111,6 +112,29 @@ export class EditService {
         .runWith(() =>
           monad.map(() => [])(
             Promise.resolve(Account.validatePassphrase(newPassphrase)),
+          ),
+        )
+        .finish(({ account }) => account)
+    );
+  }
+
+  async editPassphrase(
+    principal: Principal<AccountID>,
+    target: AccountName,
+    newPassphrase: string,
+    current: { passphrase: string; sessionID: SessionID },
+  ): Promise<Result.Result<Error, boolean>> {
+    const monad = Promise.resultMonad<Error>();
+
+    return (
+      Cat.doT(monad)
+        .addM(
+          'account',
+          this.checkPassphraseChange(
+            principal,
+            target,
+            newPassphrase,
+            current.passphrase,
           ),
         )
         .addMWith('encoded', () =>
