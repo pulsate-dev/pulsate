@@ -1,5 +1,4 @@
 import { expect } from 'vitest';
-
 import { prismaClient } from '../../../pkg/adaptors/prisma.ts';
 import { app } from '../../../pkg/app.ts';
 

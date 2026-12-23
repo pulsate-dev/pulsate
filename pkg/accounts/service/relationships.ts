@@ -1,5 +1,4 @@
 import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
-
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { AccountID } from '../model/account.ts';
 import { AccountNotFoundError } from '../model/errors.ts';

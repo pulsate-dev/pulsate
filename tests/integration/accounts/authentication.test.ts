@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import { createAccount, errorOf, request, summarize } from './helpers.ts';
 
 describe('endpoints requiring authentication', () => {

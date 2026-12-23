@@ -1,6 +1,5 @@
 import { Result } from '@mikuroxina/mini-fn';
 import { describe, expect, it } from 'vitest';
-
 import { PrismaAccountRepository } from '../../../pkg/accounts/adaptor/repository/prisma/prisma.ts';
 import { generateDummyAccount } from '../../../pkg/accounts/testData/testData.ts';
 import { prismaClient } from '../../../pkg/adaptors/prisma.ts';
