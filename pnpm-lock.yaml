@@ -21,10 +21,10 @@ importers:
         specifier: 7.4.1
         version: 7.4.1
       '@nats-io/jetstream':
-        specifier: ^3.4.0
+        specifier: ^3.5.0
         version: 3.5.0
       '@nats-io/transport-node':
-        specifier: ^3.4.0
+        specifier: ^3.5.0
         version: 3.5.0
       '@prisma/adapter-pg':
         specifier: 7.10.1
@@ -1437,6 +1437,7 @@ packages:
 
   jsonparse@1.3.1:
     resolution: {integrity: sha512-POQXvpdL69+CluYsillJ7SUhKvytYjW9vG/GKpnf+xP8UWgYEM/RaMzHHofbALDiKbbP1W8UEYmgGl39WkPZsg==}
+    engines: {'0': node >= 0.2.0}
 
   lefthook-android-arm64@2.3.3:
     resolution: {integrity: sha512-fISK31Qj9Tc1x4CeLMRkCqx3CThKE3VpNyPpv28FxOMl7atVmbJsrCNjAKBRt5TBrSVERzB7Vd3TC2iZcskT1A==}
