@@ -5,7 +5,7 @@
 [![Follow Badge](https://img.shields.io/badge/Follow_me!-black?logo=x&logoColor=white)](https://link.pulsate.dev/x)
 [![License Badge](https://img.shields.io/static/v1?label=Licence&message=Apache-2.0&color=BF485A)](./LICENSE)
 
-Pulsate は，[ActivityPub](#activitypub-とは) 実装における次世代の分散型 SNS です．変更が容易で，高速，かつ開発者とユーザーにとって使いやすいことを目指しています．
+Pulsate は，変更が容易で，高速，かつ開発者とユーザーにとって使いやすいことを目指して開発している次世代のソーシャルメディアです．
 
 > [!IMPORTANT]
 >
