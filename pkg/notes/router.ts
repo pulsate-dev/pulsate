@@ -80,7 +80,7 @@ export const CreateNoteRoute = createRoute({
               error: z.union([YouAreSilenced, NoPermission]),
             })
             .openapi({
-              description: "You can't set note visibility to PUBLIC",
+              description: "Your account can't post, or can't post as PUBLIC",
             }),
         },
       },
@@ -156,7 +156,7 @@ export const RenoteRoute = createRoute({
               error: z.union([YouAreSilenced, NoPermission]),
             })
             .openapi({
-              description: "You can't set note visibility to PUBLIC",
+              description: "Your account can't post, or can't post as PUBLIC",
             }),
         },
       },
