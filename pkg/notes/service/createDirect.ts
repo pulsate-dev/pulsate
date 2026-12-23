@@ -1,5 +1,4 @@
 import { Cat, Ether, Promise, Result } from '@mikuroxina/mini-fn';
-
 import type { AccountID } from '../../accounts/model/account.ts';
 import { AccountNotFoundError } from '../../accounts/model/errors.ts';
 import type { MediumID } from '../../drive/model/medium.ts';
@@ -7,6 +6,10 @@ import {
   type AccountModuleFacade,
   accountModuleFacadeSymbol,
 } from '../../intermodule/account.ts';
+import {
+  type MediaModuleFacade,
+  mediaModuleFacadeSymbol,
+} from '../../intermodule/media.ts';
 import {
   type EventPublisher,
   eventPublisherSymbol,
@@ -24,6 +27,7 @@ import {
   directNoteAttachmentRepoSymbol,
   directNoteRepoSymbol,
 } from '../model/repository.ts';
+import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
 
 export class CreateDirectNoteService {
   readonly #deps: {
@@ -32,6 +36,7 @@ export class CreateDirectNoteService {
     idGenerator: SnowflakeIDGenerator;
     clock: Clock;
     accountModule: AccountModuleFacade;
+    mediaModule: MediaModuleFacade;
     eventPublisher: EventPublisher;
   };
   constructor(deps: {
@@ -40,6 +45,7 @@ export class CreateDirectNoteService {
     idGenerator: SnowflakeIDGenerator;
     clock: Clock;
     accountModule: AccountModuleFacade;
+    mediaModule: MediaModuleFacade;
     eventPublisher: EventPublisher;
   }) {
     this.#deps = deps;
@@ -78,6 +84,13 @@ export class CreateDirectNoteService {
             ),
           )
           .then(Result.map(() => [])),
+      )
+      .runWith(() =>
+        verifyAttachmentOwnership(
+          this.#deps.mediaModule,
+          authorID,
+          attachmentFileID,
+        ).then(Result.map(() => [])),
       )
       .addM(
         'id',
@@ -129,6 +142,7 @@ export const createDirectNoteService = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     clock: clockSymbol,
     accountModule: accountModuleFacadeSymbol,
+    mediaModule: mediaModuleFacadeSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );

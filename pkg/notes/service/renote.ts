@@ -1,11 +1,14 @@
 import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
-
 import type { Account, AccountID } from '../../accounts/model/account.ts';
 import type { MediumID } from '../../drive/model/medium.ts';
 import {
   type AccountModuleFacade,
   accountModuleFacadeSymbol,
 } from '../../intermodule/account.ts';
+import {
+  type MediaModuleFacade,
+  mediaModuleFacadeSymbol,
+} from '../../intermodule/media.ts';
 import {
   type EventPublisher,
   eventPublisherSymbol,
@@ -30,6 +33,7 @@ import {
   noteRepoSymbol,
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
+import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
 
 export class RenoteService {
   #subscribers: Array<(note: Note) => Promise<void>> = [];
@@ -39,6 +43,7 @@ export class RenoteService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    mediaModule: MediaModuleFacade;
     clock: Clock;
     eventPublisher: EventPublisher;
   };
@@ -47,6 +52,7 @@ export class RenoteService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    mediaModule: MediaModuleFacade;
     clock: Clock;
     eventPublisher: EventPublisher;
   }) {
@@ -86,6 +92,13 @@ export class RenoteService {
         monad.map(() => [])(
           Promise.resolve(originalNote.canBeRenotedBy(authorID)),
         ),
+      )
+      .runWith(() =>
+        verifyAttachmentOwnership(
+          this.#deps.mediaModule,
+          authorID,
+          attachmentFileID,
+        ).then(Result.map(() => [])),
       )
       .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
       .addMWith('renote', ({ id, originalNote }) =>
@@ -195,6 +208,7 @@ export const renote = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     noteAttachmentRepository: noteAttachmentRepoSymbol,
     accountModule: accountModuleFacadeSymbol,
+    mediaModule: mediaModuleFacadeSymbol,
     clock: clockSymbol,
     eventPublisher: eventPublisherSymbol,
   },

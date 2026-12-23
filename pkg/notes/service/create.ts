@@ -1,11 +1,14 @@
 import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
-
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { MediumID } from '../../drive/model/medium.ts';
 import {
   type AccountModuleFacade,
   accountModuleFacadeSymbol,
 } from '../../intermodule/account.ts';
+import {
+  type MediaModuleFacade,
+  mediaModuleFacadeSymbol,
+} from '../../intermodule/media.ts';
 import {
   type EventPublisher,
   eventPublisherSymbol,
@@ -26,6 +29,7 @@ import {
   noteRepoSymbol,
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
+import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
 
 export class CreateService {
   async handle(
@@ -52,6 +56,13 @@ export class CreateService {
         .runWith(({ actor }) =>
           Promise.resolve(
             checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
+          ).then(Result.map(() => [])),
+        )
+        .runWith(() =>
+          verifyAttachmentOwnership(
+            this.#deps.mediaModule,
+            authorID,
+            attachmentFileID,
           ).then(Result.map(() => [])),
         )
         .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
@@ -100,6 +111,7 @@ export class CreateService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    mediaModule: MediaModuleFacade;
     clock: Clock;
     eventPublisher: EventPublisher;
   };
@@ -108,6 +120,7 @@ export class CreateService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    mediaModule: MediaModuleFacade;
     clock: Clock;
     eventPublisher: EventPublisher;
   }) {
@@ -137,6 +150,7 @@ export const createService = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     noteAttachmentRepository: noteAttachmentRepoSymbol,
     accountModule: accountModuleFacadeSymbol,
+    mediaModule: mediaModuleFacadeSymbol,
     clock: clockSymbol,
     eventPublisher: eventPublisherSymbol,
   },

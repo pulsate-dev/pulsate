@@ -1,14 +1,16 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
 import { afterEach, describe, expect, it, type MockedObject, vi } from 'vitest';
-
+import type { Account } from '../../accounts/model/account.ts';
 import {
   dummyFrozenAccount,
   dummyNormalAccount1,
   dummyNormalAccount2,
   dummySilencedAccount,
 } from '../../accounts/testData/testData.ts';
+import { InMemoryMediaRepository } from '../../drive/adaptor/repository/dummy.ts';
 import type { Medium } from '../../drive/model/medium.ts';
 import { generateDummyMedium } from '../../drive/testData/testData.ts';
+import { dummyMediaModuleFacade } from '../../intermodule/media.ts';
 import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { generateDummyID, generateDummyIDs } from '../../internal/id/dummy.ts';
@@ -18,6 +20,7 @@ import {
   InMemoryNoteRepository,
 } from '../adaptor/repository/dummy.ts';
 import {
+  NoteAttachmentNotFoundError,
   NoteInsufficientPermissionError,
   NoteVisibilityInvalidError,
 } from '../model/errors.ts';
@@ -31,7 +34,17 @@ const originalNote = generateDummyNote({
 });
 const repository = new InMemoryNoteRepository([originalNote]);
 const attachments = Array.from({ length: 16 }, () =>
-  generateDummyMedium({ mime: 'image/png', nsfw: false }),
+  generateDummyMedium({
+    mime: 'image/png',
+    nsfw: false,
+    authorId: dummyNormalAccount1.getID(),
+  }),
+);
+const otherMedium = generateDummyMedium({
+  authorId: generateDummyID<Account>(),
+});
+const mediaModule = dummyMediaModuleFacade(
+  new InMemoryMediaRepository([...attachments, otherMedium]),
 );
 const attachmentRepository = new InMemoryNoteAttachmentRepository(
   attachments,
@@ -49,6 +62,7 @@ const service = new RenoteService({
   }),
   noteAttachmentRepository: attachmentRepository,
   accountModule: dummyAccountModuleFacade,
+  mediaModule,
   clock: new MockClock(new Date('2023-09-10T00:00:00Z')),
   eventPublisher,
 });
@@ -56,6 +70,21 @@ const service = new RenoteService({
 describe('RenoteService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('cannot attach a medium of another account', async () => {
+    const result = await service.handle(
+      originalNote.getID(),
+      'quote',
+      '',
+      dummyNormalAccount1.getID(),
+      [otherMedium.getId()],
+      'PUBLIC',
+    );
+
+    expect(Result.unwrapErr(result)).toBeInstanceOf(
+      NoteAttachmentNotFoundError,
+    );
   });
 
   it('should create renote', async () => {
@@ -317,6 +346,7 @@ describe('RenoteService', () => {
       }),
       noteAttachmentRepository: attachmentRepository,
       accountModule: dummyAccountModuleFacade,
+      mediaModule,
       clock: new MockClock(new Date('2023-09-10T00:00:00Z')),
       eventPublisher,
     });
