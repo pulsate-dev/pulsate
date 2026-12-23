@@ -22,13 +22,13 @@ import {
   snowflakeIDGeneratorSymbol,
 } from '../../internal/id/mod.ts';
 import { DirectNote, type DirectNoteID } from '../model/directNote.ts';
-import { NoteInsufficientPermissionError } from '../model/errors.ts';
 import {
   type DirectNoteAttachmentRepository,
   type DirectNoteRepository,
   directNoteAttachmentRepoSymbol,
   directNoteRepoSymbol,
 } from '../model/repository.ts';
+import { authorizePost } from './authorizePost.ts';
 import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
 
 export class CreateDirectNoteService {
@@ -72,17 +72,8 @@ export class CreateDirectNoteService {
                 new AccountNotFoundError('Author not found', { cause: null }),
             ),
           )
-          .then(
-            Result.andThen((author) =>
-              author.isFrozen()
-                ? Result.err(
-                    new NoteInsufficientPermissionError('Account is frozen', {
-                      cause: null,
-                    }),
-                  )
-                : Result.ok([]),
-            ),
-          ),
+          .then(Result.andThen(authorizePost))
+          .then(Result.map(() => [])),
       )
       .runWith(() =>
         this.#deps.accountModule

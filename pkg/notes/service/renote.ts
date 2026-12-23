@@ -1,6 +1,6 @@
 import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
 
-import type { Account, AccountID } from '../../accounts/model/account.ts';
+import type { AccountID } from '../../accounts/model/account.ts';
 import type { MediumID } from '../../drive/model/medium.ts';
 import {
   type AccountModuleFacade,
@@ -21,10 +21,7 @@ import {
   snowflakeIDGeneratorSymbol,
 } from '../../internal/id/mod.ts';
 import { checkVisibilityForSilencedActor } from '../model/createDomainService.ts';
-import {
-  NoteInsufficientPermissionError,
-  NoteNotFoundError,
-} from '../model/errors.ts';
+import { NoteNotFoundError } from '../model/errors.ts';
 import { Note, type NoteID, type NoteVisibility } from '../model/note.ts';
 import { getRenoteChainRootID } from '../model/renoteDomainService.ts';
 import {
@@ -33,6 +30,7 @@ import {
   noteAttachmentRepoSymbol,
   noteRepoSymbol,
 } from '../model/repository.ts';
+import { authorizePost } from './authorizePost.ts';
 import { fetchActor } from './fetchActor.ts';
 import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
 
@@ -78,15 +76,12 @@ export class RenoteService {
     const res = await Cat.doT(monad)
       .addM('actor', fetchActor(this.#deps.accountModule, authorID))
       .runWith(({ actor }) =>
+        Promise.resolve(authorizePost(actor)).then(Result.map(() => [])),
+      )
+      .runWith(({ actor }) =>
         Promise.resolve(
-          this.isAllowed(actor, visibility)
-            ? Result.ok([])
-            : Result.err(
-                new NoteInsufficientPermissionError('Not allowed', {
-                  cause: null,
-                }),
-              ),
-        ),
+          checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
+        ).then(Result.map(() => [])),
       )
       .addMWith('originalNote', () => this.resolveOriginalNote(originalID))
       .runWith(({ originalNote }) =>
@@ -183,21 +178,6 @@ export class RenoteService {
           .then(Option.okOrElse(notFound));
       })
       .finish(({ result }) => result);
-  }
-
-  private isAllowed(actor: Account, visibility: NoteVisibility): boolean {
-    // NOTE: an actor must be active
-    if (!actor.isActivated()) {
-      return false;
-    }
-
-    if (actor.isFrozen()) {
-      return false;
-    }
-
-    return Result.isOk(
-      checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
-    );
   }
 }
 export const renoteSymbol = Ether.newEtherSymbol<RenoteService>();
