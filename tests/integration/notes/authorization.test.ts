@@ -58,6 +58,6 @@ describe('followers only note of others', () => {
       token: other.token,
     });
 
-    expect(await res.text()).not.toContain('secret');
+    expect(await summarize(res)).toStrictEqual({ status: 200, body: [] });
   });
 });

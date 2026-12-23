@@ -39,13 +39,13 @@ describe('FetchBookmarkService', () => {
   it('should not return bookmarked notes that are no longer visible', async () => {
     const visible = generateDummyNote({ visibility: 'PUBLIC' });
     const hidden = generateDummyNote({ visibility: 'FOLLOWERS' });
-    const service = new FetchBookmarkService(
+    const serviceWithNotes = new FetchBookmarkService(
       repo,
       new InMemoryTimelineRepository([visible, hidden]),
       visibility,
     );
 
-    const res = await service.fetchBookmarkNotes(accountA, [
+    const res = await serviceWithNotes.fetchBookmarkNotes(accountA, [
       visible.getID(),
       hidden.getID(),
     ]);

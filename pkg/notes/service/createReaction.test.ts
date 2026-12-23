@@ -30,11 +30,12 @@ const renoteNote = generateDummyNote({
 const reactor = generateDummyAccount();
 const anotherReactor = generateDummyAccount();
 
-const fetchServiceOf = () =>
+const author = generateDummyAccount();
+const createFetchService = () =>
   new FetchService(
     noteRepository,
     {
-      fetchAccount: async () => Result.ok(reactor),
+      fetchAccount: async () => Result.ok(author),
       isFollowing: async () => Result.ok(false),
     } as unknown as AccountModuleFacade,
     new InMemoryNoteAttachmentRepository([], []),
@@ -51,7 +52,7 @@ let service = new CreateReactionService(
   reactionRepository,
   noteRepository,
   eventPublisher,
-  fetchServiceOf(),
+  createFetchService(),
 );
 
 describe('CreateReactionService', () => {
@@ -64,7 +65,7 @@ describe('CreateReactionService', () => {
       reactionRepository,
       noteRepository,
       eventPublisher,
-      fetchServiceOf(),
+      createFetchService(),
     );
   });
 
