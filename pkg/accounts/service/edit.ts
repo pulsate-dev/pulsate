@@ -10,27 +10,36 @@ import {
 } from '../../internal/password/mod.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import { Account, type AccountID, type AccountName } from '../model/account.ts';
-import { AccountInternalError, AccountNotFoundError } from '../model/errors.ts';
+import {
+  AccountAuthenticationFailedError,
+  AccountInternalError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
 import {
   type AccountRepository,
   accountRepoSymbol,
 } from '../model/repository.ts';
+import type { SessionID } from '../model/session.ts';
 import { AccountAction, AccountPolicy } from '../policy/accountPolicy.ts';
 import { actorStateOf } from '../policy/actorState.ts';
 import { findActor } from './actorLookup.ts';
+import { type SessionService, sessionServiceSymbol } from './session.ts';
 
 export class EditService {
   #accountRepository: AccountRepository;
   #passwordEncoder: PasswordEncoder;
   #eventPublisher: EventPublisher;
+  #sessionService: SessionService;
   constructor(
     accountRepository: AccountRepository,
     passwordEncoder: PasswordEncoder,
     eventPublisher: EventPublisher,
+    sessionService: SessionService,
   ) {
     this.#accountRepository = accountRepository;
     this.#passwordEncoder = passwordEncoder;
     this.#eventPublisher = eventPublisher;
+    this.#sessionService = sessionService;
   }
 
   // NOTE: The policy only allows editing one's own account, so the target ID is also the ID of the editor passed to the model.
@@ -65,44 +74,78 @@ export class EditService {
     principal: Principal<AccountID>,
     target: AccountName,
     newPassphrase: string,
+    current: { passphrase: string; sessionID: SessionID },
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
-    return Cat.doT(monad)
-      .addM('account', this.findAccount(target, 'account not found'))
-      .addM('actor', findActor(this.#accountRepository, principal))
-      .runWith(({ account, actor }) =>
-        monad.map(() => [])(
-          Promise.resolve(this.#authorize(principal, actor, account)),
-        ),
-      )
-      .runWith(() =>
-        monad.map(() => [])(
-          Promise.resolve(Account.validatePassphrase(newPassphrase)),
-        ),
-      )
-      .addMWith('encoded', () =>
-        this.#passwordEncoder
-          .encodePassword(newPassphrase)
-          .then(Result.ok)
-          .catch((e) =>
-            Result.err(
-              new AccountInternalError('failed to encode passphrase', {
-                cause: e,
-              }),
+    return (
+      Cat.doT(monad)
+        .addM('account', this.findAccount(target, 'account not found'))
+        .addM('actor', findActor(this.#accountRepository, principal))
+        .runWith(({ account, actor }) =>
+          monad.map(() => [])(
+            Promise.resolve(this.#authorize(principal, actor, account)),
+          ),
+        )
+        // The session alone is not enough, so that a stolen token cannot take over the account.
+        .addMWith('isMatch', ({ account }) =>
+          this.#passwordEncoder
+            .isMatchPassword(
+              current.passphrase,
+              account.getPassphraseHash() ?? '',
+            )
+            .then(Result.ok),
+        )
+        .when(
+          ({ isMatch }) => !isMatch,
+          () =>
+            Promise.resolve(
+              Result.err(
+                new AccountAuthenticationFailedError(
+                  'Current passphrase is incorrect',
+                  { cause: null },
+                ),
+              ),
+            ),
+        )
+        .runWith(() =>
+          monad.map(() => [])(
+            Promise.resolve(Account.validatePassphrase(newPassphrase)),
+          ),
+        )
+        .addMWith('encoded', () =>
+          this.#passwordEncoder
+            .encodePassword(newPassphrase)
+            .then(Result.ok)
+            .catch((e) =>
+              Result.err(
+                new AccountInternalError('failed to encode passphrase', {
+                  cause: e,
+                }),
+              ),
+            ),
+        )
+        .runWith(({ account, encoded }) =>
+          monad.map(() => [])(
+            Promise.resolve(account.setPassphraseHash(encoded)),
+          ),
+        )
+        .runWith(({ account }) =>
+          monad.map(() => [])(this.#accountRepository.edit(account)),
+        )
+        .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
+        // Revoked after saving, so that the old passphrase cannot open a new session in between.
+        .runWith(({ account }) =>
+          monad.map(() => [])(
+            this.#sessionService.revokeAccountAllSessions(
+              principal,
+              account.getID(),
+              current.sessionID,
             ),
           ),
-      )
-      .runWith(({ account, encoded }) =>
-        monad.map(() => [])(
-          Promise.resolve(account.setPassphraseHash(encoded)),
-        ),
-      )
-      .runWith(({ account }) =>
-        monad.map(() => [])(this.#accountRepository.edit(account)),
-      )
-      .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
-      .finish(() => true);
+        )
+        .finish(() => true)
+    );
   }
 
   async editEmail(
@@ -194,11 +237,17 @@ export class EditService {
 export const editSymbol = Ether.newEtherSymbol<EditService>();
 export const edit = Ether.newEther(
   editSymbol,
-  ({ accountRepository, passwordEncoder, eventPublisher }) =>
-    new EditService(accountRepository, passwordEncoder, eventPublisher),
+  ({ accountRepository, passwordEncoder, eventPublisher, sessionService }) =>
+    new EditService(
+      accountRepository,
+      passwordEncoder,
+      eventPublisher,
+      sessionService,
+    ),
   {
     accountRepository: accountRepoSymbol,
     passwordEncoder: passwordEncoderSymbol,
     eventPublisher: eventPublisherSymbol,
+    sessionService: sessionServiceSymbol,
   },
 );

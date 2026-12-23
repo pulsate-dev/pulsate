@@ -5,6 +5,7 @@ import {
   errorOf,
   getAccount,
   login,
+  PASSPHRASE,
   request,
   summarize,
 } from './helpers.ts';
@@ -106,6 +107,7 @@ describe('PATCH /v0/accounts/:name', () => {
 
     const res = await patch('alice', account.token, {
       passphrase: 'New-Correct-Horse-Battery-9',
+      current_passphrase: PASSPHRASE,
       bio: '',
     });
 
@@ -116,6 +118,38 @@ describe('PATCH /v0/accounts/:name', () => {
     expect((await login(account.email)).status).toBe(400);
   });
 
+  it('revokes the sessions when the passphrase is changed', async () => {
+    const account = await createAccount('alice');
+    const body = {
+      passphrase: 'New-Correct-Horse-Battery-9',
+      current_passphrase: PASSPHRASE,
+      bio: '',
+    };
+    await patch('alice', account.token, body);
+
+    const res = await patch('alice', account.token, { bio: '' });
+
+    expect(await summarize(res)).toStrictEqual(errorOf(401, 'UNAUTHORIZED'));
+  });
+
+  it.each([
+    ['without the current passphrase', {}],
+    ['with a wrong current passphrase', { current_passphrase: 'wrong-one' }],
+  ])('rejects a passphrase change %s', async (_, current) => {
+    const account = await createAccount('alice');
+
+    const res = await patch('alice', account.token, {
+      ...current,
+      passphrase: 'New-Correct-Horse-Battery-9',
+      nickname: 'changed',
+      bio: '',
+    });
+
+    expect(await summarize(res)).toStrictEqual(errorOf(400, 'FAILED_TO_LOGIN'));
+    expect((await login(account.email)).status).toBe(200);
+    expect(await getAccount(account.id)).toMatchObject({ nickname: '' });
+  });
+
   it.each([
     ['a space', 'pass word-1234', 'INVALID_SEQUENCE'],
     ['a null character', 'pass\u0000word-1234', 'INVALID_SEQUENCE'],
@@ -124,7 +158,11 @@ describe('PATCH /v0/accounts/:name', () => {
   ])('rejects a passphrase with %s', async (_, passphrase, code) => {
     const account = await createAccount('alice');
 
-    const res = await patch('alice', account.token, { passphrase, bio: '' });
+    const res = await patch('alice', account.token, {
+      passphrase,
+      current_passphrase: PASSPHRASE,
+      bio: '',
+    });
 
     expect(await summarize(res)).toStrictEqual(errorOf(400, code));
     expect((await login(account.email)).status).toBe(200);

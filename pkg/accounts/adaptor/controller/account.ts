@@ -154,7 +154,7 @@ export class AccountController {
   }
 
   async updateAccount(
-    actorID: AccountID,
+    actor: { accountID: AccountID; sessionID: SessionID },
     { name }: z.infer<typeof AccountNameParamsSchema>,
     body: z.infer<typeof UpdateAccountRequestSchema>,
   ): Promise<
@@ -162,59 +162,66 @@ export class AccountController {
   > {
     const monad = Promise.resultMonad<Error>();
 
-    return Cat.doT(monad)
-      .when(
-        () => !!body.nickname,
-        () =>
+    return (
+      Cat.doT(monad)
+        // Runs first so that a rejected request changes nothing.
+        .when(
+          () => !!body.passphrase,
+          () =>
+            monad.map(() => [])(
+              this.#editService.editPassphrase(
+                this.#principalOf(actor.accountID),
+                name as AccountName,
+                body.passphrase as string,
+                {
+                  passphrase: body.current_passphrase ?? '',
+                  sessionID: actor.sessionID,
+                },
+              ),
+            ),
+        )
+        .when(
+          () => !!body.nickname,
+          () =>
+            monad.map(() => [])(
+              this.#editService.editNickname(
+                this.#principalOf(actor.accountID),
+                name as AccountName,
+                body.nickname as string,
+              ),
+            ),
+        )
+        .when(
+          () => !!body.email,
+          () =>
+            monad.map(() => [])(
+              this.#editService.editEmail(
+                this.#principalOf(actor.accountID),
+                name as AccountName,
+                body.email as string,
+              ),
+            ),
+        )
+        .runWith(() =>
           monad.map(() => [])(
-            this.#editService.editNickname(
-              this.#principalOf(actorID),
+            this.#editService.editBio(
+              this.#principalOf(actor.accountID),
               name as AccountName,
-              body.nickname as string,
+              body.bio,
             ),
           ),
-      )
-      .when(
-        () => !!body.passphrase,
-        () =>
-          monad.map(() => [])(
-            this.#editService.editPassphrase(
-              this.#principalOf(actorID),
-              name as AccountName,
-              body.passphrase as string,
-            ),
-          ),
-      )
-      .when(
-        () => !!body.email,
-        () =>
-          monad.map(() => [])(
-            this.#editService.editEmail(
-              this.#principalOf(actorID),
-              name as AccountName,
-              body.email as string,
-            ),
-          ),
-      )
-      .runWith(() =>
-        monad.map(() => [])(
-          this.#editService.editBio(
-            this.#principalOf(actorID),
-            name as AccountName,
-            body.bio,
-          ),
-        ),
-      )
-      .addMWith('account', () =>
-        this.#fetchService.fetchAccount(name as AccountName),
-      )
-      .finish(({ account }) => ({
-        id: account.getID(),
-        email: account.getMail(),
-        name: account.getName() as string,
-        nickname: account.getNickname(),
-        bio: account.getBio(),
-      }));
+        )
+        .addMWith('account', () =>
+          this.#fetchService.fetchAccount(name as AccountName),
+        )
+        .finish(({ account }) => ({
+          id: account.getID(),
+          email: account.getMail(),
+          name: account.getName() as string,
+          nickname: account.getNickname(),
+          bio: account.getBio(),
+        }))
+    );
   }
 
   async freezeAccount(
