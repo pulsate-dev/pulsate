@@ -30,7 +30,7 @@ import {
   noteAttachmentRepoSymbol,
   noteRepoSymbol,
 } from '../model/repository.ts';
-import { authorizePost } from './authorizePost.ts';
+import { authorizeNoteCreation } from './authorizeNoteCreation.ts';
 import { fetchActor } from './fetchActor.ts';
 import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
 
@@ -76,7 +76,9 @@ export class RenoteService {
     const res = await Cat.doT(monad)
       .addM('actor', fetchActor(this.#deps.accountModule, authorID))
       .runWith(({ actor }) =>
-        Promise.resolve(authorizePost(actor)).then(Result.map(() => [])),
+        Promise.resolve(authorizeNoteCreation(actor)).then(
+          Result.map(() => []),
+        ),
       )
       .runWith(({ actor }) =>
         Promise.resolve(

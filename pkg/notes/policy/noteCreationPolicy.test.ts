@@ -4,18 +4,18 @@ import { describe, expect, it } from 'vitest';
 import type { Account } from '../../accounts/model/account.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import { NoteInsufficientPermissionError } from '../model/errors.ts';
-import { NotePostAction, NotePostPolicy } from './notePostPolicy.ts';
+import { NoteCreateAction, NoteCreationPolicy } from './noteCreationPolicy.ts';
 
 const authorID = generateDummyID<Account>(new Date('2024-01-01T00:00:00Z'));
 const otherID = generateDummyID<Account>(new Date('2024-01-02T00:00:00Z'));
 const author = { kind: 'account', accountId: authorID } as const;
 const active = { isAuthorFrozen: false, isAuthorActivated: true };
 
-describe('NotePostPolicy', () => {
+describe('NoteCreationPolicy', () => {
   it('allows an active author', () => {
-    const res = NotePostPolicy.authorize(
+    const res = NoteCreationPolicy.authorize(
       author,
-      NotePostAction.create,
+      NoteCreateAction.create,
       authorID,
       active,
     );
@@ -33,9 +33,9 @@ describe('NotePostPolicy', () => {
     ],
     ['an anonymous principal', { kind: 'anonymous' } as const, active],
   ])('denies %s', (_, principal, context) => {
-    const res = NotePostPolicy.authorize(
+    const res = NoteCreationPolicy.authorize(
       principal,
-      NotePostAction.create,
+      NoteCreateAction.create,
       authorID,
       context,
     );

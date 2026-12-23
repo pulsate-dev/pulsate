@@ -2,14 +2,17 @@ import type { Result } from '@mikuroxina/mini-fn';
 
 import type { Account } from '../../accounts/model/account.ts';
 import type { NoteInsufficientPermissionError } from '../model/errors.ts';
-import { NotePostAction, NotePostPolicy } from '../policy/notePostPolicy.ts';
+import {
+  NoteCreateAction,
+  NoteCreationPolicy,
+} from '../policy/noteCreationPolicy.ts';
 
-export const authorizePost = (
+export const authorizeNoteCreation = (
   author: Account,
 ): Result.Result<NoteInsufficientPermissionError, void> =>
-  NotePostPolicy.authorize(
+  NoteCreationPolicy.authorize(
     { kind: 'account', accountId: author.getID() },
-    NotePostAction.create,
+    NoteCreateAction.create,
     author.getID(),
     {
       isAuthorFrozen: author.isFrozen(),
