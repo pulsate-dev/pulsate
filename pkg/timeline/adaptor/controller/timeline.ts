@@ -388,7 +388,10 @@ export class TimelineController {
         }),
       )
       .addMWith('notes', ({ noteIDs }) =>
-        this.#fetchBookmarkTimelineService.fetchBookmarkNotes(noteIDs),
+        this.#fetchBookmarkTimelineService.fetchBookmarkNotes(
+          accountID,
+          noteIDs,
+        ),
       )
       .finishM(({ notes }) => this.#presentNotes(notes, accountID));
   }
