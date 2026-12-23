@@ -53,16 +53,16 @@ describe('AuthenticateService', () => {
     const result = Result.unwrap(
       await service.handle('test@example.com', PASSPHRASE),
     );
-    expect(Result.isOk(await authenticationTokenService.verify(result))).toBe(
-      true,
-    );
+    expect(
+      Result.isOk(await authenticationTokenService.verify(result.accessToken)),
+    ).toBe(true);
 
     // The session stored in the repository is the one both tokens refer to.
     const sessions = vi
       .mocked(sessionRepository.create)
       .mock.calls.map(([session]) => session);
-    const access = jose.decodeJwt(result);
-    const refresh = jose.decodeJwt(access.refreshToken as string);
+    const access = jose.decodeJwt(result.accessToken);
+    const refresh = jose.decodeJwt(result.refreshToken);
     expect(sessions.map((s) => s.getID())).toStrictEqual([access.sid]);
     expect(refresh.sid).toBe(access.sid);
     expect(

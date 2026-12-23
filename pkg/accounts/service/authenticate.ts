@@ -16,9 +16,9 @@ import {
   accountRepoSymbol,
 } from '../model/repository.ts';
 import {
-  type AuthenticationToken,
   type AuthenticationTokenService,
   authenticateTokenSymbol,
+  type TokenPair,
 } from './authenticationTokenService.ts';
 import { type SessionService, sessionServiceSymbol } from './session.ts';
 
@@ -49,7 +49,7 @@ export class AuthenticateService {
   async handle(
     email: string,
     passphrase: string,
-  ): Promise<Result.Result<Error, AuthenticationToken>> {
+  ): Promise<Result.Result<Error, TokenPair>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
@@ -97,7 +97,7 @@ export class AuthenticateService {
           new Date(Number(this.#clock.now()) + SESSION_LIFETIME_MS),
         ),
       )
-      .addMWith('token', ({ account, session }) =>
+      .addMWith('tokens', ({ account, session }) =>
         this.#authenticationTokenService
           .generate(
             account.getID(),
@@ -107,14 +107,13 @@ export class AuthenticateService {
           )
           .then(
             Option.okOr(
-              new AccountInternalError(
-                'Failed to generate authorization token',
-                { cause: null },
-              ),
+              new AccountInternalError('Failed to generate tokens', {
+                cause: null,
+              }),
             ),
           ),
       )
-      .finish(({ token }) => token);
+      .finish(({ tokens }) => tokens);
   }
 }
 
