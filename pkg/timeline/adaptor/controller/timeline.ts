@@ -131,7 +131,7 @@ export class TimelineController {
           return notes
             .filter((v) => accountsMap.has(v.getAuthorID()))
             .map((note) => {
-              // biome-ignore lint/style/noNonNullAssertion: This variable is safe because it is filtered by the above filter.
+              // oxlint-disable-next-line typescript/no-non-null-assertion -- This variable is safe because it is filtered by the above filter.
               const author = accountsMap.get(note.getAuthorID())!;
               const { headerURL, avatarURL } = profileImages.get(
                 author.getID(),
