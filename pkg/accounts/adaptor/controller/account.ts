@@ -164,7 +164,7 @@ export class AccountController {
 
     return (
       Cat.doT(monad)
-        // Runs first so that a rejected request changes nothing.
+        // Runs first so that a wrong current passphrase leaves the other fields unchanged.
         .when(
           () => !!body.passphrase,
           () =>
