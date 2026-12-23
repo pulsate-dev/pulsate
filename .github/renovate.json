@@ -4,6 +4,13 @@
     "github>pulsate-dev/renovate-conf",
     "customManagers:biomeVersions"
   ],
+  "packageRules": [
+    {
+      "description": "@nats-io packages must share a single nats-core version, otherwise type checks fail",
+      "matchPackageNames": ["@nats-io/**"],
+      "groupName": "nats"
+    }
+  ],
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 3am on monday"],
