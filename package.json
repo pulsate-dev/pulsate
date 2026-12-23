@@ -62,7 +62,7 @@
     "@types/node": "^26.0.0",
     "@types/pacote": "^11.1.8",
     "@types/pg": "^8.15.6",
-    "@vitest/coverage-v8": "^4.0.0",
+    "@vitest/coverage-v8": "^5.0.0",
     "lefthook": "^2.0.0",
     "oxfmt": "0.78.0",
     "oxlint": "^1.93.0",
