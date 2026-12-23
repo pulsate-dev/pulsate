@@ -28,6 +28,36 @@ export class FetchBookmarkService {
     this.#noteVisibility = noteVisibility;
   }
 
+  /**
+   * Clients page by the ID of a returned note, so an empty page would hide every
+   * bookmark behind it. Pages without readable notes are skipped for that reason.
+   */
+  async fetchReadableBookmarkNotes(
+    accountID: AccountID,
+    filter: BookmarkTimelineFilter,
+  ): Promise<Result.Result<Error, Note[]>> {
+    let cursor = filter;
+    while (true) {
+      const noteIDsRes = await this.fetchBookmarkByAccountID(accountID, cursor);
+      if (Result.isErr(noteIDsRes)) {
+        return noteIDsRes;
+      }
+      const noteIDs = Result.unwrap(noteIDsRes);
+      const nextID = filter.afterId ? noteIDs.at(0) : noteIDs.at(-1);
+      if (nextID === undefined) {
+        return Result.ok([]);
+      }
+
+      const notes = await this.fetchBookmarkNotes(accountID, noteIDs);
+      if (Result.isErr(notes) || Result.unwrap(notes).length > 0) {
+        return notes;
+      }
+      cursor = filter.afterId
+        ? { ...filter, afterId: nextID }
+        : { ...filter, beforeId: nextID };
+    }
+  }
+
   async fetchBookmarkByAccountID(
     accountID: AccountID,
     filter: BookmarkTimelineFilter,
@@ -58,8 +88,8 @@ export class FetchBookmarkService {
       return res;
     }
 
-    // The visibility may no longer allow the account to read a note it has bookmarked.
-    return Result.ok(
+    // The account may no longer be allowed to read a note it has bookmarked.
+    return await this.#noteVisibility.excludeFrozenAuthors(
       await this.#noteVisibility.handle({
         accountID,
         notes: Result.unwrap(res),

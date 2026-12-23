@@ -2,6 +2,7 @@ import { Ether, Result } from '@mikuroxina/mini-fn';
 
 import type { AccountID } from '../../accounts/model/account.ts';
 import {
+  type Account,
   type AccountModuleFacade,
   accountModuleFacadeSymbol,
   type PartialAccount,
@@ -64,6 +65,23 @@ export class NoteVisibilityService {
         (note.getVisibility() === 'FOLLOWERS' &&
           followingAuthorIDs.has(note.getAuthorID())),
     );
+  }
+
+  /**
+   * Notes of frozen authors are not readable (see NotePolicy), regardless of their visibility.
+   */
+  public async excludeFrozenAuthors(
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, Note[]>> {
+    const authorIDs = [...new Set(notes.map((note) => note.getAuthorID()))];
+    const authors = await this.#accountModule.fetchAccounts(authorIDs);
+
+    return Result.map((accounts: Account[]) => {
+      const readableAuthorIDs = new Set(
+        accounts.filter((v) => !v.isFrozen()).map((v) => v.getID()),
+      );
+      return notes.filter((note) => readableAuthorIDs.has(note.getAuthorID()));
+    })(authors);
   }
 
   public async isVisibleNoteInList(

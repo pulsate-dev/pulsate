@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createAccount,
+  createPrivilegedAccount,
   errorOf,
   request,
   summarize,
@@ -53,6 +54,47 @@ describe('followers only note of others', () => {
     await request('DELETE', '/v0/accounts/author/follow', {
       token: other.token,
     });
+
+    const res = await request('GET', '/v0/timeline/bookmarks', {
+      token: other.token,
+    });
+
+    expect(await summarize(res)).toStrictEqual({ status: 200, body: [] });
+  });
+
+  it('does not block paging to older bookmarks', async () => {
+    const author = await createAccount('author');
+    const other = await createAccount('other');
+    await request('POST', '/v0/accounts/author/follow', { token: other.token });
+    const readableID = await postNote(author.token, 'PUBLIC');
+    await bookmark(readableID, other.token);
+    // One full page of bookmarks that become unreadable.
+    for (let i = 0; i < 20; i++) {
+      await bookmark(await postNote(author.token, 'FOLLOWERS'), other.token);
+    }
+    await request('DELETE', '/v0/accounts/author/follow', {
+      token: other.token,
+    });
+
+    const res = await request('GET', '/v0/timeline/bookmarks', {
+      token: other.token,
+    });
+
+    expect(await summarize(res)).toMatchObject({
+      status: 200,
+      body: [{ id: readableID }],
+    });
+  });
+});
+
+describe('public note of a frozen author', () => {
+  it('is removed from the bookmark timeline', async () => {
+    const admin = await createPrivilegedAccount('admin');
+    const author = await createAccount('author');
+    const other = await createAccount('other');
+    const noteID = await postNote(author.token, 'PUBLIC');
+    expect((await bookmark(noteID, other.token)).status).toBe(200);
+    await request('PUT', '/v0/accounts/author/freeze', { token: admin.token });
 
     const res = await request('GET', '/v0/timeline/bookmarks', {
       token: other.token,

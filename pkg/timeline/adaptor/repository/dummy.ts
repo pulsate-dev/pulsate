@@ -387,7 +387,7 @@ export class InMemoryBookmarkTimelineRepository
 
       return Result.ok(
         accountNotes
-          .slice(afterIndex)
+          .slice(afterIndex + 1)
           .reverse()
           .map((v) => v[1].getNoteID()),
       );

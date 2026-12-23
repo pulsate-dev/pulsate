@@ -379,18 +379,15 @@ export class TimelineController {
 
     return Cat.doT(monad)
       .addM(
-        'noteIDs',
-        this.#fetchBookmarkTimelineService.fetchBookmarkByAccountID(accountID, {
-          hasAttachment: query.has_attachment,
-          noNsfw: query.no_nsfw,
-          beforeId: query.before_id as NoteID,
-          afterId: query.after_id as NoteID,
-        }),
-      )
-      .addMWith('notes', ({ noteIDs }) =>
-        this.#fetchBookmarkTimelineService.fetchBookmarkNotes(
+        'notes',
+        this.#fetchBookmarkTimelineService.fetchReadableBookmarkNotes(
           accountID,
-          noteIDs,
+          {
+            hasAttachment: query.has_attachment,
+            noNsfw: query.no_nsfw,
+            beforeId: query.before_id as NoteID,
+            afterId: query.after_id as NoteID,
+          },
         ),
       )
       .finishM(({ notes }) => this.#presentNotes(notes, accountID));
