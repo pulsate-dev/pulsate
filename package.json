@@ -11,7 +11,7 @@
     "email": "info@pulsate.dev"
   },
   "engines": {
-    "node": "26.13.1"
+    "node": "26.15.1"
   },
   "scripts": {
     "start": "node --env-file=.env --enable-source-maps main.ts",
@@ -43,15 +43,15 @@
     "@upyo/smtp": "0.6.1",
     "argon2": "0.45.3",
     "blurhash": "2.0.5",
-    "file-type": "22.2.0",
+    "file-type": "22.4.0",
     "hono": "4.13.27",
     "ioredis": "5.11.1",
-    "jose": "6.2.15",
+    "jose": "6.3.1",
     "pg": "8.23.1",
     "prisma": "7.10.1",
     "sharp": "0.35.6",
     "tslog": "4.11.0",
-    "valibot": "1.4.2",
+    "valibot": "1.6.0",
     "yaml": "2.9.1"
   },
   "peerDependencies": {
