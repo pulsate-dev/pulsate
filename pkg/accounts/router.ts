@@ -44,6 +44,7 @@ import {
   GetAccountResponseSchema,
   LoginRequestSchema,
   LoginResponseSchema,
+  RefreshRequestSchema,
   RefreshResponseSchema,
   ResendVerificationEmailRequestSchema,
   SessionIDParamsSchema,
@@ -256,11 +257,8 @@ export const RefreshRoute = createRoute({
   tags: ['accounts'],
   path: '/v0/refresh',
   request: {
-    headers: z.object({
-      Authorization: z.string().openapi({
-        description: 'Bearer token',
-      }),
-    }),
+    // Required so that a request without a JSON body is validated too.
+    body: { ...jsonBody(RefreshRequestSchema), required: true },
   },
   responses: {
     200: okResponse(RefreshResponseSchema),
@@ -277,6 +275,7 @@ export const RefreshRoute = createRoute({
         },
       },
     },
+    403: errorResponse('Forbidden', YouAreFrozen, 'You can not refresh.'),
     500: internalErrorResponse(accountInternalErrorSchema),
   },
 });
