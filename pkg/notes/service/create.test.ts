@@ -2,6 +2,7 @@ import { Result } from '@mikuroxina/mini-fn';
 import { describe, expect, it, type MockedObject, vi } from 'vitest';
 import type { Account } from '../../accounts/model/account.ts';
 import {
+  dummyFrozenAccount,
   dummyNormalAccount1,
   dummyNormalAccount2,
   dummySilencedAccount,
@@ -21,6 +22,7 @@ import {
 import {
   NoteAccountSilencedError,
   NoteAttachmentNotFoundError,
+  NoteInsufficientPermissionError,
 } from '../model/errors.ts';
 import { CreateService } from './create.ts';
 
@@ -85,6 +87,20 @@ describe('CreateService', () => {
     }
     expect(Result.isOk(await creation)).toBe(true);
     publisher.mockRestore();
+  });
+
+  it('cannot be posted by a frozen account', async () => {
+    const result = await createService.handle(
+      'Hello world',
+      '',
+      dummyFrozenAccount.getID(),
+      [],
+      'PUBLIC',
+    );
+
+    expect(Result.unwrapErr(result)).toBeInstanceOf(
+      NoteInsufficientPermissionError,
+    );
   });
 
   it('cannot attach a medium of another account', async () => {

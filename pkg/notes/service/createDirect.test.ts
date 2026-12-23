@@ -16,7 +16,10 @@ import type { MediaModuleFacade } from '../../intermodule/media.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { generateDummyID, generateDummyIDs } from '../../internal/id/dummy.ts';
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';
-import { NoteAttachmentNotFoundError } from '../model/errors.ts';
+import {
+  NoteAttachmentNotFoundError,
+  NoteInsufficientPermissionError,
+} from '../model/errors.ts';
 import type {
   DirectNoteAttachmentRepository,
   DirectNoteRepository,
@@ -209,6 +212,24 @@ describe('CreateDirectNoteService', () => {
     await service.handle('Hello', '', author.getID(), recipient.getID(), []);
 
     expect(mockDirectNoteAttachmentRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('cannot be sent by a frozen account', async () => {
+    vi.mocked(mockAccountModule.fetchAccount).mockResolvedValueOnce(
+      Result.ok(generateDummyAccount({ frozen: 'frozen' })),
+    );
+
+    const res = await service.handle(
+      'Hello',
+      '',
+      author.getID(),
+      recipient.getID(),
+      [],
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      NoteInsufficientPermissionError,
+    );
   });
 
   it('cannot attach a medium of another account', async () => {

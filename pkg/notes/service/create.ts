@@ -20,7 +20,10 @@ import {
   snowflakeIDGeneratorSymbol,
 } from '../../internal/id/mod.ts';
 import { checkVisibilityForSilencedActor } from '../model/createDomainService.ts';
-import { NoteVisibilityInvalidError } from '../model/errors.ts';
+import {
+  NoteInsufficientPermissionError,
+  NoteVisibilityInvalidError,
+} from '../model/errors.ts';
 import { Note, type NoteID, type NoteVisibility } from '../model/note.ts';
 import {
   type NoteAttachmentRepository,
@@ -53,6 +56,17 @@ export class CreateService {
     return (
       Cat.doT(Promise.resultMonad<Error>())
         .addM('actor', fetchActor(this.#deps.accountModule, authorID))
+        .runWith(({ actor }) =>
+          Promise.resolve(
+            actor.isFrozen()
+              ? Result.err(
+                  new NoteInsufficientPermissionError('Account is frozen', {
+                    cause: null,
+                  }),
+                )
+              : Result.ok([]),
+          ),
+        )
         .runWith(({ actor }) =>
           Promise.resolve(
             checkVisibilityForSilencedActor(actor.isSilenced(), visibility),

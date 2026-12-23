@@ -16,6 +16,7 @@ import {
   EmojiNotFound,
   InvalidVisibility,
   NoDestination,
+  NoPermission,
   NoteBookmarkNotFound,
   NoteInternal,
   NoteNotFound,
@@ -71,12 +72,12 @@ export const CreateNoteRoute = createRoute({
       },
     },
     403: {
-      description: 'You are silenced',
+      description: 'You are silenced or not allowed to post',
       content: {
         'application/json': {
           schema: z
             .object({
-              error: YouAreSilenced,
+              error: z.union([YouAreSilenced, NoPermission]),
             })
             .openapi({
               description: "You can't set note visibility to PUBLIC",
@@ -147,12 +148,12 @@ export const RenoteRoute = createRoute({
       },
     },
     403: {
-      description: 'You are silenced',
+      description: 'You are silenced or not allowed to post',
       content: {
         'application/json': {
           schema: z
             .object({
-              error: YouAreSilenced,
+              error: z.union([YouAreSilenced, NoPermission]),
             })
             .openapi({
               description: "You can't set note visibility to PUBLIC",
