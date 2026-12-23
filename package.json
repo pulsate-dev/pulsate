@@ -43,7 +43,7 @@
     "@upyo/smtp": "0.6.1",
     "argon2": "0.45.3",
     "blurhash": "2.0.5",
-    "file-type": "22.2.0",
+    "file-type": "22.4.0",
     "hono": "4.13.27",
     "ioredis": "5.11.1",
     "jose": "6.2.15",
