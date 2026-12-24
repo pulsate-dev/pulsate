@@ -1,5 +1,4 @@
 import { afterAll, beforeEach, vi } from 'vitest';
-
 import { prismaClient } from '../../pkg/adaptors/prisma.ts';
 import { valkeyClient } from '../../pkg/adaptors/valkey.ts';
 
@@ -17,9 +16,8 @@ vi.mock('../../pkg/accounts/adaptor/captcha/turnstile.ts', async () => {
 
 vi.mock('../../pkg/notification/adaptor/email/genericSender.ts', async () => {
   const { Ether } = await import('@mikuroxina/mini-fn');
-  const { emailSenderSymbol } = await import(
-    '../../pkg/notification/model/emailSender.ts'
-  );
+  const { emailSenderSymbol } =
+    await import('../../pkg/notification/model/emailSender.ts');
   const { StubEmailSender } = await import('./stubs/emailSender.ts');
   return {
     SmtpEmailSender: StubEmailSender,

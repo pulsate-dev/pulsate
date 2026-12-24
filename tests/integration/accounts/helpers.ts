@@ -1,5 +1,4 @@
 import { expect } from 'vitest';
-
 import { prismaClient } from '../../../pkg/adaptors/prisma.ts';
 import { app } from '../../../pkg/app.ts';
 
@@ -63,12 +62,17 @@ export const login = async (email: string, passphrase = PASSPHRASE) =>
     body: { email, passphrase, captcha_token: CAPTCHA_TOKEN },
   });
 
-export const tokenOf = async (email: string, passphrase = PASSPHRASE) => {
+export const tokensOf = async (email: string, passphrase = PASSPHRASE) => {
   const res = await login(email, passphrase);
   expect(res.status).toBe(200);
-  const body = (await res.json()) as { authorization_token: string };
-  return body.authorization_token;
+  return (await res.json()) as {
+    authorization_token: string;
+    refresh_token: string;
+  };
 };
+
+export const tokenOf = async (email: string, passphrase = PASSPHRASE) =>
+  (await tokensOf(email, passphrase)).authorization_token;
 
 export const createAccount = async (name: string) => {
   const account = await signUp(name);

@@ -1,6 +1,5 @@
 import type { z } from '@hono/zod-openapi';
 import { Cat, Promise, Result } from '@mikuroxina/mini-fn';
-
 import type { Account, AccountID } from '../../../accounts/model/account.ts';
 import type { AccountModuleFacade } from '../../../intermodule/account.ts';
 import type { NoteModuleFacade } from '../../../intermodule/note.ts';
@@ -131,7 +130,7 @@ export class TimelineController {
           return notes
             .filter((v) => accountsMap.has(v.getAuthorID()))
             .map((note) => {
-              // biome-ignore lint/style/noNonNullAssertion: This variable is safe because it is filtered by the above filter.
+              // oxlint-disable-next-line typescript/no-non-null-assertion -- This variable is safe because it is filtered by the above filter.
               const author = accountsMap.get(note.getAuthorID())!;
               const { headerURL, avatarURL } = profileImages.get(
                 author.getID(),

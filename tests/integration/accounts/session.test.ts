@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import {
   createAccount,
   createPrivilegedAccount,
@@ -7,20 +6,24 @@ import {
   login,
   request,
   summarize,
+  tokensOf,
 } from './helpers.ts';
 
-const refresh = async (token: string) =>
-  request('POST', '/v0/refresh', { token });
+const refresh = async (refreshToken: string) =>
+  request('POST', '/v0/refresh', { body: { refresh_token: refreshToken } });
 
 const unauthorized = errorOf(401, 'UNAUTHORIZED');
 
 describe('POST /v0/login', () => {
-  it('returns an authorization token', async () => {
+  it('returns an authorization token and a refresh token', async () => {
     const account = await createAccount('alice');
 
     expect(await summarize(await login(account.email))).toStrictEqual({
       status: 200,
-      body: { authorization_token: expect.any(String) },
+      body: {
+        authorization_token: expect.any(String),
+        refresh_token: expect.any(String),
+      },
     });
   });
 
@@ -53,16 +56,48 @@ describe('POST /v0/refresh', () => {
   it('returns a new authorization token', async () => {
     const account = await createAccount('alice');
 
-    expect(await summarize(await refresh(account.token))).toStrictEqual({
+    const { refresh_token } = await tokensOf(account.email);
+
+    expect(await summarize(await refresh(refresh_token))).toStrictEqual({
       status: 200,
       body: { authorization_token: expect.any(String) },
     });
+  });
+
+  it('rejects a frozen account', async () => {
+    const admin = await createPrivilegedAccount('admin');
+    const account = await createAccount('alice');
+    const { refresh_token } = await tokensOf(account.email);
+    await request('PUT', '/v0/accounts/alice/freeze', { token: admin.token });
+
+    expect(await summarize(await refresh(refresh_token))).toStrictEqual(
+      errorOf(403, 'YOU_ARE_FROZEN'),
+    );
+  });
+
+  it('rejects a request without a body', async () => {
+    expect(await summarize(await request('POST', '/v0/refresh'))).toStrictEqual(
+      errorOf(400, 'INVALID_TOKEN'),
+    );
   });
 
   it('rejects a broken token', async () => {
     expect(await summarize(await refresh('broken-token'))).toStrictEqual(
       errorOf(400, 'INVALID_TOKEN'),
     );
+  });
+});
+
+describe('authentication', () => {
+  it('rejects a refresh token in place of an authorization token', async () => {
+    const account = await createAccount('alice');
+    const { refresh_token } = await tokensOf(account.email);
+
+    const res = await request('DELETE', '/v0/sessions', {
+      token: refresh_token,
+    });
+
+    expect(await summarize(res)).toStrictEqual(unauthorized);
   });
 });
 
@@ -81,9 +116,10 @@ describe('DELETE /v0/sessions', () => {
 
   it('invalidates refreshing', async () => {
     const account = await createAccount('alice');
+    const { refresh_token } = await tokensOf(account.email);
     await revokeAll(account.token);
 
-    expect(await summarize(await refresh(account.token))).toStrictEqual(
+    expect(await summarize(await refresh(refresh_token))).toStrictEqual(
       errorOf(400, 'INVALID_TOKEN'),
     );
   });
