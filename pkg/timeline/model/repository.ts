@@ -1,7 +1,7 @@
 import { Ether, type Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { DirectNote, DirectNoteID } from '../../notes/model/directNote.ts';
-import type { Note, NoteID, NoteVisibility } from '../../notes/model/note.ts';
+import type { Note, NoteID } from '../../notes/model/note.ts';
 import type { List, ListID } from './list.ts';
 
 export interface FetchAccountTimelineFilter {
@@ -25,6 +25,12 @@ export interface FetchAccountTimelineFilter {
 }
 export type FetchHomeTimelineFilter = Omit<FetchAccountTimelineFilter, 'id'>;
 export type FetchListTimelineFilter = Omit<FetchAccountTimelineFilter, 'id'>;
+export interface FetchLatestNotesFilter {
+  authorIDs: readonly AccountID[];
+  /** Whether FOLLOWERS notes are fetched */
+  includeFollowersNotes: boolean;
+  limit: number;
+}
 
 export interface TimelineRepository {
   /**
@@ -69,16 +75,12 @@ export interface TimelineRepository {
   ): Promise<Result.Result<Error, Note[]>>;
 
   /**
-   * @description Fetch the latest notes written by any of the authors
-   * @param authorIDs IDs of the note authors
-   * @param visibilities only notes with one of these visibilities are fetched
-   * @param limit maximum number of notes
+   * @description Fetch the latest notes written by any of the authors, except DIRECT notes
+   * @param filter Filter for fetching notes
    * @return {@link Note}[] sorted by CreatedAt descending
    * */
-  fetchLatestNotesByAuthorIDs(
-    authorIDs: readonly AccountID[],
-    visibilities: readonly Exclude<NoteVisibility, 'DIRECT'>[],
-    limit: number,
+  fetchLatestNotes(
+    filter: FetchLatestNotesFilter,
   ): Promise<Result.Result<Error, Note[]>>;
 }
 export const timelineRepoSymbol = Ether.newEtherSymbol<TimelineRepository>();

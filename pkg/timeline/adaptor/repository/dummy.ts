@@ -23,6 +23,7 @@ import {
   type ConversationRepository,
   type FetchAccountTimelineFilter,
   type FetchHomeTimelineFilter,
+  type FetchLatestNotesFilter,
   type FetchListTimelineFilter,
   type ListRepository,
   listRepoSymbol,
@@ -232,12 +233,14 @@ export class InMemoryTimelineRepository implements TimelineRepository {
     );
   }
 
-  async fetchLatestNotesByAuthorIDs(
-    authorIDs: readonly AccountID[],
-    visibilities: readonly Exclude<NoteVisibility, 'DIRECT'>[],
-    limit: number,
-  ): Promise<Result.Result<Error, Note[]>> {
-    const allowed: readonly NoteVisibility[] = visibilities;
+  async fetchLatestNotes({
+    authorIDs,
+    includeFollowersNotes,
+    limit,
+  }: FetchLatestNotesFilter): Promise<Result.Result<Error, Note[]>> {
+    const allowed: readonly NoteVisibility[] = includeFollowersNotes
+      ? ['PUBLIC', 'HOME', 'FOLLOWERS']
+      : ['PUBLIC', 'HOME'];
     return Result.ok(
       [...this.#data.values()]
         .filter(

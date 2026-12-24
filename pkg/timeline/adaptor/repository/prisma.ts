@@ -28,6 +28,7 @@ import {
   conversationRepoSymbol,
   type FetchAccountTimelineFilter,
   type FetchHomeTimelineFilter,
+  type FetchLatestNotesFilter,
   type FetchListTimelineFilter,
   type ListRepository,
   listRepoSymbol,
@@ -204,18 +205,19 @@ export class PrismaTimelineRepository implements TimelineRepository {
     return Result.ok(this.deserialize(publicNotes));
   }
 
-  async fetchLatestNotesByAuthorIDs(
-    authorIDs: readonly AccountID[],
-    visibilities: readonly Exclude<NoteVisibility, 'DIRECT'>[],
-    limit: number,
-  ): Promise<Result.Result<Error, Note[]>> {
-    const visibilityValues = { PUBLIC: 0, HOME: 1, FOLLOWERS: 2 } as const;
+  async fetchLatestNotes({
+    authorIDs,
+    includeFollowersNotes,
+    limit,
+  }: FetchLatestNotesFilter): Promise<Result.Result<Error, Note[]>> {
+    // NOTE: 0: PUBLIC, 1: HOME, 2: FOLLOWERS
+    const visibilities = includeFollowersNotes ? [0, 1, 2] : [0, 1];
     try {
       const notes = await this.#prisma.note.findMany({
         where: {
           // NOTE: prisma requires non-readonly Array in here
           authorId: { in: authorIDs as AccountID[] },
-          visibility: { in: visibilities.map((v) => visibilityValues[v]) },
+          visibility: { in: visibilities },
           deletedAt: null,
         },
         orderBy: { createdAt: 'desc' },

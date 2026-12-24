@@ -44,11 +44,11 @@ export class RebuildTimelineService {
     return Cat.doT(monad)
       .addM('followings', this.#accountModule.fetchFollowings(accountID))
       .addMWith('notes', ({ followings }) =>
-        this.#timelineRepository.fetchLatestNotesByAuthorIDs(
-          [accountID, ...followings.map((v) => v.id)],
-          ['PUBLIC', 'HOME', 'FOLLOWERS'],
-          TIMELINE_CACHE_LIMIT,
-        ),
+        this.#timelineRepository.fetchLatestNotes({
+          authorIDs: [accountID, ...followings.map((v) => v.id)],
+          includeFollowersNotes: true,
+          limit: TIMELINE_CACHE_LIMIT,
+        }),
       )
       .runWith(({ notes }) =>
         monad.map(() => [])(
@@ -73,11 +73,11 @@ export class RebuildTimelineService {
     return Cat.doT(monad)
       .addM('list', this.#listRepository.fetchList(listID))
       .addMWith('notes', ({ list }) =>
-        this.#timelineRepository.fetchLatestNotesByAuthorIDs(
-          list.getMemberIds(),
-          ['PUBLIC', 'HOME'],
-          TIMELINE_CACHE_LIMIT,
-        ),
+        this.#timelineRepository.fetchLatestNotes({
+          authorIDs: list.getMemberIds(),
+          includeFollowersNotes: false,
+          limit: TIMELINE_CACHE_LIMIT,
+        }),
       )
       .runWith(({ notes }) =>
         monad.map(() => [])(
