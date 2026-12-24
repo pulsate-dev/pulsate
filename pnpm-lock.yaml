@@ -69,8 +69,8 @@ importers:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.12)
       tslog:
-        specifier: 4.11.0
-        version: 4.11.0
+        specifier: 5.5.1
+        version: 5.5.1
       valibot:
         specifier: 1.6.0
         version: 1.6.0(typescript@6.0.3)
@@ -2251,9 +2251,10 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
-  tslog@4.11.0:
-    resolution: {integrity: sha512-gBe0FTKkRpOv3DenGipjQWQe073jNd1cOLj3nYfVM0/NP29sQzAIx6kfyfTTsQOiWMC+B+tSr289lNXtu7HCmQ==}
-    engines: {node: '>=16'}
+  tslog@5.5.1:
+    resolution: {integrity: sha512-KXXe8BAxE/DGGmWjjyMlv6h4xcm8phKlD42aCOn4u5GdCc23SzSP6Z5nEa+43R2j9fNQhqlG/EbfYeA621VoUw==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   tuf-js@6.0.3:
     resolution: {integrity: sha512-CQz50PPEMX20Fv7VMjsZLrCT7sb5TZ1I43h59JPO7AixmWBJKbgYNLBbRUYXI4dAR1/gdi964+XG7vxIN98wzQ==}
@@ -4416,7 +4417,7 @@ snapshots:
   tslib@2.9.1:
     optional: true
 
-  tslog@4.11.0: {}
+  tslog@5.5.1: {}
 
   tuf-js@6.0.3(supports-color@7.2.0):
     dependencies:
