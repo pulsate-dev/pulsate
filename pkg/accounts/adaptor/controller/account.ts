@@ -237,23 +237,6 @@ export class AccountController {
       .finish(() => undefined);
   }
 
-  async unFreezeAccount(
-    actorID: AccountID,
-    { name }: z.infer<typeof AccountNameParamsSchema>,
-  ): Promise<Result.Result<Error, void>> {
-    const monad = Promise.resultMonad<Error>();
-
-    return Cat.doT(monad)
-      .addM(
-        'result',
-        this.#freezeService.undoFreeze(
-          this.#principalOf(actorID),
-          name as AccountName,
-        ),
-      )
-      .finish(() => undefined);
-  }
-
   async verifyEmail(
     { name }: z.infer<typeof AccountNameParamsSchema>,
     { token }: z.infer<typeof VerifyEmailRequestSchema>,

@@ -32,32 +32,6 @@ export class FreezeService {
     principal: Principal<AccountID>,
     targetName: AccountName,
   ): Promise<Result.Result<Error, boolean>> {
-    return this.#handle(
-      principal,
-      targetName,
-      AccountModerationAction.freeze,
-      (account, actorID) => account.setFreeze(actorID),
-    );
-  }
-
-  async undoFreeze(
-    principal: Principal<AccountID>,
-    targetName: AccountName,
-  ): Promise<Result.Result<Error, boolean>> {
-    return this.#handle(
-      principal,
-      targetName,
-      AccountModerationAction.unfreeze,
-      (account, actorID) => account.setUnfreeze(actorID),
-    );
-  }
-
-  #handle(
-    principal: Principal<AccountID>,
-    targetName: AccountName,
-    action: AccountModerationAction,
-    apply: (account: Account, actorID: AccountID) => Result.Result<Error, void>,
-  ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
@@ -68,7 +42,7 @@ export class FreezeService {
           Promise.resolve(
             AccountModerationPolicy.authorize(
               principal,
-              action,
+              AccountModerationAction.freeze,
               account.getID(),
               {
                 ...actorContextOf(actor),
@@ -83,7 +57,7 @@ export class FreezeService {
       )
       .runWith(({ account, actorAccount }) =>
         monad.map(() => [])(
-          Promise.resolve(apply(account, actorAccount.getID())),
+          Promise.resolve(account.setFreeze(actorAccount.getID())),
         ),
       )
       .runWith(({ account }) =>

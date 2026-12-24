@@ -31,7 +31,6 @@ const notActivatedAdmin = generateDummyAccount({
 
 const actions = [
   AccountModerationAction.freeze,
-  AccountModerationAction.unfreeze,
   AccountModerationAction.silence,
   AccountModerationAction.unsilence,
 ];

@@ -22,10 +22,6 @@ const createAccounts = () => ({
     role: 'moderator',
   }),
   normal: generateDummyAccount({ name: '@carol@example.com' }),
-  frozenTarget: generateDummyAccount({
-    name: '@david@example.com',
-    frozen: 'frozen',
-  }),
   frozenAdmin: generateDummyAccount({
     name: '@erin@example.com',
     role: 'admin',
@@ -67,27 +63,6 @@ describe('FreezeService', () => {
     ]);
   });
 
-  it('unset account freeze', async () => {
-    await freezeService.setFreeze(
-      principalOf(accounts.admin),
-      '@john@example.com',
-    );
-
-    const res = await freezeService.undoFreeze(
-      principalOf(accounts.admin),
-      '@john@example.com',
-    );
-
-    expect(Result.isOk(res)).toBe(true);
-    const account = Option.unwrap(
-      await repository.findByName('@john@example.com'),
-    );
-    expect(account.isFrozen()).toBe(false);
-    expect(eventPublisher.publishMany).toHaveBeenCalledWith([
-      expect.objectContaining({ eventName: 'account.admin.unfrozen' }),
-    ]);
-  });
-
   it('moderator can freeze a normal account', async () => {
     const res = await freezeService.setFreeze(
       principalOf(accounts.moderator),
@@ -110,18 +85,7 @@ describe('FreezeService', () => {
       expect(accounts.admin.isFrozen()).toBe(false);
     });
 
-    it('cannot unFreeze self', async () => {
-      const result = await freezeService.undoFreeze(
-        principalOf(accounts.admin),
-        '@alice@example.com',
-      );
-
-      expect(Result.unwrapErr(result)).toBeInstanceOf(
-        AccountInsufficientPermissionError,
-      );
-    });
-
-    it('cannot freeze/unFreeze if actor is not admin or moderator', async () => {
+    it('cannot freeze if actor is not admin or moderator', async () => {
       const result = await freezeService.setFreeze(
         principalOf(accounts.normal),
         '@john@example.com',
@@ -130,18 +94,9 @@ describe('FreezeService', () => {
         AccountInsufficientPermissionError,
       );
       expect(accounts.target.isFrozen()).toBe(false);
-
-      const unFreezeRes = await freezeService.undoFreeze(
-        principalOf(accounts.target),
-        '@david@example.com',
-      );
-      expect(Result.unwrapErr(unFreezeRes)).toBeInstanceOf(
-        AccountInsufficientPermissionError,
-      );
-      expect(accounts.frozenTarget.isFrozen()).toBe(true);
     });
 
-    it('moderator can freeze/unFreeze only normal account', async () => {
+    it('moderator can freeze only normal account', async () => {
       const result = await freezeService.setFreeze(
         principalOf(accounts.moderator),
         '@alice@example.com',
