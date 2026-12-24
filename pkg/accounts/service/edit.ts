@@ -18,7 +18,6 @@ import {
   type AccountRepository,
   accountRepoSymbol,
 } from '../model/repository.ts';
-import type { SessionID } from '../model/session.ts';
 import { AccountAction, AccountPolicy } from '../policy/accountPolicy.ts';
 import { actorStateOf } from '../policy/actorState.ts';
 import { findActor } from './actorLookup.ts';
@@ -121,7 +120,7 @@ export class EditService {
     principal: Principal<AccountID>,
     target: AccountName,
     newPassphrase: string,
-    current: { passphrase: string; sessionID: SessionID },
+    currentPassphrase: string,
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
@@ -133,7 +132,7 @@ export class EditService {
             principal,
             target,
             newPassphrase,
-            current.passphrase,
+            currentPassphrase,
           ),
         )
         .addMWith('encoded', () =>
@@ -153,20 +152,28 @@ export class EditService {
             Promise.resolve(account.setPassphraseHash(encoded)),
           ),
         )
-        .runWith(({ account }) =>
-          monad.map(() => [])(this.#accountRepository.edit(account)),
-        )
-        .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
-        // Revoked after saving, so that the old passphrase cannot open a new session in between.
+        // Revoked before saving, so that a failure here leaves the passphrase unchanged and the request can be retried.
         .runWith(({ account }) =>
           monad.map(() => [])(
-            this.#sessionService.revokeAccountAllSessions(
+            this.#sessionService.forceRevokeAccountAllSessions(
               principal,
               account.getID(),
-              current.sessionID,
             ),
           ),
         )
+        .runWith(({ account }) =>
+          monad.map(() => [])(this.#accountRepository.edit(account)),
+        )
+        // Revoked again, since a login may have used the old passphrase before it was overwritten.
+        .runWith(({ account }) =>
+          monad.map(() => [])(
+            this.#sessionService.forceRevokeAccountAllSessions(
+              principal,
+              account.getID(),
+            ),
+          ),
+        )
+        .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
         .finish(() => true)
     );
   }

@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { Result } from '@mikuroxina/mini-fn';
+import { describe, expect, it, vi } from 'vitest';
+import { PrismaAccountRepository } from '../../../pkg/accounts/adaptor/repository/prisma/prisma.ts';
+import { ValkeySessionRepository } from '../../../pkg/accounts/adaptor/repository/valkey/session.ts';
+import { AccountInternalError } from '../../../pkg/accounts/model/errors.ts';
+import { Argon2idPasswordEncoder } from '../../../pkg/internal/password/mod.ts';
 import {
   createAccount,
   errorOf,
@@ -150,6 +155,56 @@ describe('PATCH /v0/accounts/:name', () => {
     const res = await login(account.email);
 
     expect(await summarize(res)).toStrictEqual(errorOf(400, 'FAILED_TO_LOGIN'));
+  });
+
+  it('revokes a session opened with the old passphrase while the change is being saved', async () => {
+    const account = await createAccount('alice');
+    const edit = PrismaAccountRepository.prototype.edit;
+    let token = '';
+    vi.spyOn(
+      PrismaAccountRepository.prototype,
+      'edit',
+      // The bio is saved first, so the second call is the one that saves the passphrase.
+    )
+      .mockImplementationOnce(edit)
+      .mockImplementationOnce(async function (
+        this: PrismaAccountRepository,
+        ...args
+      ) {
+        const res = await login(account.email);
+        expect(res.status).toBe(200);
+        token = ((await res.json()) as { authorization_token: string })
+          .authorization_token;
+        return edit.apply(this, args);
+      });
+    await patch('alice', account.token, {
+      passphrase: 'New-Correct-Horse-Battery-9',
+      current_passphrase: PASSPHRASE,
+      bio: '',
+    });
+
+    const res = await patch('alice', token, { bio: '' });
+
+    expect(await summarize(res)).toStrictEqual(errorOf(401, 'UNAUTHORIZED'));
+  });
+
+  it('keeps the passphrase when the sessions cannot be revoked', async () => {
+    const account = await createAccount('alice');
+    vi.spyOn(
+      ValkeySessionRepository.prototype,
+      'forceRevokeAccountAllSessions',
+    ).mockResolvedValueOnce(
+      Result.err(new AccountInternalError('store is down', { cause: null })),
+    );
+
+    const res = await patch('alice', account.token, {
+      passphrase: 'New-Correct-Horse-Battery-9',
+      current_passphrase: PASSPHRASE,
+      bio: '',
+    });
+
+    expect(res.status).toBe(500);
+    expect((await login(account.email)).status).toBe(200);
   });
 
   it('keeps the passphrase and the sessions when another field is rejected', async () => {

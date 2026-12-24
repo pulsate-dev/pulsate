@@ -144,6 +144,37 @@ export class SessionService {
       )
       .finish(() => undefined);
   }
+
+  /**
+   * Revokes all sessions including the caller's own, without requiring it to be active.
+   * For operations that have verified the credentials again.
+   */
+  async forceRevokeAccountAllSessions(
+    principal: Principal<AccountID>,
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, void>> {
+    const authorized = SessionPolicy.authorize(
+      principal,
+      SessionAction.revokeAll,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
+    return await Cat.doT(Promise.resultMonad<Error>())
+      .addM(
+        'revokedThrough',
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .runWith(({ revokedThrough }) =>
+        this.#repository
+          .forceRevokeAccountAllSessions(accountID, revokedThrough)
+          .then(Result.map(() => [])),
+      )
+      .finish(() => undefined);
+  }
 }
 
 export const sessionServiceSymbol = Ether.newEtherSymbol<SessionService>();

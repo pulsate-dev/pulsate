@@ -157,7 +157,7 @@ export class AccountController {
   }
 
   async updateAccount(
-    actor: { accountID: AccountID; sessionID: SessionID },
+    actorID: AccountID,
     { name }: z.infer<typeof AccountNameParamsSchema>,
     body: z.infer<typeof UpdateAccountRequestSchema>,
   ): Promise<
@@ -173,7 +173,7 @@ export class AccountController {
           () =>
             monad.map(() => [])(
               this.#editService.checkPassphraseChange(
-                this.#principalOf(actor.accountID),
+                this.#principalOf(actorID),
                 name as AccountName,
                 body.passphrase as string,
                 body.current_passphrase ?? '',
@@ -185,7 +185,7 @@ export class AccountController {
           () =>
             monad.map(() => [])(
               this.#editService.editNickname(
-                this.#principalOf(actor.accountID),
+                this.#principalOf(actorID),
                 name as AccountName,
                 body.nickname as string,
               ),
@@ -196,7 +196,7 @@ export class AccountController {
           () =>
             monad.map(() => [])(
               this.#editService.editEmail(
-                this.#principalOf(actor.accountID),
+                this.#principalOf(actorID),
                 name as AccountName,
                 body.email as string,
               ),
@@ -205,7 +205,7 @@ export class AccountController {
         .runWith(() =>
           monad.map(() => [])(
             this.#editService.editBio(
-              this.#principalOf(actor.accountID),
+              this.#principalOf(actorID),
               name as AccountName,
               body.bio,
             ),
@@ -217,13 +217,10 @@ export class AccountController {
           () =>
             monad.map(() => [])(
               this.#editService.editPassphrase(
-                this.#principalOf(actor.accountID),
+                this.#principalOf(actorID),
                 name as AccountName,
                 body.passphrase as string,
-                {
-                  passphrase: body.current_passphrase ?? '',
-                  sessionID: actor.sessionID,
-                },
+                body.current_passphrase ?? '',
               ),
             ),
         )

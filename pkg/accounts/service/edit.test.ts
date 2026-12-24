@@ -16,7 +16,6 @@ import {
   AccountAuthenticationFailedError,
   AccountInsufficientPermissionError,
 } from '../model/errors.ts';
-import type { SessionID } from '../model/session.ts';
 import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { EditService } from './edit.ts';
 import type { SessionService } from './session.ts';
@@ -27,7 +26,7 @@ const eventPublisher = {
   publishMany: vi.fn(async () => Result.ok(undefined)),
 } as const satisfies MockedObject<EventPublisher>;
 const sessionService = {
-  revokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
+  forceRevokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
 } as const satisfies Partial<MockedObject<SessionService>>;
 const editService = new EditService(
   repository,
@@ -35,10 +34,7 @@ const editService = new EditService(
   eventPublisher,
   sessionService as unknown as SessionService,
 );
-const current = {
-  passphrase: 'じゃすた・いぐざんぽぅ',
-  sessionID: 'sid-1' as SessionID,
-};
+const current = 'じゃすた・いぐざんぽぅ';
 
 describe('EditService', () => {
   let account: Account;
@@ -192,10 +188,12 @@ describe('EditService', () => {
       );
 
       expect(Result.isOk(result)).toBe(true);
-      expect(sessionService.revokeAccountAllSessions).toHaveBeenCalledWith(
+      expect(
+        sessionService.forceRevokeAccountAllSessions,
+      ).toHaveBeenCalledTimes(2);
+      expect(sessionService.forceRevokeAccountAllSessions).toHaveBeenCalledWith(
         principalOf(account),
         account.getID(),
-        current.sessionID,
       );
     });
 
@@ -206,14 +204,16 @@ describe('EditService', () => {
         principalOf(account),
         '@john@example.com',
         'new-passphrase',
-        { ...current, passphrase: 'wrong-passphrase' },
+        'wrong-passphrase',
       );
 
       expect(Result.unwrapErr(result)).toBeInstanceOf(
         AccountAuthenticationFailedError,
       );
       expect(account.getPassphraseHash()).toBe(before);
-      expect(sessionService.revokeAccountAllSessions).not.toHaveBeenCalled();
+      expect(
+        sessionService.forceRevokeAccountAllSessions,
+      ).not.toHaveBeenCalled();
     });
   });
 

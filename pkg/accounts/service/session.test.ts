@@ -19,6 +19,7 @@ const repository: SessionRepository = {
   verify: vi.fn(async () => Result.ok(undefined)),
   revokeSingleSession: vi.fn(async () => Result.ok(undefined)),
   revokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
+  forceRevokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
 };
 const mockClock = new MockClock(now);
 const service = new SessionService(
@@ -168,6 +169,10 @@ describe('SessionService', () => {
         accountID,
         sessionID,
       );
+      const forced = await service.forceRevokeAccountAllSessions(
+        principal,
+        accountID,
+      );
 
       expect(Result.unwrapErr(single)).toBeInstanceOf(
         AccountInsufficientPermissionError,
@@ -175,8 +180,12 @@ describe('SessionService', () => {
       expect(Result.unwrapErr(all)).toBeInstanceOf(
         AccountInsufficientPermissionError,
       );
+      expect(Result.unwrapErr(forced)).toBeInstanceOf(
+        AccountInsufficientPermissionError,
+      );
       expect(repository.revokeSingleSession).not.toHaveBeenCalled();
       expect(repository.revokeAccountAllSessions).not.toHaveBeenCalled();
+      expect(repository.forceRevokeAccountAllSessions).not.toHaveBeenCalled();
     },
   );
 });
