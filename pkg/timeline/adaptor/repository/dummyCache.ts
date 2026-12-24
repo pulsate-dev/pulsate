@@ -12,6 +12,7 @@ import {
 
 export class InMemoryTimelineCacheRepository implements TimelineNotesCacheRepository {
   #data: Map<CacheObjectKey, NoteID[]>;
+  readonly #built = new Set<CacheObjectKey>();
   constructor(
     homeData: [AccountID, NoteID[]][] = [],
     listData: [ListID, NoteID[]][] = [],
@@ -67,6 +68,20 @@ export class InMemoryTimelineCacheRepository implements TimelineNotesCacheReposi
     return Result.ok(undefined);
   }
 
+  async isHomeTimelineBuilt(
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, boolean>> {
+    return Result.ok(
+      this.#built.has(this.generateObjectKey(accountID, 'home')),
+    );
+  }
+
+  async isListTimelineBuilt(
+    listID: ListID,
+  ): Promise<Result.Result<Error, boolean>> {
+    return Result.ok(this.#built.has(this.generateObjectKey(listID, 'list')));
+  }
+
   async replaceHomeTimeline(
     accountID: AccountID,
     notes: readonly Note[],
@@ -86,6 +101,7 @@ export class InMemoryTimelineCacheRepository implements TimelineNotesCacheReposi
     objectKey: CacheObjectKey,
     notes: readonly Note[],
   ): Result.Result<Error, void> {
+    this.#built.add(objectKey);
     if (notes.length === 0) {
       this.#data.delete(objectKey);
     } else {
@@ -139,6 +155,7 @@ export class InMemoryTimelineCacheRepository implements TimelineNotesCacheReposi
     });
 
     this.#data = new Map([...home, ...list]);
+    this.#built.clear();
   }
 
   async deleteNotesFromHomeTimeline(

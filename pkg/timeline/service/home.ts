@@ -9,23 +9,49 @@ import {
   timelineNotesCacheRepoSymbol,
   timelineRepoSymbol,
 } from '../model/repository.ts';
+import {
+  type RebuildTimelineService,
+  rebuildTimelineSymbol,
+} from './rebuild.ts';
 
 export class HomeTimelineService {
   readonly #timelineCacheRepository: TimelineNotesCacheRepository;
   readonly #timelineRepository: TimelineRepository;
+  readonly #rebuildTimelineService: RebuildTimelineService;
   constructor(
     timelineCacheRepository: TimelineNotesCacheRepository,
     timelineRepository: TimelineRepository,
+    rebuildTimelineService: RebuildTimelineService,
   ) {
     this.#timelineCacheRepository = timelineCacheRepository;
     this.#timelineRepository = timelineRepository;
+    this.#rebuildTimelineService = rebuildTimelineService;
+  }
+
+  // NOTE: A failure is only logged, so that what is left in the cache can still be read.
+  async #rebuildIfNotBuilt(accountID: AccountID): Promise<void> {
+    const built =
+      await this.#timelineCacheRepository.isHomeTimelineBuilt(accountID);
+    if (Result.isOk(built) && Result.unwrap(built)) {
+      return;
+    }
+    const rebuilt = Result.isErr(built)
+      ? built
+      : await this.#rebuildTimelineService.rebuildHome(accountID);
+    if (Result.isErr(rebuilt)) {
+      timelineModuleLogger.warn(
+        'Failed to rebuild home timeline cache',
+        Result.unwrapErr(rebuilt),
+      );
+    }
   }
 
   async fetchHomeTimeline(
     accountID: AccountID,
     filter: FetchHomeTimelineFilter,
   ): Promise<Result.Result<Error, Note[]>> {
-    // ToDo: get note IDs from cache repository
+    await this.#rebuildIfNotBuilt(accountID);
+
     const noteIDsRes =
       await this.#timelineCacheRepository.getHomeTimeline(accountID);
     if (Result.isErr(noteIDsRes)) {
@@ -43,10 +69,15 @@ export class HomeTimelineService {
 export const homeTimelineSymbol = Ether.newEtherSymbol<HomeTimelineService>();
 export const homeTimeline = Ether.newEther(
   homeTimelineSymbol,
-  ({ timelineRepository, timelineCacheRepository }) =>
-    new HomeTimelineService(timelineCacheRepository, timelineRepository),
+  ({ timelineRepository, timelineCacheRepository, rebuildTimelineService }) =>
+    new HomeTimelineService(
+      timelineCacheRepository,
+      timelineRepository,
+      rebuildTimelineService,
+    ),
   {
     timelineCacheRepository: timelineNotesCacheRepoSymbol,
     timelineRepository: timelineRepoSymbol,
+    rebuildTimelineService: rebuildTimelineSymbol,
   },
 );

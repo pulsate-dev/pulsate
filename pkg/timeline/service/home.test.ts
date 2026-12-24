@@ -1,26 +1,28 @@
 import { Result } from '@mikuroxina/mini-fn';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dummyNormalAccount1 } from '../../accounts/testData/testData.ts';
-import { InMemoryTimelineRepository } from '../adaptor/repository/dummy.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
+import {
+  InMemoryListRepository,
+  InMemoryTimelineRepository,
+} from '../adaptor/repository/dummy.ts';
 import { InMemoryTimelineCacheRepository } from '../adaptor/repository/dummyCache.ts';
 import {
   dummyDirectNote,
   dummyFollowersNote,
   dummyHomeNote,
+  dummyNoteAuthorID,
   dummyPublicNote,
 } from '../testData/testData.ts';
 import { HomeTimelineService } from './home.ts';
+import { RebuildTimelineService } from './rebuild.ts';
 
 describe('HomeTimelineService', () => {
-  const timelineCacheRepository = new InMemoryTimelineCacheRepository([
-    [
-      dummyNormalAccount1.getID(),
-      [
-        dummyPublicNote.getID(),
-        dummyHomeNote.getID(),
-        dummyFollowersNote.getID(),
-      ],
-    ],
+  const timelineCacheRepository = new InMemoryTimelineCacheRepository();
+  timelineCacheRepository.replaceHomeTimeline(dummyNormalAccount1.getID(), [
+    dummyPublicNote,
+    dummyHomeNote,
+    dummyFollowersNote,
   ]);
   const timelineRepository = new InMemoryTimelineRepository([
     dummyPublicNote,
@@ -31,7 +33,34 @@ describe('HomeTimelineService', () => {
   const homeTimelineService = new HomeTimelineService(
     timelineCacheRepository,
     timelineRepository,
+    new RebuildTimelineService(
+      dummyAccountModuleFacade,
+      new InMemoryListRepository(),
+      timelineRepository,
+      timelineCacheRepository,
+    ),
   );
+
+  it('rebuilds a timeline which has only pushed notes', async () => {
+    const accountID = dummyNoteAuthorID;
+    await timelineCacheRepository.addNotesToHomeTimeline(accountID, [
+      dummyFollowersNote,
+    ]);
+    vi.spyOn(dummyAccountModuleFacade, 'fetchFollowings').mockResolvedValueOnce(
+      Result.ok([]),
+    );
+
+    const res = await homeTimelineService.fetchHomeTimeline(accountID, {
+      hasAttachment: false,
+      noNsfw: false,
+    });
+
+    expect(Result.unwrap(res).map((v) => v.getID())).toStrictEqual([
+      dummyFollowersNote.getID(),
+      dummyHomeNote.getID(),
+      dummyPublicNote.getID(),
+    ]);
+  });
 
   it('Successfully get home timeline', async () => {
     const res = await homeTimelineService.fetchHomeTimeline(
