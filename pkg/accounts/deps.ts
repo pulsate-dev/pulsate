@@ -32,6 +32,7 @@ import { fetchFollow } from './service/fetchFollow.ts';
 import { follow } from './service/follow.ts';
 import { freeze } from './service/freeze.ts';
 import { accountHeader } from './service/header.ts';
+import { refresh } from './service/refresh.ts';
 import { register } from './service/register.ts';
 import { fetchRelationship } from './service/relationships.ts';
 import { resendToken } from './service/resendToken.ts';
@@ -100,6 +101,12 @@ export const controller = new AccountController({
       .feed(composer(liftOverPromise(argon2idPasswordEncoder)))
       .feed(composer(liftOverPromise(sessionServiceWithDeps)))
       .feed(composer(liftOverPromise(clock))).value,
+  ),
+  refreshService: await Ether.runEtherT(
+    Cat.cat(liftOverPromise(refresh))
+      .feed(composer(liftOverPromise(accountRepository)))
+      .feed(composer(authToken))
+      .feed(composer(liftOverPromise(sessionServiceWithDeps))).value,
   ),
   editService: Ether.runEther(
     Cat.cat(edit)

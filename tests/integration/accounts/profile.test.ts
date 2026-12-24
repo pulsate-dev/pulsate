@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-import { Argon2idPasswordEncoder } from '../../../pkg/internal/password/mod.ts';
+import { describe, expect, it } from 'vitest';
 import {
   createAccount,
   errorOf,

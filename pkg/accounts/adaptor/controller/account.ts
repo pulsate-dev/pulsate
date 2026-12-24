@@ -1,14 +1,13 @@
 import type { z } from '@hono/zod-openapi';
 import { Cat, Option, Promise, Result } from '@mikuroxina/mini-fn';
-
 import type { Medium, MediumID } from '../../../drive/model/medium.ts';
 import type { Principal } from '../../../internal/policy/principal.ts';
 import type { AccountID, AccountName } from '../../model/account.ts';
 import type { SessionID } from '../../model/session.ts';
 import type { AuthenticateService } from '../../service/authenticate.ts';
 import type {
-  AuthenticationToken,
   AuthenticationTokenService,
+  RefreshToken,
 } from '../../service/authenticationTokenService.ts';
 import type { AccountAvatarService } from '../../service/avatar.ts';
 import type { EditService } from '../../service/edit.ts';
@@ -17,6 +16,7 @@ import type { FetchFollowService } from '../../service/fetchFollow.ts';
 import type { FollowService } from '../../service/follow.ts';
 import type { FreezeService } from '../../service/freeze.ts';
 import type { AccountHeaderService } from '../../service/header.ts';
+import type { RefreshService } from '../../service/refresh.ts';
 import type { RegisterService } from '../../service/register.ts';
 import type { FetchRelationshipService } from '../../service/relationships.ts';
 import type { ResendVerifyTokenService } from '../../service/resendToken.ts';
@@ -53,6 +53,7 @@ export class AccountController {
   readonly #freezeService: FreezeService;
   readonly #verifyAccountTokenService: VerifyAccountTokenService;
   readonly #authenticateService: AuthenticateService;
+  readonly #refreshService: RefreshService;
   readonly #silenceService: SilenceService;
   readonly #followService: FollowService;
   readonly #unFollowService: UnfollowService;
@@ -71,6 +72,7 @@ export class AccountController {
     freezeService: FreezeService;
     verifyAccountTokenService: VerifyAccountTokenService;
     authenticateService: AuthenticateService;
+    refreshService: RefreshService;
     silenceService: SilenceService;
     followService: FollowService;
     unFollowService: UnfollowService;
@@ -88,6 +90,7 @@ export class AccountController {
     this.#freezeService = args.freezeService;
     this.#verifyAccountTokenService = args.verifyAccountTokenService;
     this.#authenticateService = args.authenticateService;
+    this.#refreshService = args.refreshService;
     this.#silenceService = args.silenceService;
     this.#followService = args.followService;
     this.#unFollowService = args.unFollowService;
@@ -390,8 +393,11 @@ export class AccountController {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM('token', this.#authenticateService.handle(email, passphrase))
-      .finish(({ token }) => ({ authorization_token: token }));
+      .addM('tokens', this.#authenticateService.handle(email, passphrase))
+      .finish(({ tokens }) => ({
+        authorization_token: tokens.accessToken,
+        refresh_token: tokens.refreshToken,
+      }));
   }
 
   async refresh(
@@ -401,21 +407,8 @@ export class AccountController {
 
     return Cat.doT(monad)
       .addM(
-        'inspected',
-        this.#authenticationTokenService.inspect(token as AuthenticationToken),
-      )
-      .runWith(({ inspected: { accountID, sessionID } }) =>
-        monad.map(() => [])(
-          this.#sessionService.verify(
-            accountID as AccountID,
-            sessionID as SessionID,
-          ),
-        ),
-      )
-      .addMWith('authorizationToken', () =>
-        this.#authenticationTokenService.renewAuthToken(
-          token as AuthenticationToken,
-        ),
+        'authorizationToken',
+        this.#refreshService.handle(token as RefreshToken),
       )
       .finish(({ authorizationToken }) => ({
         authorization_token: authorizationToken,

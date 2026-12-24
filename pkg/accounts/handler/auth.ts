@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { Option, Result } from '@mikuroxina/mini-fn';
+import { Result } from '@mikuroxina/mini-fn';
 import type { AuthMiddlewareVariable } from '../../adaptors/authenticateMiddleware.ts';
-import { parseBearerToken } from '../../internal/router/bearerToken.ts';
 import { controller } from '../deps.ts';
 import { AccountNotFoundError } from '../model/errors.ts';
 import { AccountSessionInvalidError } from '../model/session.errors.ts';
@@ -26,18 +25,23 @@ authHandlers.openapi(LoginRoute, async (c) => {
   return c.json(res[1], 200);
 });
 
-authHandlers.openapi(RefreshRoute, async (c) => {
-  const token = parseBearerToken(c.req.header('Authorization') ?? '');
-  if (Option.isNone(token)) {
-    return c.json({ error: 'INVALID_TOKEN' as const }, 400);
-  }
+authHandlers.openapi(
+  RefreshRoute,
+  async (c) => {
+    const res = await controller.refresh(c.req.valid('json').refresh_token);
+    if (Result.isErr(res)) {
+      return toAccountErrorResponse(c, Result.unwrapErr(res), {
+        400: { INVALID_TOKEN: AccountSessionInvalidError },
+      });
+    }
 
-  const res = await controller.refresh(Option.unwrap(token));
-  if (Result.isErr(res)) {
-    return toAccountErrorResponse(c, Result.unwrapErr(res), {
-      400: { INVALID_TOKEN: AccountSessionInvalidError },
-    });
-  }
-
-  return c.json(Result.unwrap(res), 200);
-});
+    return c.json(Result.unwrap(res), 200);
+  },
+  // Without this hook the raw ZodError would be returned to the client.
+  (result, c) => {
+    if (!result.success) {
+      return c.json({ error: 'INVALID_TOKEN' as const }, 400);
+    }
+    return undefined;
+  },
+);

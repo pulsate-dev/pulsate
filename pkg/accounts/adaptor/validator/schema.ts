@@ -155,8 +155,24 @@ export const LoginResponseSchema = z
       example:
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzZTE2NDQ4MzMwMDAwMDIiLCJpYXQiOjE2NDA5OTUyMDEsInJlZnJlc2hfdG9rZW4iOiJleUpoYkdjaU9pSklVekkxTmlJc0luUjVjQ0k2SWtwWFZDSjkuZXlKemRXSWlPaUl6WlRFMk5EUTRNek13TURBd01ESWlMQ0pwWVhRaU9qRTJOREE1T1RVeU1ERjkud2Q4cWJVcWowWGtCU1hud0FxM0lRYU1nQS1RTFd2MHVKU1NLX3BIVTZCYyJ9.mRUfLIYOGlLuC9D72zBriVvrHYrQgVHW7ntQ-bp5SHs',
     }),
+    refresh_token: z.string().openapi({
+      description:
+        'refresh token. Only accepted by the refresh endpoint to issue a new authorization token',
+      example:
+        'eyJhbGciOiJFUzI1NiIsInR5cCI6InJ0K2p3dCJ9.eyJzdWIiOiIzODQ3NzM5NSJ9.signature',
+    }),
   })
   .openapi('LoginResponse');
+
+export const RefreshRequestSchema = z
+  .object({
+    refresh_token: z.string().openapi({
+      description: 'refresh token issued by the login endpoint',
+      example:
+        'eyJhbGciOiJFUzI1NiIsInR5cCI6InJ0K2p3dCJ9.eyJzdWIiOiIzODQ3NzM5NSJ9.signature',
+    }),
+  })
+  .openapi('RefreshRequest');
 
 export const RefreshResponseSchema = z
   .object({

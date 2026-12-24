@@ -1,5 +1,4 @@
 import { Option } from '@mikuroxina/mini-fn';
-
 import type { Captcha } from '../../../pkg/accounts/model/captcha.ts';
 import { AccountCaptchaTokenInvalidError } from '../../../pkg/accounts/model/errors.ts';
 

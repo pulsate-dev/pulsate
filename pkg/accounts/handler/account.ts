@@ -52,13 +52,14 @@ accountHandlers[UpdateAccountRoute.method](
 );
 
 accountHandlers.openapi(UpdateAccountRoute, async (c) => {
-  const actor = {
-    accountID: Option.unwrap(c.get('accountID')),
-    sessionID: Option.unwrap(c.get('sessionID')),
-  };
+  const actorID = Option.unwrap(c.get('accountID'));
   const body = c.req.valid('json');
 
-  const res = await controller.updateAccount(actor, c.req.valid('param'), body);
+  const res = await controller.updateAccount(
+    actorID,
+    c.req.valid('param'),
+    body,
+  );
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }
