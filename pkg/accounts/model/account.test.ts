@@ -8,7 +8,6 @@ import {
   type CreateAccountArgs,
 } from './account.ts';
 import {
-  AccountAlreadyFrozenError,
   AccountPassphraseInvalidSequenceError,
   AccountPassphraseRequirementsNotMetError,
 } from './errors.ts';
@@ -138,8 +137,10 @@ describe('Account', () => {
     ];
 
   it.each(mutationCalls)('%s fails when account is frozen', (_, call) => {
-    const frozen = newAccount();
-    frozen.setFreeze(frozen.getID());
+    const frozen = Account.reconstruct({
+      ...exampleInput,
+      deletedAt: undefined,
+    });
     expect(Result.isErr(call(frozen))).toBe(true);
   });
 
@@ -147,17 +148,6 @@ describe('Account', () => {
     const deleted = newAccount();
     deleted.setDeletedAt(new Date());
     expect(Result.isErr(call(deleted))).toBe(true);
-  });
-});
-
-describe('Account.setFreeze', () => {
-  it('fails with AccountAlreadyFrozenError when the account is already frozen', () => {
-    const account = newAccount();
-    account.setFreeze(account.getID());
-
-    const res = account.setFreeze(account.getID());
-
-    expect(Result.unwrapErr(res)).toBeInstanceOf(AccountAlreadyFrozenError);
   });
 });
 
@@ -196,7 +186,6 @@ describe('Account domain events', () => {
       (a) => a.setMail('new@example.com', a.getID()),
       'account.email.updated',
     ],
-    ['setFreeze', (a) => a.setFreeze(a.getID()), 'account.admin.frozen'],
     ['setSilence', (a) => a.setSilence(a.getID()), 'account.admin.silenced'],
     [
       'undoSilence',

@@ -16,6 +16,7 @@ import {
 import {
   AccountInternalError,
   AccountMailAddressAlreadyInUseError,
+  AccountNameAlreadyInUseError,
   AccountNotFoundError,
 } from '../../../model/errors.ts';
 import { AccountFollow } from '../../../model/follow.ts';
@@ -43,13 +44,17 @@ export class PrismaAccountRepository implements AccountRepository {
 
   async create(account: Account): Promise<Result.Result<Error, void>> {
     try {
-      await this.#prisma.account.create({
-        data: {
-          ...this.toPrismaArgs(account),
-        },
+      await this.#prisma.$transaction(async (tx) => {
+        await tx.account.create({ data: this.toPrismaArgs(account) });
+        await this.#rejectDuplicateOfFrozen(tx, account);
       });
     } catch (e) {
-      return Result.err(parsePrismaError(e));
+      return Result.err(
+        e instanceof AccountNameAlreadyInUseError ||
+          e instanceof AccountMailAddressAlreadyInUseError
+          ? e
+          : parsePrismaError(e),
+      );
     }
 
     return Result.ok(undefined);
@@ -112,11 +117,20 @@ export class PrismaAccountRepository implements AccountRepository {
 
   async edit(account: Account): Promise<Result.Result<Error, void>> {
     try {
-      await this.#prisma.account.update({
-        where: { id: account.getID() },
-        data: this.toPrismaArgs(account),
+      await this.#prisma.$transaction(async (tx) => {
+        await tx.account.update({
+          where: { id: account.getID() },
+          data: this.toPrismaArgs(account),
+        });
+        await this.#rejectDuplicateOfFrozen(tx, account);
       });
     } catch (e) {
+      if (
+        e instanceof AccountNameAlreadyInUseError ||
+        e instanceof AccountMailAddressAlreadyInUseError
+      ) {
+        return Result.err(e);
+      }
       // NOTE: A name never changes, so only the mail address can conflict here.
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -133,6 +147,27 @@ export class PrismaAccountRepository implements AccountRepository {
     }
 
     return Result.ok(undefined);
+  }
+
+  // Checked after writing: the unique constraints make the write wait for a freeze moving the same name or mail address, and only then is the moved row visible.
+  async #rejectDuplicateOfFrozen(
+    tx: Prisma.TransactionClient,
+    account: Account,
+  ): Promise<void> {
+    const frozen = await tx.frozenAccount.findFirst({
+      where: { OR: [{ name: account.getName() }, { mail: account.getMail() }] },
+    });
+    if (frozen === null) {
+      return;
+    }
+    throw frozen.name === account.getName()
+      ? new AccountNameAlreadyInUseError('account name is already in use', {
+          cause: null,
+        })
+      : new AccountMailAddressAlreadyInUseError(
+          'mail address is already in use',
+          { cause: null },
+        );
   }
 
   private toPrismaArgs(account: Account): Prisma.AccountCreateInput {

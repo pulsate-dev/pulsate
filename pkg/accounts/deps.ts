@@ -131,7 +131,9 @@ export const controller = new AccountController({
   ),
   freezeService: Ether.runEther(
     Cat.cat(freeze)
+      .feed(Ether.compose(clock))
       .feed(Ether.compose(accountRepository))
+      .feed(Ether.compose(frozenAccountRepository))
       .feed(Ether.compose(sessionServiceWithDeps))
       .feed(Ether.compose(eventPublisherEther)).value,
   ),

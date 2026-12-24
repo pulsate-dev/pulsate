@@ -1,14 +1,21 @@
-import { Cat, Ether, Option, Promise, type Result } from '@mikuroxina/mini-fn';
+import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
 import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
+import { type Clock, clockSymbol } from '../../internal/id/mod.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import type { Account, AccountID, AccountName } from '../model/account.ts';
-import { AccountNotFoundError } from '../model/errors.ts';
+import {
+  AccountAlreadyFrozenError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
+import { FrozenAccount } from '../model/frozenAccount.ts';
 import {
   type AccountRepository,
   accountRepoSymbol,
+  type FrozenAccountRepository,
+  frozenAccountRepoSymbol,
 } from '../model/repository.ts';
 import {
   AccountModerationAction,
@@ -20,16 +27,22 @@ import { type SessionService, sessionServiceSymbol } from './session.ts';
 
 export class FreezeService {
   readonly #accountRepository: AccountRepository;
+  readonly #frozenAccountRepository: FrozenAccountRepository;
   readonly #sessionService: SessionService;
+  readonly #clock: Clock;
   readonly #eventPublisher: EventPublisher;
-  constructor(
-    accountRepository: AccountRepository,
-    sessionService: SessionService,
-    eventPublisher: EventPublisher,
-  ) {
-    this.#accountRepository = accountRepository;
-    this.#sessionService = sessionService;
-    this.#eventPublisher = eventPublisher;
+  constructor(args: {
+    accountRepository: AccountRepository;
+    frozenAccountRepository: FrozenAccountRepository;
+    sessionService: SessionService;
+    clock: Clock;
+    eventPublisher: EventPublisher;
+  }) {
+    this.#accountRepository = args.accountRepository;
+    this.#frozenAccountRepository = args.frozenAccountRepository;
+    this.#sessionService = args.sessionService;
+    this.#clock = args.clock;
+    this.#eventPublisher = args.eventPublisher;
   }
 
   async setFreeze(
@@ -40,18 +53,18 @@ export class FreezeService {
 
     return (
       Cat.doT(monad)
-        .addM('account', this.#findAccount(targetName))
+        .addM('target', this.#findTarget(targetName))
         .addM('actor', findActor(this.#accountRepository, principal))
-        .runWith(({ account, actor }) =>
+        .runWith(({ target, actor }) =>
           monad.map(() => [])(
             Promise.resolve(
               AccountModerationPolicy.authorize(
                 principal,
                 AccountModerationAction.freeze,
-                account.getID(),
+                target.getID(),
                 {
                   ...actorContextOf(actor),
-                  target: { role: account.getRole() },
+                  target: { role: target.getRole() },
                 },
               ),
             ),
@@ -60,48 +73,75 @@ export class FreezeService {
         .addMWith('actorAccount', ({ actor }) =>
           Promise.resolve(authorizedActor(actor)),
         )
-        .runWith(({ account, actorAccount }) =>
-          monad.map(() => [])(
-            Promise.resolve(account.setFreeze(actorAccount.getID())),
-          ),
+        .addMWith('frozenAccount', ({ target, actorAccount }) =>
+          Promise.resolve(this.#freeze(target, actorAccount.getID())),
         )
         // Revoked before saving, because a frozen account cannot be frozen again to retry a failed revocation.
-        .runWith(({ account }) =>
+        .runWith(({ target }) =>
           monad.map(() => [])(
-            this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
+            this.#sessionService.forceRevokeAccountAllSessions(target.getID()),
           ),
         )
-        .runWith(({ account }) =>
-          monad.map(() => [])(this.#accountRepository.edit(account)),
+        .runWith(({ frozenAccount }) =>
+          monad.map(() => [])(
+            this.#frozenAccountRepository.create(frozenAccount),
+          ),
         )
-        .runWith(({ account }) => monad.map(() => [])(this.#publish(account)))
+        .runWith(({ frozenAccount }) =>
+          monad.map(() => [])(
+            this.#eventPublisher.publishMany(frozenAccount.pullEvents()),
+          ),
+        )
         .finish(() => true)
     );
   }
 
-  #publish(account: Account): Promise<Result.Result<Error, void>> {
-    return this.#eventPublisher.publishMany(account.pullEvents());
+  #freeze(
+    target: Account | FrozenAccount,
+    actor: AccountID,
+  ): Result.Result<Error, FrozenAccount> {
+    if (target instanceof FrozenAccount) {
+      return Result.err(
+        new AccountAlreadyFrozenError('account already frozen'),
+      );
+    }
+    return Result.ok(
+      FrozenAccount.new(
+        {
+          id: target.getID(),
+          name: target.getName(),
+          mail: target.getMail(),
+          passphraseHash: target.getPassphraseHash(),
+          role: target.getRole(),
+          frozenAt: new Date(Number(this.#clock.now())),
+        },
+        actor,
+      ),
+    );
   }
 
-  #findAccount(name: AccountName): Promise<Result.Result<Error, Account>> {
-    return this.#accountRepository
-      .findByName(name)
-      .then(
-        Option.okOr(
-          new AccountNotFoundError('account not found', { cause: null }),
-        ),
-      );
+  async #findTarget(
+    name: AccountName,
+  ): Promise<Result.Result<Error, Account | FrozenAccount>> {
+    const account = await this.#accountRepository.findByName(name);
+    if (Option.isSome(account)) {
+      return Result.ok(Option.unwrap(account));
+    }
+    return Option.okOr<Error>(
+      new AccountNotFoundError('account not found', { cause: null }),
+    )(await this.#frozenAccountRepository.findByName(name));
   }
 }
 
 export const freezeSymbol = Ether.newEtherSymbol<FreezeService>();
 export const freeze = Ether.newEther(
   freezeSymbol,
-  ({ accountRepository, sessionService, eventPublisher }) =>
-    new FreezeService(accountRepository, sessionService, eventPublisher),
+  (deps) => new FreezeService(deps),
   {
     accountRepository: accountRepoSymbol,
+    frozenAccountRepository: frozenAccountRepoSymbol,
     sessionService: sessionServiceSymbol,
+    clock: clockSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );

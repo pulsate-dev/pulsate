@@ -6,6 +6,7 @@ import { accountModule, accountModuleEther } from '../intermodule/account.ts';
 import { noteModule } from '../intermodule/note.ts';
 import { eventPublisherEther } from '../internal/event/mod.ts';
 import { clockSymbol, snowflakeIDGenerator } from '../internal/id/mod.ts';
+import { AccountEventHandler } from './adaptor/controller/accountEvent.ts';
 import { NoteEventHandler } from './adaptor/controller/noteEvent.ts';
 import { TimelineController } from './adaptor/controller/timeline.ts';
 import { TimelinePresenter } from './adaptor/presenter/timeline.ts';
@@ -60,6 +61,10 @@ const conversationRepository = prismaConversationRepo(prismaClient);
 const fetchSubscribedListService = new FetchSubscribedListService(
   Ether.runEther(listRepository),
 );
+export const accountEventHandlerInstance = new AccountEventHandler({
+  accountModule,
+  timelineCacheRepository: Ether.runEther(timelineCacheRepository),
+});
 export const noteEventHandlerInstance = new NoteEventHandler({
   pushTimelineService: new PushTimelineService(
     accountModule,

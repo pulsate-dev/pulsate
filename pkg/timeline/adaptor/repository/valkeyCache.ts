@@ -140,6 +140,19 @@ export class ValkeyTimelineCacheRepository implements TimelineNotesCacheReposito
     }
   }
 
+  async deleteHomeTimeline(
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, void>> {
+    try {
+      await this.#redisClient.del(this.generateObjectKey(accountID, 'home'));
+      return Result.ok(undefined);
+    } catch (e) {
+      return Result.err(
+        new TimelineInternalError('unknown valkey error', { cause: e }),
+      );
+    }
+  }
+
   async deleteNotesFromListTimeline(
     listID: ListID,
     noteIDs: NoteID[],

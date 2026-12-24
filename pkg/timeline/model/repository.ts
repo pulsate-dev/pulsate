@@ -99,6 +99,8 @@ export interface TimelineNotesCacheRepository {
     accountID: AccountID,
     noteIDs: NoteID[],
   ): Promise<Result.Result<Error, void>>;
+  /** Succeeds even when there is no cache. */
+  deleteHomeTimeline(accountID: AccountID): Promise<Result.Result<Error, void>>;
   /**
    * @description Delete notes from list timeline
    * @param listID

@@ -132,6 +132,13 @@ export class InMemoryTimelineCacheRepository implements TimelineNotesCacheReposi
     return Result.ok(undefined);
   }
 
+  async deleteHomeTimeline(
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, void>> {
+    this.#data.delete(this.generateObjectKey(accountID, 'home'));
+    return Result.ok(undefined);
+  }
+
   async deleteNotesFromListTimeline(
     listID: ListID,
     noteIDs: NoteID[],

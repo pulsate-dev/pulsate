@@ -1,15 +1,8 @@
-import { Result } from '@mikuroxina/mini-fn';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PrismaFrozenAccountRepository } from '../../../pkg/accounts/adaptor/repository/prisma/frozenAccount.ts';
-import type {
-  AccountID,
-  AccountName,
-} from '../../../pkg/accounts/model/account.ts';
-import { FrozenAccount } from '../../../pkg/accounts/model/frozenAccount.ts';
-import { prismaClient } from '../../../pkg/adaptors/prisma.ts';
 import {
   CAPTCHA_TOKEN,
   createAccount,
+  createPrivilegedAccount,
   errorOf,
   login,
   PASSPHRASE,
@@ -21,28 +14,25 @@ import {
 let alice: Awaited<ReturnType<typeof createAccount>>;
 let refreshToken: string;
 
-// No API moves an account to frozen_account, so it is moved here.
 beforeEach(async () => {
+  const admin = await createPrivilegedAccount('admin');
   alice = await createAccount('alice');
   refreshToken = (await tokensOf(alice.email)).refresh_token;
-  const { passphraseHash } = await prismaClient.account.findUniqueOrThrow({
-    where: { id: alice.id },
+  const res = await request('PUT', '/v0/accounts/alice/freeze', {
+    token: admin.token,
   });
-  const res = await new PrismaFrozenAccountRepository(prismaClient).create(
-    FrozenAccount.reconstruct({
-      id: alice.id as AccountID,
-      name: alice.name as AccountName,
-      mail: alice.email,
-      passphraseHash: passphraseHash ?? undefined,
-      role: 'normal',
-      frozenAt: new Date(),
-    }),
-  );
-  expect(Result.isOk(res)).toBe(true);
-  await prismaClient.$executeRaw`DELETE FROM account WHERE id = ${alice.id}`;
+  expect(res.status).toBe(204);
 });
 
-describe('an account in frozen_account', () => {
+describe('a frozen account', () => {
+  it('is not found', async () => {
+    const res = await request('GET', `/v0/accounts/${alice.id}`);
+
+    expect(await summarize(res)).toStrictEqual(
+      errorOf(404, 'ACCOUNT_NOT_FOUND'),
+    );
+  });
+
   it('cannot log in', async () => {
     expect(await summarize(await login(alice.email))).toStrictEqual(
       errorOf(403, 'YOU_ARE_FROZEN'),

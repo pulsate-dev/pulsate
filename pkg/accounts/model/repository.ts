@@ -29,6 +29,10 @@ export const inactiveAccountRepoSymbol =
   Ether.newEtherSymbol<InactiveAccountRepository>();
 
 export interface FrozenAccountRepository {
+  /**
+   * Moves the account here and deletes everything related to it, all or nothing.
+   * Posts of other accounts are deleted only when nothing of them would be left.
+   */
   create(account: FrozenAccount): Promise<Result.Result<Error, void>>;
   findByID(id: AccountID): Promise<Option.Option<FrozenAccount>>;
   findByName(name: string): Promise<Option.Option<FrozenAccount>>;
