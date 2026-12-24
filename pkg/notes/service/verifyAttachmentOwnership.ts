@@ -1,5 +1,4 @@
 import { Result } from '@mikuroxina/mini-fn';
-
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { MediumID } from '../../drive/model/medium.ts';
 import type { MediaModuleFacade } from '../../intermodule/media.ts';

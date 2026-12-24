@@ -1,6 +1,5 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
 import { describe, expect, it } from 'vitest';
-
 import { AccountInsufficientPermissionError } from '../model/errors.ts';
 import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { AccountAction, AccountPolicy } from './accountPolicy.ts';

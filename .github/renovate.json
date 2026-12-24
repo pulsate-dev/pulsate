@@ -1,8 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "github>pulsate-dev/renovate-conf",
-    "customManagers:biomeVersions"
+  "extends": ["github>pulsate-dev/renovate-conf"],
+  "packageRules": [
+    {
+      "description": "@nats-io packages must share a single nats-core version, otherwise type checks fail",
+      "matchPackageNames": ["@nats-io/**"],
+      "groupName": "nats"
+    },
+    {
+      "description": "oxfmt is pre-1.0 and its output may change between releases; reformat with `pnpm format` before merging",
+      "groupName": "oxc toolchain",
+      "matchPackageNames": ["oxlint", "oxfmt"],
+      "automerge": false,
+      "autoApprove": false,
+      "prBodyNotes": [
+        "If `check:format` fails, run `pnpm format` on this branch and commit the result."
+      ]
+    }
   ],
   "lockFileMaintenance": {
     "enabled": true,

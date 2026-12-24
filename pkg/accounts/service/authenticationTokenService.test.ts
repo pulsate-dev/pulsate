@@ -1,30 +1,24 @@
 import { Option, Result } from '@mikuroxina/mini-fn';
 import * as jose from 'jose';
-import { describe, expect, it, vi } from 'vitest';
-
+import { describe, expect, it } from 'vitest';
 import { MockClock } from '../../internal/id/mod.ts';
-import { AccountAuthenticationTokenInvalidError } from '../model/errors.ts';
 import {
-  type AuthenticationToken,
+  AccountAuthenticationTokenExpiredError,
+  AccountAuthenticationTokenInvalidError,
+} from '../model/errors.ts';
+import {
   AuthenticationTokenService,
+  type RefreshToken,
 } from './authenticationTokenService.ts';
 
 const expiry = () => new Date(Date.now() + 1000 * 60 * 60 * 24 * 30);
 
-// The signing key is private, so a token pairing foreign claims is built unsigned
-// and signature verification is stubbed out to isolate the claim consistency checks.
-const mixTokens = (
-  service: AuthenticationTokenService,
-  access: AuthenticationToken,
-  refreshSource: AuthenticationToken,
-): AuthenticationToken => {
-  vi.spyOn(service, 'verify').mockResolvedValue(Result.ok(undefined));
-  const { sub, sid } = jose.decodeJwt(access);
-  return new jose.UnsecuredJWT({
-    sub,
-    sid,
-    refreshToken: jose.decodeJwt(refreshSource).refreshToken,
-  }).encode() as AuthenticationToken;
+const setUp = async (now: Date = new Date()) => {
+  const service = await AuthenticationTokenService.new(new MockClock(now));
+  const tokens = Option.unwrap(
+    await service.generate('314', '628', 'sid-1', expiry()),
+  );
+  return { service, ...tokens };
 };
 
 describe('AuthenticationTokenService', () => {
@@ -34,7 +28,9 @@ describe('AuthenticationTokenService', () => {
     );
     const token = await service.generate('', '', 'sid', expiry());
 
-    expect(Result.isOk(await service.verify(Option.unwrap(token)))).toBe(true);
+    expect(
+      Result.isOk(await service.verify(Option.unwrap(token).accessToken)),
+    ).toBe(true);
   });
 
   it('if token expired', async () => {
@@ -43,9 +39,9 @@ describe('AuthenticationTokenService', () => {
     );
     const expired = await service.generate('', '', 'sid', expiry());
 
-    expect(Result.isOk(await service.verify(Option.unwrap(expired)))).toBe(
-      false,
-    );
+    expect(
+      Result.isOk(await service.verify(Option.unwrap(expired).accessToken)),
+    ).toBe(false);
   });
 
   it.each([
@@ -71,7 +67,7 @@ describe('AuthenticationTokenService', () => {
     const otherKey = await AuthenticationTokenService.new(clock);
     const foreign = Option.unwrap(
       await otherKey.generate('314', '628', 'sid', expiry()),
-    );
+    ).accessToken;
     const symmetric = await new jose.SignJWT({ sid: 'sid' })
       .setProtectedHeader({ alg: 'HS256' })
       .sign(new TextEncoder().encode('0123456789abcdef0123456789abcdef'));
@@ -83,58 +79,35 @@ describe('AuthenticationTokenService', () => {
     }
   });
 
-  it('renew: if token is valid, it should return a new token', async () => {
-    const clock = new Date();
-    const service = await AuthenticationTokenService.new(new MockClock(clock));
-    const token = await service.generate('314', '628', 'sid', expiry());
+  it('verify: rejects a refresh token', async () => {
+    const { service, refreshToken } = await setUp();
 
-    const { refreshToken: oldRefreshToken, ...oldPayload } = jose.decodeJwt(
-      Option.unwrap(token),
+    expect(Result.unwrapErr(await service.verify(refreshToken))).toBeInstanceOf(
+      AccountAuthenticationTokenInvalidError,
     );
-
-    clock.setSeconds(clock.getMinutes() + 1);
-    const renewed = await service.renewAuthToken(Option.unwrap(token));
-    try {
-      const { refreshToken: newRefreshToken, ...newPayload } = jose.decodeJwt(
-        Result.unwrap(renewed),
-      );
-
-      // renewed token must be valid token
-      expect(Result.isOk(await service.verify(Result.unwrap(renewed)))).toBe(
-        true,
-      );
-
-      expect(oldPayload).not.toStrictEqual(newPayload);
-      expect(oldRefreshToken).toStrictEqual(newRefreshToken);
-    } catch (e) {
-      expect(e).toBe(null);
-    }
   });
 
-  it('renew: if authToken is expired, it should return error', async () => {
-    const service = await AuthenticationTokenService.new(
-      new MockClock(new Date('2022-01-01T00:00:00Z')),
-    );
-    const expired = await service.generate('314', '628', 'sid', expiry());
+  it('generate: the access token does not contain the refresh token', async () => {
+    const { accessToken } = await setUp();
 
-    const result = await service.renewAuthToken(Option.unwrap(expired));
-    expect(Result.isErr(result)).toBe(true);
+    expect(jose.decodeJwt(accessToken)).not.toHaveProperty('refreshToken');
   });
 
-  it('generate: both tokens carry the same sid and the refresh token expires with the session', async () => {
-    const now = new Date('2026-01-01T00:00:00Z');
+  it('generate: the refresh token expires with the session', async () => {
     const sessionExpiresAt = new Date('2026-01-10T00:00:00Z');
-    const service = await AuthenticationTokenService.new(new MockClock(now));
+    const service = await AuthenticationTokenService.new(
+      new MockClock(new Date('2026-01-01T00:00:00Z')),
+    );
 
-    const token = Option.unwrap(
+    const { accessToken, refreshToken } = Option.unwrap(
       await service.generate('314', '628', 'sid-1', sessionExpiresAt),
     );
-    const access = jose.decodeJwt(token);
-    const refresh = jose.decodeJwt(access.refreshToken as string);
 
-    expect(access.sid).toBe('sid-1');
-    expect(refresh.sid).toBe('sid-1');
-    expect(refresh.exp).toBe(sessionExpiresAt.getTime() / 1000);
+    expect(jose.decodeJwt(accessToken).sid).toBe('sid-1');
+    expect(jose.decodeJwt(refreshToken).sid).toBe('sid-1');
+    expect(jose.decodeJwt(refreshToken).exp).toBe(
+      sessionExpiresAt.getTime() / 1000,
+    );
   });
 
   it('generate/renew: access token never outlives the session', async () => {
@@ -144,73 +117,60 @@ describe('AuthenticationTokenService', () => {
     const sessionExpiresAt = new Date(now.getTime() + 1000 * 60 * 5);
     const service = await AuthenticationTokenService.new(new MockClock(now));
 
-    const token = Option.unwrap(
+    const { accessToken, refreshToken } = Option.unwrap(
       await service.generate('314', '628', 'sid-1', sessionExpiresAt),
     );
-    const renewed = Result.unwrap(await service.renewAuthToken(token));
+    const renewed = Result.unwrap(await service.renewAuthToken(refreshToken));
 
     const expected = sessionExpiresAt.getTime() / 1000;
-    expect(jose.decodeJwt(token).exp).toBe(expected);
+    expect(jose.decodeJwt(accessToken).exp).toBe(expected);
     expect(jose.decodeJwt(renewed).exp).toBe(expected);
   });
 
-  it('renew: keeps the sid and the refresh token', async () => {
-    const service = await AuthenticationTokenService.new(
-      new MockClock(new Date()),
-    );
-    const token = Option.unwrap(
-      await service.generate('314', '628', 'sid-1', expiry()),
-    );
+  it('renew: issues an access token of the same account and session', async () => {
+    const { service, refreshToken } = await setUp();
 
-    const renewed = Result.unwrap(await service.renewAuthToken(token));
+    const renewed = Result.unwrap(await service.renewAuthToken(refreshToken));
 
-    const { sid, refreshToken, sub } = jose.decodeJwt(renewed);
-    expect(sid).toBe('sid-1');
-    expect(sub).toBe('314');
-    expect(refreshToken).toBe(jose.decodeJwt(token).refreshToken);
-  });
-
-  it('inspect: returns account ID and session ID', async () => {
-    const service = await AuthenticationTokenService.new(
-      new MockClock(new Date()),
-    );
-    const token = Option.unwrap(
-      await service.generate('314', '628', 'sid-1', expiry()),
-    );
-
-    expect(Result.unwrap(await service.inspect(token))).toStrictEqual({
-      accountID: '314',
-      sessionID: 'sid-1',
+    expect(Result.isOk(await service.verify(renewed))).toBe(true);
+    expect(jose.decodeJwt(renewed)).toMatchObject({
+      sub: '314',
+      accountName: '628',
+      sid: 'sid-1',
     });
   });
 
-  it('inspect: rejects an access token paired with a refresh token of another session', async () => {
-    const service = await AuthenticationTokenService.new(
-      new MockClock(new Date()),
-    );
-    const a = Option.unwrap(
-      await service.generate('314', '628', 'sid-1', expiry()),
-    );
-    const b = Option.unwrap(
-      await service.generate('314', '628', 'sid-2', expiry()),
-    );
-    const mixed = mixTokens(service, a, b);
+  it('renew: rejects an access token', async () => {
+    const { service, accessToken } = await setUp();
 
-    expect(Result.isErr(await service.inspect(mixed))).toBe(true);
+    expect(
+      Result.unwrapErr(
+        await service.renewAuthToken(accessToken as string as RefreshToken),
+      ),
+    ).toBeInstanceOf(AccountAuthenticationTokenInvalidError);
   });
 
-  it('inspect: rejects an access token paired with a refresh token of another account', async () => {
+  it('renew: if the refresh token is expired, it should return error', async () => {
     const service = await AuthenticationTokenService.new(
-      new MockClock(new Date()),
+      new MockClock(new Date('2022-01-01T00:00:00Z')),
     );
-    const a = Option.unwrap(
-      await service.generate('314', '628', 'sid-1', expiry()),
+    const { refreshToken } = Option.unwrap(
+      await service.generate('314', '628', 'sid', new Date('2022-02-01')),
     );
-    const b = Option.unwrap(
-      await service.generate('159', '628', 'sid-1', expiry()),
-    );
-    const mixed = mixTokens(service, a, b);
 
-    expect(Result.isErr(await service.inspect(mixed))).toBe(true);
+    const result = await service.renewAuthToken(refreshToken);
+
+    expect(Result.unwrapErr(result)).toBeInstanceOf(
+      AccountAuthenticationTokenExpiredError,
+    );
+  });
+
+  it('inspect: returns account ID and session ID of a refresh token', async () => {
+    const { service, refreshToken } = await setUp();
+
+    expect(Result.unwrap(await service.inspect(refreshToken))).toStrictEqual({
+      accountID: '314',
+      sessionID: 'sid-1',
+    });
   });
 });

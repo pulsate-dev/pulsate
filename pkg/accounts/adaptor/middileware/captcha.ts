@@ -1,6 +1,5 @@
 import { Ether, Option } from '@mikuroxina/mini-fn';
 import { createMiddleware } from 'hono/factory';
-
 import { toAccountErrorResponse } from '../../handler/errors.ts';
 import { type Captcha, captchaSymbol } from '../../model/captcha.ts';
 import { AccountCaptchaTokenInvalidError } from '../../model/errors.ts';

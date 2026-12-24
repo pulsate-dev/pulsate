@@ -1,7 +1,6 @@
 import { Scalar } from '@scalar/hono-api-reference';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-
 import { accounts } from './accounts/mod.ts';
 import { drive } from './drive/mod.ts';
 import { noteHandlers } from './notes/mod.ts';

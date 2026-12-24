@@ -33,9 +33,13 @@ jobs:
         run: |
           pnpm check:type
 
-      - name: Run biome check
+      - name: Run lint
         run: |
-          pnpm biome ci
+          pnpm lint
+
+      - name: Run format check
+        run: |
+          pnpm check:format
 
       - name: Run ls-lint
         run: |

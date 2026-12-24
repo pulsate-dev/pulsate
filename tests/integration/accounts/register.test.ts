@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import { INVALID_CAPTCHA_TOKEN } from '../stubs/captcha.ts';
 import {
   CAPTCHA_TOKEN,
