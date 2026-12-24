@@ -1,5 +1,4 @@
 import { Result } from '@mikuroxina/mini-fn';
-
 import type { AccountID } from '../../../accounts/model/account.ts';
 import { eventIDGenerator } from '../../../internal/event/idGenerator.ts';
 import type { DomainEvent } from '../../../internal/event/type.ts';
@@ -34,7 +33,10 @@ export type NoteUnrenotedEvent = DomainEvent<
 >;
 
 export type NoteEvent =
-  NoteCreatedEvent | NoteDeletedEvent | NoteRenotedEvent | NoteUnrenotedEvent;
+  | NoteCreatedEvent
+  | NoteDeletedEvent
+  | NoteRenotedEvent
+  | NoteUnrenotedEvent;
 
 export const noteEventFactory = {
   created(args: {

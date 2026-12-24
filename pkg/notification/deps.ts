@@ -1,5 +1,4 @@
 import { Cat, Ether } from '@mikuroxina/mini-fn';
-
 import { prismaClient } from '../adaptors/prisma.ts';
 import { accountModuleEther } from '../intermodule/account.ts';
 import { clockSymbol } from '../internal/id/mod.ts';

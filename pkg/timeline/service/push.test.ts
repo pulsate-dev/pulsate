@@ -1,6 +1,5 @@
 import { Result } from '@mikuroxina/mini-fn';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
 import {
   dummyNormalAccount1,
   partialAccount1,
@@ -114,7 +113,7 @@ describe('PushTimelineService', () => {
   });
 
   it('if Cache limit reached, delete oldest note', async () => {
-    const data = [...new Array(300)].map((_, i) =>
+    const data = Array.from({ length: 300 }, (_, i) =>
       generateDummyNote({
         authorID: dummyNoteAuthorID,
         content: `Hello world ${i}`,
