@@ -31,7 +31,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.13",
-    "@hono/swagger-ui": "0.6.3",
+    "@hono/swagger-ui": "0.6.4",
     "@hono/zod-openapi": "1.6.4",
     "@mikuroxina/mini-fn": "7.4.1",
     "@nats-io/jetstream": "^3.5.0",
