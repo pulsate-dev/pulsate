@@ -71,6 +71,51 @@ export class ValkeyTimelineCacheRepository implements TimelineNotesCacheReposito
     }
   }
 
+  async replaceHomeTimeline(
+    accountID: AccountID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>> {
+    return this.#replace(this.generateObjectKey(accountID, 'home'), notes);
+  }
+
+  async replaceListTimeline(
+    listID: ListID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>> {
+    return this.#replace(this.generateObjectKey(listID, 'list'), notes);
+  }
+
+  // NOTE: A transaction keeps readers from seeing the timeline while it is empty.
+  async #replace(
+    objectKey: CacheObjectKey,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>> {
+    try {
+      const transaction = this.#redisClient.multi().del(objectKey);
+      // NOTE: ZADD requires at least one member.
+      if (notes.length > 0) {
+        transaction.zadd(
+          objectKey,
+          ...notes.flatMap((v) => [v.getCreatedAt().getTime(), v.getID()]),
+        );
+      }
+      const results = await transaction.exec();
+      const failure = results?.find(([error]) => error);
+      if (!results || failure) {
+        return Result.err(
+          new TimelineInternalError('failed to replace timeline cache', {
+            cause: failure?.[0] ?? null,
+          }),
+        );
+      }
+      return Result.ok(undefined);
+    } catch (e) {
+      return Result.err(
+        new TimelineInternalError('unknown valkey error', { cause: e }),
+      );
+    }
+  }
+
   async getHomeTimeline(
     accountID: AccountID,
   ): Promise<Result.Result<Error, NoteID[]>> {

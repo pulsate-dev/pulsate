@@ -1,7 +1,7 @@
 import { Ether, type Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
 import type { DirectNote, DirectNoteID } from '../../notes/model/directNote.ts';
-import type { Note, NoteID } from '../../notes/model/note.ts';
+import type { Note, NoteID, NoteVisibility } from '../../notes/model/note.ts';
 import type { List, ListID } from './list.ts';
 
 export interface FetchAccountTimelineFilter {
@@ -67,8 +67,24 @@ export interface TimelineRepository {
     noteId: readonly NoteID[],
     filter: FetchListTimelineFilter,
   ): Promise<Result.Result<Error, Note[]>>;
+
+  /**
+   * @description Fetch the latest notes written by any of the authors
+   * @param authorIDs IDs of the note authors
+   * @param visibilities only notes with one of these visibilities are fetched
+   * @param limit maximum number of notes
+   * @return {@link Note}[] sorted by CreatedAt descending
+   * */
+  fetchLatestNotesByAuthorIDs(
+    authorIDs: readonly AccountID[],
+    visibilities: readonly Exclude<NoteVisibility, 'DIRECT'>[],
+    limit: number,
+  ): Promise<Result.Result<Error, Note[]>>;
 }
 export const timelineRepoSymbol = Ether.newEtherSymbol<TimelineRepository>();
+
+/** Maximum number of notes kept in a timeline cache */
+export const TIMELINE_CACHE_LIMIT = 300;
 
 export type CacheObjectKey =
   `timeline:${'home' | 'list'}:${AccountID | ListID}`;
@@ -79,6 +95,18 @@ export interface TimelineNotesCacheRepository {
   ): Promise<Result.Result<Error, void>>;
 
   addNotesToList(
+    listID: ListID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>>;
+
+  /** Discards the cached notes and caches the given ones instead. */
+  replaceHomeTimeline(
+    accountID: AccountID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>>;
+
+  /** Discards the cached notes and caches the given ones instead. */
+  replaceListTimeline(
     listID: ListID,
     notes: readonly Note[],
   ): Promise<Result.Result<Error, void>>;

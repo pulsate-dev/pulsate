@@ -9,6 +9,7 @@ import {
 } from '../model/errors.ts';
 import type { ListID } from '../model/list.ts';
 import {
+  TIMELINE_CACHE_LIMIT,
   type TimelineNotesCacheRepository,
   timelineNotesCacheRepoSymbol,
 } from '../model/repository.ts';
@@ -30,13 +31,13 @@ export class PushTimelineService {
      * @description Limit length of timeline caches
      * @private
      */
-    TIMELINE_CACHE_LIMIT = 300,
+    timelineCacheLimit = TIMELINE_CACHE_LIMIT,
   ) {
     this.#accountModule = accountModule;
     this.#noteVisibility = noteVisibility;
     this.#timelineNotesCacheRepository = timelineNotesCacheRepository;
     this.#fetchSubscribedListService = fetchSubscribedListService;
-    this.#TIMELINE_CACHE_LIMIT = TIMELINE_CACHE_LIMIT;
+    this.#TIMELINE_CACHE_LIMIT = timelineCacheLimit;
   }
 
   // NOTE: There is no cache until the first note is pushed to it, so a missing one has nothing to trim.

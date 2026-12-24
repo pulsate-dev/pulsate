@@ -67,6 +67,36 @@ export class InMemoryTimelineCacheRepository implements TimelineNotesCacheReposi
     return Result.ok(undefined);
   }
 
+  async replaceHomeTimeline(
+    accountID: AccountID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>> {
+    return this.#replace(this.generateObjectKey(accountID, 'home'), notes);
+  }
+
+  async replaceListTimeline(
+    listID: ListID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>> {
+    return this.#replace(this.generateObjectKey(listID, 'list'), notes);
+  }
+
+  // NOTE: Like a sorted set, the key does not exist while it has no member.
+  #replace(
+    objectKey: CacheObjectKey,
+    notes: readonly Note[],
+  ): Result.Result<Error, void> {
+    if (notes.length === 0) {
+      this.#data.delete(objectKey);
+    } else {
+      this.#data.set(
+        objectKey,
+        notes.map((note) => note.getID()),
+      );
+    }
+    return Result.ok(undefined);
+  }
+
   async getHomeTimeline(
     accountID: AccountID,
   ): Promise<Result.Result<Error, NoteID[]>> {

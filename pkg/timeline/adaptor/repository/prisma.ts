@@ -204,6 +204,31 @@ export class PrismaTimelineRepository implements TimelineRepository {
     return Result.ok(this.deserialize(publicNotes));
   }
 
+  async fetchLatestNotesByAuthorIDs(
+    authorIDs: readonly AccountID[],
+    visibilities: readonly Exclude<NoteVisibility, 'DIRECT'>[],
+    limit: number,
+  ): Promise<Result.Result<Error, Note[]>> {
+    const visibilityValues = { PUBLIC: 0, HOME: 1, FOLLOWERS: 2 } as const;
+    try {
+      const notes = await this.#prisma.note.findMany({
+        where: {
+          // NOTE: prisma requires non-readonly Array in here
+          authorId: { in: authorIDs as AccountID[] },
+          visibility: { in: visibilities.map((v) => visibilityValues[v]) },
+          deletedAt: null,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      });
+      return Result.ok(this.deserialize(notes));
+    } catch (e) {
+      return Result.err(
+        new TimelineInternalError('failed to fetch notes', { cause: e }),
+      );
+    }
+  }
+
   async fetchListTimeline(
     noteIDs: readonly NoteID[],
     filter: FetchListTimelineFilter,
