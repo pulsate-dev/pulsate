@@ -141,5 +141,10 @@ export interface SessionRepository {
     currentSessionID: SessionID,
     revokedThrough: SessionID,
   ): Promise<Result.Result<Error, void>>;
+  /** Revoke sessions on behalf of someone other than the owner, who has no current session to present. */
+  forceRevokeAccountAllSessions(
+    accountID: AccountID,
+    revokedThrough: SessionID,
+  ): Promise<Result.Result<Error, void>>;
 }
 export const sessionRepoSymbol = Ether.newEtherSymbol<SessionRepository>();

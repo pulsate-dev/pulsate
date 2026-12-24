@@ -395,6 +395,58 @@ export class ValkeySessionRepository implements SessionRepository {
       },
     );
   }
+
+  async forceRevokeAccountAllSessions(
+    accountID: AccountID,
+    revokedThrough: SessionID,
+  ): Promise<Result.Result<Error, void>> {
+    const accountRevocationKey = this.#accountRevocationKey(accountID);
+    return await this.#transaction([accountRevocationKey], async (client) => {
+      const read = readCommandResults(
+        await client
+          .pipeline()
+          .hget(accountRevocationKey, 'revokedThrough')
+          .pttl(accountRevocationKey)
+          .exec(),
+        2,
+      );
+      if (Result.isErr(read)) {
+        return read;
+      }
+      const [value, ttl] = Result.unwrap(read);
+      const current = parseRevokedThrough(value, ttl);
+      if (Result.isErr(current)) {
+        return current;
+      }
+      // Moving the boundary back would revive sessions revoked by a newer one.
+      const isAlreadyRevoked = Option.mapOr(false)(
+        (boundary: SessionID) => BigInt(boundary) >= BigInt(revokedThrough),
+      )(Result.unwrap(current));
+      if (isAlreadyRevoked) {
+        return Result.ok(Option.some(undefined));
+      }
+
+      // Written even if the account has never logged in, so that a login in progress cannot open a session with an older ID.
+      const executed = await this.#exec(
+        client
+          .multi()
+          .hset(accountRevocationKey, 'revokedThrough', revokedThrough),
+        1,
+      );
+      if (Result.isErr(executed)) {
+        return executed;
+      }
+      const results = Result.unwrap(executed);
+      if (Option.isNone(results)) {
+        return Result.ok(Option.none());
+      }
+      const [hsetResult] = Option.unwrap(results);
+      if (hsetResult !== 0 && hsetResult !== 1) {
+        return invalidStoreState();
+      }
+      return Result.ok(Option.some(undefined));
+    });
+  }
 }
 
 export const valkeySessionRepo = (createClient: () => Redis) =>

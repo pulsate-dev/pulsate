@@ -12,6 +12,7 @@ import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.t
 import { AccountInsufficientPermissionError } from '../model/errors.ts';
 import { generateDummyAccount, principalOf } from '../testData/testData.ts';
 import { FreezeService } from './freeze.ts';
+import type { SessionService } from './session.ts';
 
 // NOTE: Accounts are mutated by the service, so they are rebuilt for every test.
 const createAccounts = () => ({
@@ -38,7 +39,16 @@ const repository = new InMemoryAccountRepository();
 const eventPublisher = {
   publishMany: vi.fn(async () => Result.ok(undefined)),
 } as const satisfies MockedObject<EventPublisher>;
-const freezeService = new FreezeService(repository, eventPublisher);
+const sessionService = {
+  forceRevokeAccountAllSessions: vi.fn<
+    SessionService['forceRevokeAccountAllSessions']
+  >(async () => Result.ok(undefined)),
+};
+const freezeService = new FreezeService(
+  repository,
+  sessionService as unknown as SessionService,
+  eventPublisher,
+);
 
 describe('FreezeService', () => {
   beforeEach(() => {
@@ -61,6 +71,34 @@ describe('FreezeService', () => {
     expect(eventPublisher.publishMany).toHaveBeenCalledWith([
       expect.objectContaining({ eventName: 'account.admin.frozen' }),
     ]);
+  });
+
+  it('revokes all sessions of the account', async () => {
+    await freezeService.setFreeze(
+      principalOf(accounts.admin),
+      '@john@example.com',
+    );
+
+    expect(
+      sessionService.forceRevokeAccountAllSessions,
+    ).toHaveBeenCalledExactlyOnceWith(accounts.target.getID());
+  });
+
+  it('does not save the account when its sessions cannot be revoked', async () => {
+    const failure = new Error('session store unavailable');
+    sessionService.forceRevokeAccountAllSessions.mockResolvedValueOnce(
+      Result.err(failure),
+    );
+    const edit = vi.spyOn(repository, 'edit');
+
+    const res = await freezeService.setFreeze(
+      principalOf(accounts.admin),
+      '@john@example.com',
+    );
+
+    expect(Result.unwrapErr(res)).toBe(failure);
+    expect(edit).not.toHaveBeenCalled();
+    expect(eventPublisher.publishMany).not.toHaveBeenCalled();
   });
 
   it('moderator can freeze a normal account', async () => {
@@ -120,6 +158,9 @@ describe('FreezeService', () => {
         AccountInsufficientPermissionError,
       );
       expect(accounts.target.isFrozen()).toBe(false);
+      expect(
+        sessionService.forceRevokeAccountAllSessions,
+      ).not.toHaveBeenCalled();
       expect(eventPublisher.publishMany).not.toHaveBeenCalled();
     });
 

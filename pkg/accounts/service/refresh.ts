@@ -39,14 +39,6 @@ export class RefreshService {
 
     return Cat.doT(monad)
       .addM('session', this.#authenticationTokenService.inspect(refreshToken))
-      .runWith(({ session }) =>
-        monad.map(() => [])(
-          this.#sessionService.verify(
-            session.accountID as AccountID,
-            session.sessionID as SessionID,
-          ),
-        ),
-      )
       .addMWith('account', ({ session }) =>
         this.#accountRepository
           .findByID(session.accountID as AccountID)
@@ -60,7 +52,7 @@ export class RefreshService {
           ),
       )
       .when(
-        // Freezing does not revoke sessions, so it has to be checked on every renewal.
+        // Checked before the session, because freezing revokes it and the reason would be lost.
         ({ account }) => account.isFrozen(),
         () =>
           Promise.resolve(
@@ -70,6 +62,14 @@ export class RefreshService {
               }),
             ),
           ),
+      )
+      .runWith(({ session }) =>
+        monad.map(() => [])(
+          this.#sessionService.verify(
+            session.accountID as AccountID,
+            session.sessionID as SessionID,
+          ),
+        ),
       )
       .addMWith('accessToken', () =>
         this.#authenticationTokenService.renewAuthToken(refreshToken),
