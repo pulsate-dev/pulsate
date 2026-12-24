@@ -67,7 +67,7 @@
     "oxfmt": "0.78.0",
     "oxlint": "^1.93.0",
     "pacote": "^22.0.0",
-    "typescript": "^6.0.0",
+    "typescript": "^7.0.0",
     "vitest": "^4.0.0"
   }
 }
