@@ -32,7 +32,7 @@
   "dependencies": {
     "@hono/node-server": "2.1.13",
     "@hono/swagger-ui": "0.6.4",
-    "@hono/zod-openapi": "1.6.4",
+    "@hono/zod-openapi": "1.6.5",
     "@mikuroxina/mini-fn": "7.4.1",
     "@nats-io/jetstream": "^3.5.0",
     "@nats-io/transport-node": "^3.5.0",
@@ -64,10 +64,10 @@
     "@types/pg": "^8.15.6",
     "@vitest/coverage-v8": "^5.0.0",
     "lefthook": "^2.0.0",
-    "oxfmt": "0.78.0",
+    "oxfmt": "0.83.0",
     "oxlint": "^1.93.0",
     "pacote": "^22.0.0",
-    "typescript": "^6.0.0",
+    "typescript": "^7.0.0",
     "vitest": "^5.0.0"
   }
 }
