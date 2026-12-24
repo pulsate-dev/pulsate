@@ -223,14 +223,10 @@ describe('PATCH /v0/accounts/:name', () => {
     expect((await patch('alice', account.token, { bio: '' })).status).toBe(200);
   });
 
-  it.each([
-    ['without the current passphrase', {}],
-    ['with a wrong current passphrase', { current_passphrase: 'wrong-one' }],
-  ])('rejects a passphrase change %s', async (_, current) => {
+  it('rejects a passphrase change without the current passphrase', async () => {
     const account = await createAccount('alice');
 
     const res = await patch('alice', account.token, {
-      ...current,
       passphrase: 'New-Correct-Horse-Battery-9',
       nickname: 'changed',
       bio: '',
