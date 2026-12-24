@@ -6,10 +6,6 @@ import {
   accountModuleFacadeSymbol,
 } from '../../intermodule/account.ts';
 import {
-  type MediaModuleFacade,
-  mediaModuleFacadeSymbol,
-} from '../../intermodule/media.ts';
-import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
@@ -29,7 +25,10 @@ import {
   noteRepoSymbol,
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
-import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
+import {
+  type VerifyAttachmentOwnershipService,
+  verifyAttachmentOwnershipSymbol,
+} from './verifyAttachmentOwnership.ts';
 
 export class CreateService {
   async handle(
@@ -59,11 +58,9 @@ export class CreateService {
           ).then(Result.map(() => [])),
         )
         .runWith(() =>
-          verifyAttachmentOwnership(
-            this.#deps.mediaModule,
-            authorID,
-            attachmentFileID,
-          ).then(Result.map(() => [])),
+          this.#deps.verifyAttachmentOwnershipService
+            .handle(authorID, attachmentFileID)
+            .then(Result.map(() => [])),
         )
         .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
         .addMWith('note', ({ id }) =>
@@ -111,7 +108,7 @@ export class CreateService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
-    mediaModule: MediaModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   };
@@ -120,7 +117,7 @@ export class CreateService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
-    mediaModule: MediaModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   }) {
@@ -150,7 +147,7 @@ export const createService = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     noteAttachmentRepository: noteAttachmentRepoSymbol,
     accountModule: accountModuleFacadeSymbol,
-    mediaModule: mediaModuleFacadeSymbol,
+    verifyAttachmentOwnershipService: verifyAttachmentOwnershipSymbol,
     clock: clockSymbol,
     eventPublisher: eventPublisherSymbol,
   },

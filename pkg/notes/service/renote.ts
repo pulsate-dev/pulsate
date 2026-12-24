@@ -6,10 +6,6 @@ import {
   accountModuleFacadeSymbol,
 } from '../../intermodule/account.ts';
 import {
-  type MediaModuleFacade,
-  mediaModuleFacadeSymbol,
-} from '../../intermodule/media.ts';
-import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
@@ -33,7 +29,10 @@ import {
   noteRepoSymbol,
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
-import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
+import {
+  type VerifyAttachmentOwnershipService,
+  verifyAttachmentOwnershipSymbol,
+} from './verifyAttachmentOwnership.ts';
 
 export class RenoteService {
   #subscribers: Array<(note: Note) => Promise<void>> = [];
@@ -43,7 +42,7 @@ export class RenoteService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
-    mediaModule: MediaModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   };
@@ -52,7 +51,7 @@ export class RenoteService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
-    mediaModule: MediaModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   }) {
@@ -94,11 +93,9 @@ export class RenoteService {
         ),
       )
       .runWith(() =>
-        verifyAttachmentOwnership(
-          this.#deps.mediaModule,
-          authorID,
-          attachmentFileID,
-        ).then(Result.map(() => [])),
+        this.#deps.verifyAttachmentOwnershipService
+          .handle(authorID, attachmentFileID)
+          .then(Result.map(() => [])),
       )
       .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
       .addMWith('renote', ({ id, originalNote }) =>
@@ -208,7 +205,7 @@ export const renote = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     noteAttachmentRepository: noteAttachmentRepoSymbol,
     accountModule: accountModuleFacadeSymbol,
-    mediaModule: mediaModuleFacadeSymbol,
+    verifyAttachmentOwnershipService: verifyAttachmentOwnershipSymbol,
     clock: clockSymbol,
     eventPublisher: eventPublisherSymbol,
   },
