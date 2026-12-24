@@ -1,5 +1,5 @@
 import { Cat, Ether, Option, Promise, Result } from '@mikuroxina/mini-fn';
-import type { AccountID } from '../model/account.ts';
+import type { Account, AccountID } from '../model/account.ts';
 import {
   AccountAuthenticationTokenInvalidError,
   AccountLoginRejectedError,
@@ -7,6 +7,8 @@ import {
 import {
   type AccountRepository,
   accountRepoSymbol,
+  type FrozenAccountRepository,
+  frozenAccountRepoSymbol,
 } from '../model/repository.ts';
 import type { SessionID } from '../model/session.ts';
 import {
@@ -19,15 +21,18 @@ import { type SessionService, sessionServiceSymbol } from './session.ts';
 
 export class RefreshService {
   readonly #accountRepository: AccountRepository;
+  readonly #frozenAccountRepository: FrozenAccountRepository;
   readonly #authenticationTokenService: AuthenticationTokenService;
   readonly #sessionService: SessionService;
 
   constructor(args: {
     accountRepository: AccountRepository;
+    frozenAccountRepository: FrozenAccountRepository;
     authenticationTokenService: AuthenticationTokenService;
     sessionService: SessionService;
   }) {
     this.#accountRepository = args.accountRepository;
+    this.#frozenAccountRepository = args.frozenAccountRepository;
     this.#authenticationTokenService = args.authenticationTokenService;
     this.#sessionService = args.sessionService;
   }
@@ -40,16 +45,7 @@ export class RefreshService {
     return Cat.doT(monad)
       .addM('session', this.#authenticationTokenService.inspect(refreshToken))
       .addMWith('account', ({ session }) =>
-        this.#accountRepository
-          .findByID(session.accountID as AccountID)
-          .then(
-            Option.okOr(
-              new AccountAuthenticationTokenInvalidError(
-                'Account of the token does not exist',
-                { cause: null },
-              ),
-            ),
-          ),
+        this.#findAccount(session.accountID as AccountID),
       )
       .when(
         // Checked before the session, because freezing revokes it and the reason would be lost.
@@ -76,6 +72,23 @@ export class RefreshService {
       )
       .finish(({ accessToken }) => accessToken);
   }
+
+  async #findAccount(id: AccountID): Promise<Result.Result<Error, Account>> {
+    const account = await this.#accountRepository.findByID(id);
+    if (Option.isSome(account)) {
+      return Result.ok(Option.unwrap(account));
+    }
+
+    const frozen = await this.#frozenAccountRepository.findByID(id);
+    return Result.err(
+      Option.isSome(frozen)
+        ? new AccountLoginRejectedError('Account is frozen', { cause: null })
+        : new AccountAuthenticationTokenInvalidError(
+            'Account of the token does not exist',
+            { cause: null },
+          ),
+    );
+  }
 }
 
 export const refreshSymbol = Ether.newEtherSymbol<RefreshService>();
@@ -84,6 +97,7 @@ export const refresh = Ether.newEther(
   (deps) => new RefreshService(deps),
   {
     accountRepository: accountRepoSymbol,
+    frozenAccountRepository: frozenAccountRepoSymbol,
     authenticationTokenService: authenticateTokenSymbol,
     sessionService: sessionServiceSymbol,
   },

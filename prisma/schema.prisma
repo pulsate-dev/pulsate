@@ -258,6 +258,17 @@ model InactiveAccount {
   @@map("inactive_account")
 }
 
+model FrozenAccount {
+  id             String   @id
+  name           String   @unique
+  mail           String   @unique
+  passphraseHash String?  @map("passphrase_hash")
+  role           Int      @default(0)
+  frozenAt       DateTime @map("frozen_at")
+
+  @@map("frozen_account")
+}
+
 model Notification {
   id               String    @id
   recipientID      String    @map("recipient_id")

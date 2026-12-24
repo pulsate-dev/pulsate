@@ -11,6 +11,7 @@ import { clockSymbol, snowflakeIDGenerator } from '../internal/id/mod.ts';
 import { argon2idPasswordEncoder } from '../internal/password/mod.ts';
 import { AccountController } from './adaptor/controller/account.ts';
 import { prismaAccountAvatarRepo } from './adaptor/repository/prisma/avatar.ts';
+import { prismaFrozenAccountRepo } from './adaptor/repository/prisma/frozenAccount.ts';
 import { prismaAccountHeaderRepo } from './adaptor/repository/prisma/header.ts';
 import { prismaInactiveAccountRepo } from './adaptor/repository/prisma/inactiveAccount.ts';
 import {
@@ -85,6 +86,7 @@ const sessionServiceWithDeps = Cat.cat(sessionServiceEther)
 export const sessionService = Ether.runEther(sessionServiceWithDeps);
 
 const inactiveAccountRepository = prismaInactiveAccountRepo(prismaClient);
+const frozenAccountRepository = prismaFrozenAccountRepo(prismaClient);
 
 const verifyAccountTokenService = Cat.cat(verifyAccountToken)
   .feed(Ether.compose(clock))
@@ -97,6 +99,7 @@ export const controller = new AccountController({
   authenticateService: await Ether.runEtherT(
     Cat.cat(liftOverPromise(authenticate))
       .feed(composer(liftOverPromise(accountRepository)))
+      .feed(composer(liftOverPromise(frozenAccountRepository)))
       .feed(composer(authToken))
       .feed(composer(liftOverPromise(argon2idPasswordEncoder)))
       .feed(composer(liftOverPromise(sessionServiceWithDeps)))
@@ -105,12 +108,14 @@ export const controller = new AccountController({
   refreshService: await Ether.runEtherT(
     Cat.cat(liftOverPromise(refresh))
       .feed(composer(liftOverPromise(accountRepository)))
+      .feed(composer(liftOverPromise(frozenAccountRepository)))
       .feed(composer(authToken))
       .feed(composer(liftOverPromise(sessionServiceWithDeps))).value,
   ),
   editService: Ether.runEther(
     Cat.cat(edit)
       .feed(Ether.compose(accountRepository))
+      .feed(Ether.compose(frozenAccountRepository))
       .feed(Ether.compose(argon2idPasswordEncoder))
       .feed(Ether.compose(eventPublisherEther)).value,
   ),
@@ -134,6 +139,7 @@ export const controller = new AccountController({
     Cat.cat(register)
       .feed(Ether.compose(inactiveAccountRepository))
       .feed(Ether.compose(accountRepository))
+      .feed(Ether.compose(frozenAccountRepository))
       .feed(Ether.compose(idGenerator))
       .feed(Ether.compose(argon2idPasswordEncoder))
       .feed(
