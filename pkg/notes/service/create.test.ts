@@ -25,6 +25,7 @@ import {
   NoteInsufficientPermissionError,
 } from '../model/errors.ts';
 import { CreateService } from './create.ts';
+import { VerifyAttachmentOwnershipService } from './verifyAttachmentOwnership.ts';
 
 const noteRepository = new InMemoryNoteRepository();
 const attachments = Array.from({ length: 16 }, () =>
@@ -57,7 +58,9 @@ const createService = new CreateService({
   }),
   noteAttachmentRepository: attachmentRepository,
   accountModule: dummyAccountModuleFacade,
-  mediaModule,
+  verifyAttachmentOwnershipService: new VerifyAttachmentOwnershipService(
+    mediaModule,
+  ),
   clock: new MockClock(new Date('2023-09-10T00:00:00Z')),
   eventPublisher,
 });

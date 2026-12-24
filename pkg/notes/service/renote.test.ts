@@ -28,6 +28,7 @@ import {
 import type { Note } from '../model/note.ts';
 import { generateDummyNote } from '../testData/testData.ts';
 import { RenoteService } from './renote.ts';
+import { VerifyAttachmentOwnershipService } from './verifyAttachmentOwnership.ts';
 
 const originalNote = generateDummyNote({
   authorID: dummyNormalAccount1.getID(),
@@ -63,7 +64,9 @@ const service = new RenoteService({
   }),
   noteAttachmentRepository: attachmentRepository,
   accountModule: dummyAccountModuleFacade,
-  mediaModule,
+  verifyAttachmentOwnershipService: new VerifyAttachmentOwnershipService(
+    mediaModule,
+  ),
   clock: new MockClock(new Date('2023-09-10T00:00:00Z')),
   eventPublisher,
 });
@@ -347,7 +350,9 @@ describe('RenoteService', () => {
       }),
       noteAttachmentRepository: attachmentRepository,
       accountModule: dummyAccountModuleFacade,
-      mediaModule,
+      verifyAttachmentOwnershipService: new VerifyAttachmentOwnershipService(
+        mediaModule,
+      ),
       clock: new MockClock(new Date('2023-09-10T00:00:00Z')),
       eventPublisher,
     });

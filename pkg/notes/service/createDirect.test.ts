@@ -25,6 +25,7 @@ import type {
   DirectNoteRepository,
 } from '../model/repository.ts';
 import { CreateDirectNoteService } from './createDirect.ts';
+import { VerifyAttachmentOwnershipService } from './verifyAttachmentOwnership.ts';
 
 const author: Account = generateDummyAccount({
   name: '@author@example.com',
@@ -67,7 +68,9 @@ const mediaModule = {
   fetchMedia: vi.fn(),
 } as unknown as MediaModuleFacade;
 const service = new CreateDirectNoteService({
-  mediaModule,
+  verifyAttachmentOwnershipService: new VerifyAttachmentOwnershipService(
+    mediaModule,
+  ),
   directNoteRepository: mockDirectNoteRepo,
   directNoteAttachmentRepository: mockDirectNoteAttachmentRepo,
   idGenerator: new SnowflakeIDGenerator(0, {

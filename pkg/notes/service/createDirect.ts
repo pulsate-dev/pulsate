@@ -7,10 +7,6 @@ import {
   accountModuleFacadeSymbol,
 } from '../../intermodule/account.ts';
 import {
-  type MediaModuleFacade,
-  mediaModuleFacadeSymbol,
-} from '../../intermodule/media.ts';
-import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
@@ -28,7 +24,10 @@ import {
   directNoteRepoSymbol,
 } from '../model/repository.ts';
 import { authorizeNoteCreation } from './authorizeNoteCreation.ts';
-import { verifyAttachmentOwnership } from './verifyAttachmentOwnership.ts';
+import {
+  type VerifyAttachmentOwnershipService,
+  verifyAttachmentOwnershipSymbol,
+} from './verifyAttachmentOwnership.ts';
 
 export class CreateDirectNoteService {
   readonly #deps: {
@@ -37,7 +36,7 @@ export class CreateDirectNoteService {
     idGenerator: SnowflakeIDGenerator;
     clock: Clock;
     accountModule: AccountModuleFacade;
-    mediaModule: MediaModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     eventPublisher: EventPublisher;
   };
   constructor(deps: {
@@ -46,7 +45,7 @@ export class CreateDirectNoteService {
     idGenerator: SnowflakeIDGenerator;
     clock: Clock;
     accountModule: AccountModuleFacade;
-    mediaModule: MediaModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     eventPublisher: EventPublisher;
   }) {
     this.#deps = deps;
@@ -88,11 +87,9 @@ export class CreateDirectNoteService {
           .then(Result.map(() => [])),
       )
       .runWith(() =>
-        verifyAttachmentOwnership(
-          this.#deps.mediaModule,
-          authorID,
-          attachmentFileID,
-        ).then(Result.map(() => [])),
+        this.#deps.verifyAttachmentOwnershipService
+          .handle(authorID, attachmentFileID)
+          .then(Result.map(() => [])),
       )
       .addM(
         'id',
@@ -144,7 +141,7 @@ export const createDirectNoteService = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     clock: clockSymbol,
     accountModule: accountModuleFacadeSymbol,
-    mediaModule: mediaModuleFacadeSymbol,
+    verifyAttachmentOwnershipService: verifyAttachmentOwnershipSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );
