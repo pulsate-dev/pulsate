@@ -24,23 +24,18 @@ import {
   directNoteRepoSymbol,
 } from '../model/repository.ts';
 
+interface CreateDirectNoteServiceDeps {
+  directNoteRepository: DirectNoteRepository;
+  directNoteAttachmentRepository: DirectNoteAttachmentRepository;
+  idGenerator: SnowflakeIDGenerator;
+  clock: Clock;
+  accountModule: AccountModuleFacade;
+  eventPublisher: EventPublisher;
+}
+
 export class CreateDirectNoteService {
-  readonly #deps: {
-    directNoteRepository: DirectNoteRepository;
-    directNoteAttachmentRepository: DirectNoteAttachmentRepository;
-    idGenerator: SnowflakeIDGenerator;
-    clock: Clock;
-    accountModule: AccountModuleFacade;
-    eventPublisher: EventPublisher;
-  };
-  constructor(deps: {
-    directNoteRepository: DirectNoteRepository;
-    directNoteAttachmentRepository: DirectNoteAttachmentRepository;
-    idGenerator: SnowflakeIDGenerator;
-    clock: Clock;
-    accountModule: AccountModuleFacade;
-    eventPublisher: EventPublisher;
-  }) {
+  readonly #deps: CreateDirectNoteServiceDeps;
+  constructor(deps: CreateDirectNoteServiceDeps) {
     this.#deps = deps;
   }
 

@@ -30,25 +30,20 @@ import {
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
 
+interface RenoteServiceDeps {
+  noteRepository: NoteRepository;
+  idGenerator: SnowflakeIDGenerator;
+  noteAttachmentRepository: NoteAttachmentRepository;
+  accountModule: AccountModuleFacade;
+  clock: Clock;
+  eventPublisher: EventPublisher;
+}
+
 export class RenoteService {
   #subscribers: Array<(note: Note) => Promise<void>> = [];
 
-  readonly #deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  };
-  constructor(deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  }) {
+  readonly #deps: RenoteServiceDeps;
+  constructor(deps: RenoteServiceDeps) {
     this.#deps = deps;
   }
 

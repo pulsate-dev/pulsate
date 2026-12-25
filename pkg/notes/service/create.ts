@@ -26,6 +26,15 @@ import {
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
 
+interface CreateServiceDeps {
+  noteRepository: NoteRepository;
+  idGenerator: SnowflakeIDGenerator;
+  noteAttachmentRepository: NoteAttachmentRepository;
+  accountModule: AccountModuleFacade;
+  clock: Clock;
+  eventPublisher: EventPublisher;
+}
+
 export class CreateService {
   async handle(
     content: string,
@@ -94,22 +103,8 @@ export class CreateService {
         .finish(({ note }) => note)
     );
   }
-  readonly #deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  };
-  constructor(deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  }) {
+  readonly #deps: CreateServiceDeps;
+  constructor(deps: CreateServiceDeps) {
     this.#deps = deps;
   }
 
