@@ -28,7 +28,7 @@ describe('FrozenAccount', () => {
     expect(account.getFrozenAt()).toBe(exampleInput.frozenAt);
   });
 
-  it('new() generates an account.admin.frozen event', () => {
+  it('new() generates an account.admin.frozen event dated at the freeze', () => {
     const account = FrozenAccount.new(exampleInput, actor);
 
     expect(account.pullEvents()).toStrictEqual([
@@ -36,6 +36,7 @@ describe('FrozenAccount', () => {
         eventName: 'account.admin.frozen',
         target: exampleInput.id,
         actor,
+        occurredAt: exampleInput.frozenAt,
       }),
     ]);
     expect(account.pullEvents()).toStrictEqual([]);

@@ -63,7 +63,13 @@ export class FrozenAccount {
   static new(arg: CreateFrozenAccountArgs, actor: AccountID): FrozenAccount {
     const account = new FrozenAccount(arg);
     account.#events.push(
-      Result.unwrap(accountEventFactory.adminFrozen({ target: arg.id, actor })),
+      Result.unwrap(
+        accountEventFactory.adminFrozen({
+          target: arg.id,
+          actor,
+          occurredAt: arg.frozenAt,
+        }),
+      ),
     );
     return account;
   }
