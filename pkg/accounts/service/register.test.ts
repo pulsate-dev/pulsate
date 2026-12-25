@@ -5,6 +5,7 @@ import type { EventPublisher } from '../../internal/event/mod.ts';
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';
 import { Argon2idPasswordEncoder } from '../../internal/password/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
+import { InMemoryFrozenAccountRepository } from '../adaptor/repository/dummy/frozenAccount.ts';
 import { InMemoryInactiveAccountRepository } from '../adaptor/repository/dummy/inactiveAccount.ts';
 import { InMemoryAccountVerifyTokenRepository } from '../adaptor/repository/dummy/verifyToken.ts';
 import type { AccountName, AccountRole } from '../model/account.ts';
@@ -13,12 +14,16 @@ import {
   AccountNameAlreadyInUseError,
 } from '../model/errors.ts';
 import { InactiveAccount } from '../model/inactiveAccount.ts';
-import { generateDummyAccount } from '../testData/testData.ts';
+import {
+  generateDummyAccount,
+  generateDummyFrozenAccount,
+} from '../testData/testData.ts';
 import { RegisterService } from './register.ts';
 import { VerifyAccountTokenService } from './verifyToken.ts';
 
 const inactiveAccountRepository = new InMemoryInactiveAccountRepository();
 const accountRepository = new InMemoryAccountRepository();
+const frozenAccountRepository = new InMemoryFrozenAccountRepository();
 const verifyRepository = new InMemoryAccountVerifyTokenRepository();
 const mockClock = new MockClock(new Date('2023-09-10T00:00:00Z'));
 const eventPublisher = {
@@ -28,6 +33,7 @@ const eventPublisher = {
 const registerService: RegisterService = new RegisterService({
   repository: inactiveAccountRepository,
   accountRepository,
+  frozenAccountRepository,
   idGenerator: new SnowflakeIDGenerator(1, mockClock),
   passwordEncoder: new Argon2idPasswordEncoder(),
   notificationModule: notificationModule,
@@ -52,6 +58,7 @@ describe('RegisterService', () => {
   afterEach(() => {
     inactiveAccountRepository.reset();
     accountRepository.reset();
+    frozenAccountRepository.reset();
     vi.clearAllMocks();
   });
 
@@ -134,6 +141,28 @@ describe('RegisterService', () => {
     ],
   ])('rejects the %s of a verified account', async (_, taken, expected) => {
     await accountRepository.create(generateDummyAccount(taken));
+
+    const res = await registerService.handle(
+      exampleInput.name,
+      exampleInput.mail,
+      exampleInput.passphrase,
+      exampleInput.role,
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(expected);
+  });
+
+  it.each([
+    ['name', { name: exampleInput.name }, AccountNameAlreadyInUseError],
+    [
+      'mail address',
+      { mail: exampleInput.mail },
+      AccountMailAddressAlreadyInUseError,
+    ],
+  ])('rejects the %s of a frozen account', async (_, taken, expected) => {
+    await frozenAccountRepository.create(
+      generateDummyFrozenAccount(generateDummyAccount(taken)),
+    );
 
     const res = await registerService.handle(
       exampleInput.name,

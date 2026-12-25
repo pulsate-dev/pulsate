@@ -11,18 +11,28 @@ import {
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { Argon2idPasswordEncoder } from '../../internal/password/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
+import { InMemoryFrozenAccountRepository } from '../adaptor/repository/dummy/frozenAccount.ts';
 import type { Account } from '../model/account.ts';
-import { AccountInsufficientPermissionError } from '../model/errors.ts';
-import { generateDummyAccount, principalOf } from '../testData/testData.ts';
+import {
+  AccountInsufficientPermissionError,
+  AccountMailAddressAlreadyInUseError,
+} from '../model/errors.ts';
+import {
+  generateDummyAccount,
+  generateDummyFrozenAccount,
+  principalOf,
+} from '../testData/testData.ts';
 import { EditService } from './edit.ts';
 
 const passwordEncoder = new Argon2idPasswordEncoder();
 const repository = new InMemoryAccountRepository();
+const frozenAccountRepository = new InMemoryFrozenAccountRepository();
 const eventPublisher = {
   publishMany: vi.fn(async () => Result.ok(undefined)),
 } as const satisfies MockedObject<EventPublisher>;
 const editService = new EditService(
   repository,
+  frozenAccountRepository,
   passwordEncoder,
   eventPublisher,
 );
@@ -41,6 +51,7 @@ describe('EditService', () => {
   });
   afterEach(() => {
     repository.reset();
+    frozenAccountRepository.reset();
     vi.clearAllMocks();
   });
 
@@ -224,6 +235,26 @@ describe('EditService', () => {
         expect(Result.isErr(updateRes)).toBe(true);
       },
     );
+  });
+
+  it('rejects the mail address of a frozen account', async () => {
+    await frozenAccountRepository.create(
+      generateDummyFrozenAccount(
+        generateDummyAccount({ mail: 'frozen@example.com' }),
+      ),
+    );
+    const before = account.getMail();
+
+    const res = await editService.editEmail(
+      principalOf(account),
+      '@john@example.com',
+      'frozen@example.com',
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      AccountMailAddressAlreadyInUseError,
+    );
+    expect(account.getMail()).toBe(before);
   });
 
   describe('bio', () => {

@@ -422,27 +422,6 @@ export class Account {
     return Result.ok(undefined);
   }
 
-  setUnfreeze(
-    actor: AccountID,
-  ): Result.Result<
-    AccountAlreadyDeletedError | AccountAlreadyFrozenError,
-    void
-  > {
-    if (this.#isDeleted()) {
-      return Result.err(
-        new AccountAlreadyDeletedError('account already deleted'),
-      );
-    }
-
-    this.#frozen = 'normal';
-    this.#events.push(
-      Result.unwrap(
-        accountEventFactory.adminUnfrozen({ target: this.#id, actor }),
-      ),
-    );
-    return Result.ok(undefined);
-  }
-
   setSilence(
     actor: AccountID,
   ): Result.Result<

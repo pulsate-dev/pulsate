@@ -122,6 +122,23 @@ export class SessionService {
       )
       .finish(() => undefined);
   }
+
+  /** Call only after AccountModerationPolicy allows the moderator to act on the account. */
+  async forceRevokeAccountAllSessions(
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, void>> {
+    return await Cat.doT(Promise.resultMonad<Error>())
+      .addM(
+        'revokedThrough',
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .finishM(({ revokedThrough }) =>
+        this.#repository.forceRevokeAccountAllSessions(
+          accountID,
+          revokedThrough,
+        ),
+      );
+  }
 }
 
 export const sessionServiceSymbol = Ether.newEtherSymbol<SessionService>();

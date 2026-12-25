@@ -28,6 +28,8 @@ import { InactiveAccount } from '../model/inactiveAccount.ts';
 import {
   type AccountRepository,
   accountRepoSymbol,
+  type FrozenAccountRepository,
+  frozenAccountRepoSymbol,
   type InactiveAccountRepository,
   inactiveAccountRepoSymbol,
 } from '../model/repository.ts';
@@ -39,6 +41,7 @@ import {
 export class RegisterService {
   readonly #inactiveAccountRepository: InactiveAccountRepository;
   readonly #accountRepository: AccountRepository;
+  readonly #frozenAccountRepository: FrozenAccountRepository;
   readonly #snowflakeIDGenerator: SnowflakeIDGenerator;
   readonly #passwordEncoder: PasswordEncoder;
   readonly #notificationModule: NotificationModuleFacade;
@@ -48,6 +51,7 @@ export class RegisterService {
   constructor(arg: {
     repository: InactiveAccountRepository;
     accountRepository: AccountRepository;
+    frozenAccountRepository: FrozenAccountRepository;
     idGenerator: SnowflakeIDGenerator;
     passwordEncoder: PasswordEncoder;
     notificationModule: NotificationModuleFacade;
@@ -56,6 +60,7 @@ export class RegisterService {
   }) {
     this.#inactiveAccountRepository = arg.repository;
     this.#accountRepository = arg.accountRepository;
+    this.#frozenAccountRepository = arg.frozenAccountRepository;
     this.#snowflakeIDGenerator = arg.idGenerator;
     this.#passwordEncoder = arg.passwordEncoder;
     this.#notificationModule = arg.notificationModule;
@@ -147,7 +152,8 @@ export class RegisterService {
     return sent;
   }
 
-  // A name and a mail address are shared by verified and unverified accounts.
+  // A name and a mail address are shared by verified, unverified and frozen accounts.
+  // Frozen ones are read last, because freezing moves an account there and reading it earlier could miss both.
   async #checkUnused(
     name: AccountName,
     mail: string,
@@ -174,14 +180,22 @@ export class RegisterService {
     const [verified, unverified] = await Promise.product(
       this.#accountRepository.findByName(name),
     )(this.#inactiveAccountRepository.findByName(name));
-    return Option.isSome(verified) || Option.isSome(unverified);
+    return (
+      Option.isSome(verified) ||
+      Option.isSome(unverified) ||
+      Option.isSome(await this.#frozenAccountRepository.findByName(name))
+    );
   }
 
   async #isMailUsed(mail: string): Promise<boolean> {
     const [verified, unverified] = await Promise.product(
       this.#accountRepository.findByMail(mail),
     )(this.#inactiveAccountRepository.findByMail(mail));
-    return Option.isSome(verified) || Option.isSome(unverified);
+    return (
+      Option.isSome(verified) ||
+      Option.isSome(unverified) ||
+      Option.isSome(await this.#frozenAccountRepository.findByMail(mail))
+    );
   }
 }
 
@@ -192,6 +206,7 @@ export const register = Ether.newEther(
   {
     repository: inactiveAccountRepoSymbol,
     accountRepository: accountRepoSymbol,
+    frozenAccountRepository: frozenAccountRepoSymbol,
     idGenerator: snowflakeIDGeneratorSymbol,
     passwordEncoder: passwordEncoderSymbol,
     notificationModule: notificationModuleFacadeSymbol,

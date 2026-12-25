@@ -89,6 +89,18 @@ describe('POST /v0/refresh', () => {
 });
 
 describe('authentication', () => {
+  it('rejects the authorization token of a frozen account', async () => {
+    const admin = await createPrivilegedAccount('admin');
+    const account = await createAccount('alice');
+    await request('PUT', '/v0/accounts/alice/freeze', { token: admin.token });
+
+    const res = await request('GET', `/v0/accounts/${admin.id}/relationships`, {
+      token: account.token,
+    });
+
+    expect(await summarize(res)).toStrictEqual(errorOf(401, 'UNAUTHORIZED'));
+  });
+
   it('rejects a refresh token in place of an authorization token', async () => {
     const account = await createAccount('alice');
     const { refresh_token } = await tokensOf(account.email);

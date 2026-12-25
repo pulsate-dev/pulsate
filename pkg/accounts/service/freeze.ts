@@ -16,15 +16,19 @@ import {
 } from '../policy/accountModerationPolicy.ts';
 import { actorContextOf } from '../policy/actorState.ts';
 import { authorizedActor, findActor } from './actorLookup.ts';
+import { type SessionService, sessionServiceSymbol } from './session.ts';
 
 export class FreezeService {
   readonly #accountRepository: AccountRepository;
+  readonly #sessionService: SessionService;
   readonly #eventPublisher: EventPublisher;
   constructor(
     accountRepository: AccountRepository,
+    sessionService: SessionService,
     eventPublisher: EventPublisher,
   ) {
     this.#accountRepository = accountRepository;
+    this.#sessionService = sessionService;
     this.#eventPublisher = eventPublisher;
   }
 
@@ -32,65 +36,47 @@ export class FreezeService {
     principal: Principal<AccountID>,
     targetName: AccountName,
   ): Promise<Result.Result<Error, boolean>> {
-    return this.#handle(
-      principal,
-      targetName,
-      AccountModerationAction.freeze,
-      (account, actorID) => account.setFreeze(actorID),
-    );
-  }
-
-  async undoFreeze(
-    principal: Principal<AccountID>,
-    targetName: AccountName,
-  ): Promise<Result.Result<Error, boolean>> {
-    return this.#handle(
-      principal,
-      targetName,
-      AccountModerationAction.unfreeze,
-      (account, actorID) => account.setUnfreeze(actorID),
-    );
-  }
-
-  #handle(
-    principal: Principal<AccountID>,
-    targetName: AccountName,
-    action: AccountModerationAction,
-    apply: (account: Account, actorID: AccountID) => Result.Result<Error, void>,
-  ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
-    return Cat.doT(monad)
-      .addM('account', this.#findAccount(targetName))
-      .addM('actor', findActor(this.#accountRepository, principal))
-      .runWith(({ account, actor }) =>
-        monad.map(() => [])(
-          Promise.resolve(
-            AccountModerationPolicy.authorize(
-              principal,
-              action,
-              account.getID(),
-              {
-                ...actorContextOf(actor),
-                target: { role: account.getRole() },
-              },
+    return (
+      Cat.doT(monad)
+        .addM('account', this.#findAccount(targetName))
+        .addM('actor', findActor(this.#accountRepository, principal))
+        .runWith(({ account, actor }) =>
+          monad.map(() => [])(
+            Promise.resolve(
+              AccountModerationPolicy.authorize(
+                principal,
+                AccountModerationAction.freeze,
+                account.getID(),
+                {
+                  ...actorContextOf(actor),
+                  target: { role: account.getRole() },
+                },
+              ),
             ),
           ),
-        ),
-      )
-      .addMWith('actorAccount', ({ actor }) =>
-        Promise.resolve(authorizedActor(actor)),
-      )
-      .runWith(({ account, actorAccount }) =>
-        monad.map(() => [])(
-          Promise.resolve(apply(account, actorAccount.getID())),
-        ),
-      )
-      .runWith(({ account }) =>
-        monad.map(() => [])(this.#accountRepository.edit(account)),
-      )
-      .runWith(({ account }) => monad.map(() => [])(this.#publish(account)))
-      .finish(() => true);
+        )
+        .addMWith('actorAccount', ({ actor }) =>
+          Promise.resolve(authorizedActor(actor)),
+        )
+        .runWith(({ account, actorAccount }) =>
+          monad.map(() => [])(
+            Promise.resolve(account.setFreeze(actorAccount.getID())),
+          ),
+        )
+        // Revoked before saving, because a frozen account cannot be frozen again to retry a failed revocation.
+        .runWith(({ account }) =>
+          monad.map(() => [])(
+            this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
+          ),
+        )
+        .runWith(({ account }) =>
+          monad.map(() => [])(this.#accountRepository.edit(account)),
+        )
+        .runWith(({ account }) => monad.map(() => [])(this.#publish(account)))
+        .finish(() => true)
+    );
   }
 
   #publish(account: Account): Promise<Result.Result<Error, void>> {
@@ -111,10 +97,11 @@ export class FreezeService {
 export const freezeSymbol = Ether.newEtherSymbol<FreezeService>();
 export const freeze = Ether.newEther(
   freezeSymbol,
-  ({ accountRepository, eventPublisher }) =>
-    new FreezeService(accountRepository, eventPublisher),
+  ({ accountRepository, sessionService, eventPublisher }) =>
+    new FreezeService(accountRepository, sessionService, eventPublisher),
   {
     accountRepository: accountRepoSymbol,
+    sessionService: sessionServiceSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );

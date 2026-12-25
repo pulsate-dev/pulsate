@@ -7,7 +7,6 @@ import { type ActorContext, requireActiveActor } from './actorState.ts';
 
 export class AccountModerationAction extends PolicyAction<'AccountModeration'> {
   static readonly freeze = new AccountModerationAction('Account', 'freeze');
-  static readonly unfreeze = new AccountModerationAction('Account', 'unfreeze');
   static readonly silence = new AccountModerationAction('Account', 'silence');
   static readonly unsilence = new AccountModerationAction(
     'Account',
