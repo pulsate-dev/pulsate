@@ -1,26 +1,43 @@
 import { Result } from '@mikuroxina/mini-fn';
 import { describe, expect, it, type MockedObject, vi } from 'vitest';
+import type { Account } from '../../accounts/model/account.ts';
 import {
   dummyNormalAccount1,
   dummyNormalAccount2,
   dummySilencedAccount,
 } from '../../accounts/testData/testData.ts';
+import { InMemoryMediaRepository } from '../../drive/adaptor/repository/dummy.ts';
 import type { Medium } from '../../drive/model/medium.ts';
 import { generateDummyMedium } from '../../drive/testData/testData.ts';
+import { dummyMediaModuleFacade } from '../../intermodule/media.ts';
 import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
-import { generateDummyIDs } from '../../internal/id/dummy.ts';
+import { generateDummyID, generateDummyIDs } from '../../internal/id/dummy.ts';
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';
 import {
   InMemoryNoteAttachmentRepository,
   InMemoryNoteRepository,
 } from '../adaptor/repository/dummy.ts';
-import { NoteAccountSilencedError } from '../model/errors.ts';
+import {
+  NoteAccountSilencedError,
+  NoteAttachmentNotFoundError,
+} from '../model/errors.ts';
 import { CreateService } from './create.ts';
+import { VerifyAttachmentOwnershipService } from './verifyAttachmentOwnership.ts';
 
 const noteRepository = new InMemoryNoteRepository();
 const attachments = Array.from({ length: 16 }, () =>
-  generateDummyMedium({ mime: 'image/png', nsfw: false }),
+  generateDummyMedium({
+    mime: 'image/png',
+    nsfw: false,
+    authorId: dummyNormalAccount2.getID(),
+  }),
+);
+const otherMedium = generateDummyMedium({
+  authorId: generateDummyID<Account>(),
+});
+const mediaModule = dummyMediaModuleFacade(
+  new InMemoryMediaRepository([...attachments, otherMedium]),
 );
 const attachmentRepository = new InMemoryNoteAttachmentRepository(
   attachments,
@@ -39,6 +56,9 @@ const createService = new CreateService({
   }),
   noteAttachmentRepository: attachmentRepository,
   accountModule: dummyAccountModuleFacade,
+  verifyAttachmentOwnershipService: new VerifyAttachmentOwnershipService(
+    mediaModule,
+  ),
   clock: new MockClock(new Date('2023-09-10T00:00:00Z')),
   eventPublisher,
 });
@@ -68,6 +88,20 @@ describe('CreateService', () => {
     }
     expect(Result.isOk(await creation)).toBe(true);
     publisher.mockRestore();
+  });
+
+  it('cannot attach a medium of another account', async () => {
+    const result = await createService.handle(
+      'Hello world',
+      '',
+      dummyNormalAccount2.getID(),
+      [otherMedium.getId()],
+      'PUBLIC',
+    );
+
+    expect(Result.unwrapErr(result)).toBeInstanceOf(
+      NoteAttachmentNotFoundError,
+    );
   });
 
   it('should create a note', async () => {

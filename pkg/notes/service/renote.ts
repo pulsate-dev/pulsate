@@ -29,6 +29,10 @@ import {
   noteRepoSymbol,
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
+import {
+  type VerifyAttachmentOwnershipService,
+  verifyAttachmentOwnershipSymbol,
+} from './verifyAttachmentOwnership.ts';
 
 export class RenoteService {
   #subscribers: Array<(note: Note) => Promise<void>> = [];
@@ -38,6 +42,7 @@ export class RenoteService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   };
@@ -46,6 +51,7 @@ export class RenoteService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   }) {
@@ -85,6 +91,11 @@ export class RenoteService {
         monad.map(() => [])(
           Promise.resolve(originalNote.canBeRenotedBy(authorID)),
         ),
+      )
+      .runWith(() =>
+        this.#deps.verifyAttachmentOwnershipService
+          .handle(authorID, attachmentFileID)
+          .then(Result.map(() => [])),
       )
       .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
       .addMWith('renote', ({ id, originalNote }) =>
@@ -194,6 +205,7 @@ export const renote = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     noteAttachmentRepository: noteAttachmentRepoSymbol,
     accountModule: accountModuleFacadeSymbol,
+    verifyAttachmentOwnershipService: verifyAttachmentOwnershipSymbol,
     clock: clockSymbol,
     eventPublisher: eventPublisherSymbol,
   },
