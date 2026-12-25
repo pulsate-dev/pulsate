@@ -64,7 +64,7 @@
     "@types/pg": "^8.15.6",
     "@vitest/coverage-v8": "^5.0.0",
     "lefthook": "^2.0.0",
-    "oxfmt": "0.83.0",
+    "oxfmt": "0.84.0",
     "oxlint": "^1.93.0",
     "pacote": "^22.0.0",
     "typescript": "^7.0.0",
