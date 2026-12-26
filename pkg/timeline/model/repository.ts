@@ -89,6 +89,8 @@ export const TIMELINE_CACHE_LIMIT = 300;
 
 export type CacheObjectKey =
   `timeline:${'home' | 'list'}:${AccountID | ListID}`;
+/** Records that a timeline was built, even if it has no note to cache */
+export type CacheBuiltMarkerKey = `${CacheObjectKey}:built`;
 export interface TimelineNotesCacheRepository {
   addNotesToHomeTimeline(
     accountID: AccountID,
@@ -99,6 +101,17 @@ export interface TimelineNotesCacheRepository {
     listID: ListID,
     notes: readonly Note[],
   ): Promise<Result.Result<Error, void>>;
+
+  /**
+   * Whether the home timeline was built by {@link replaceHomeTimeline}.
+   * NOTE: Pushed notes alone do not build a timeline, because older notes are missing from it.
+   */
+  isHomeTimelineBuilt(
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, boolean>>;
+
+  /** Whether the list timeline was built by {@link replaceListTimeline}. */
+  isListTimelineBuilt(listID: ListID): Promise<Result.Result<Error, boolean>>;
 
   /** Discards the cached notes and caches the given ones instead. */
   replaceHomeTimeline(

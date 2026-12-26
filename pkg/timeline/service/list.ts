@@ -14,19 +14,44 @@ import {
   timelineRepoSymbol,
 } from '../model/repository.ts';
 import { ListAction, ListPolicy } from '../policy/listPolicy.ts';
+import {
+  type RebuildTimelineService,
+  rebuildTimelineSymbol,
+} from './rebuild.ts';
 
 export class ListTimelineService {
   readonly #listRepository: ListRepository;
   readonly #timelineCacheRepository: TimelineNotesCacheRepository;
   readonly #timelineRepository: TimelineRepository;
+  readonly #rebuildTimelineService: RebuildTimelineService;
   constructor(
     listRepository: ListRepository,
     timelineCacheRepository: TimelineNotesCacheRepository,
     timelineRepository: TimelineRepository,
+    rebuildTimelineService: RebuildTimelineService,
   ) {
     this.#listRepository = listRepository;
     this.#timelineCacheRepository = timelineCacheRepository;
     this.#timelineRepository = timelineRepository;
+    this.#rebuildTimelineService = rebuildTimelineService;
+  }
+
+  // NOTE: A failure is only logged, so that what is left in the cache can still be read.
+  async #rebuildIfNotBuilt(listID: ListID): Promise<void> {
+    const built =
+      await this.#timelineCacheRepository.isListTimelineBuilt(listID);
+    if (Result.isOk(built) && Result.unwrap(built)) {
+      return;
+    }
+    const rebuilt = Result.isErr(built)
+      ? built
+      : await this.#rebuildTimelineService.rebuildList(listID);
+    if (Result.isErr(rebuilt)) {
+      timelineModuleLogger.warn(
+        'Failed to rebuild list timeline cache',
+        Result.unwrapErr(rebuilt),
+      );
+    }
   }
 
   /**
@@ -55,6 +80,8 @@ export class ListTimelineService {
       return authorized;
     }
 
+    await this.#rebuildIfNotBuilt(listID);
+
     const cachedNotesRes =
       await this.#timelineCacheRepository.getListTimeline(listID);
     if (Result.isErr(cachedNotesRes)) {
@@ -75,11 +102,17 @@ export class ListTimelineService {
 export const listTimelineSymbol = Ether.newEtherSymbol<ListTimelineService>();
 export const listTimeline = Ether.newEther(
   listTimelineSymbol,
-  ({ listRepo, timelineCacheRepo, timelineRepo }) =>
-    new ListTimelineService(listRepo, timelineCacheRepo, timelineRepo),
+  ({ listRepo, timelineCacheRepo, timelineRepo, rebuildTimelineService }) =>
+    new ListTimelineService(
+      listRepo,
+      timelineCacheRepo,
+      timelineRepo,
+      rebuildTimelineService,
+    ),
   {
     listRepo: listRepoSymbol,
     timelineCacheRepo: timelineNotesCacheRepoSymbol,
     timelineRepo: timelineRepoSymbol,
+    rebuildTimelineService: rebuildTimelineSymbol,
   },
 );

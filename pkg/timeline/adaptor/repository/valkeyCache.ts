@@ -8,6 +8,7 @@ import {
 } from '../../model/errors.ts';
 import type { ListID } from '../../model/list.ts';
 import {
+  type CacheBuiltMarkerKey,
   type CacheObjectKey,
   type TimelineNotesCacheRepository,
   timelineNotesCacheRepoSymbol,
@@ -71,6 +72,31 @@ export class ValkeyTimelineCacheRepository implements TimelineNotesCacheReposito
     }
   }
 
+  async isHomeTimelineBuilt(
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, boolean>> {
+    return this.#isBuilt(this.generateObjectKey(accountID, 'home'));
+  }
+
+  async isListTimelineBuilt(
+    listID: ListID,
+  ): Promise<Result.Result<Error, boolean>> {
+    return this.#isBuilt(this.generateObjectKey(listID, 'list'));
+  }
+
+  async #isBuilt(
+    objectKey: CacheObjectKey,
+  ): Promise<Result.Result<Error, boolean>> {
+    try {
+      const marker: CacheBuiltMarkerKey = `${objectKey}:built`;
+      return Result.ok((await this.#redisClient.exists(marker)) === 1);
+    } catch (e) {
+      return Result.err(
+        new TimelineInternalError('unknown valkey error', { cause: e }),
+      );
+    }
+  }
+
   async replaceHomeTimeline(
     accountID: AccountID,
     notes: readonly Note[],
@@ -91,7 +117,11 @@ export class ValkeyTimelineCacheRepository implements TimelineNotesCacheReposito
     notes: readonly Note[],
   ): Promise<Result.Result<Error, void>> {
     try {
-      const transaction = this.#redisClient.multi().del(objectKey);
+      const marker: CacheBuiltMarkerKey = `${objectKey}:built`;
+      const transaction = this.#redisClient
+        .multi()
+        .del(objectKey)
+        .set(marker, 'true');
       // NOTE: ZADD requires at least one member.
       if (notes.length > 0) {
         transaction.zadd(
