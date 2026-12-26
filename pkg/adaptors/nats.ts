@@ -100,12 +100,10 @@ export async function ensureNatsStream(
   }
 
   const error = Result.unwrapErr(info);
-  if (
-    !(
-      error instanceof JetStreamApiError &&
-      error.code === JetStreamApiCodes.StreamNotFound
-    )
-  ) {
+  if (!(
+    error instanceof JetStreamApiError &&
+    error.code === JetStreamApiCodes.StreamNotFound
+  )) {
     return Result.err(error);
   }
 

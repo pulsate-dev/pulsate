@@ -25,6 +25,10 @@ import {
   noteRepoSymbol,
 } from '../model/repository.ts';
 import { fetchActor } from './fetchActor.ts';
+import {
+  type VerifyAttachmentOwnershipService,
+  verifyAttachmentOwnershipSymbol,
+} from './verifyAttachmentOwnership.ts';
 
 export class CreateService {
   async handle(
@@ -52,6 +56,11 @@ export class CreateService {
           Promise.resolve(
             checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
           ).then(Result.map(() => [])),
+        )
+        .runWith(() =>
+          this.#deps.verifyAttachmentOwnershipService
+            .handle(authorID, attachmentFileID)
+            .then(Result.map(() => [])),
         )
         .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
         .addMWith('note', ({ id }) =>
@@ -99,6 +108,7 @@ export class CreateService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   };
@@ -107,6 +117,7 @@ export class CreateService {
     idGenerator: SnowflakeIDGenerator;
     noteAttachmentRepository: NoteAttachmentRepository;
     accountModule: AccountModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     clock: Clock;
     eventPublisher: EventPublisher;
   }) {
@@ -136,6 +147,7 @@ export const createService = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     noteAttachmentRepository: noteAttachmentRepoSymbol,
     accountModule: accountModuleFacadeSymbol,
+    verifyAttachmentOwnershipService: verifyAttachmentOwnershipSymbol,
     clock: clockSymbol,
     eventPublisher: eventPublisherSymbol,
   },
