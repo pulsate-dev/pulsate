@@ -419,8 +419,8 @@ export class TimelineController {
 
     return Cat.doT(monad)
       .addM(
-        'noteIDs',
-        this.#fetchBookmarkTimelineService.fetchBookmarkByAccountID(
+        'notes',
+        this.#fetchBookmarkTimelineService.fetchReadableBookmarkNotes(
           this.#principalOf(accountID),
           accountID,
           {
@@ -430,9 +430,6 @@ export class TimelineController {
             afterId: query.after_id as NoteID,
           },
         ),
-      )
-      .addMWith('notes', ({ noteIDs }) =>
-        this.#fetchBookmarkTimelineService.fetchBookmarkNotes(noteIDs),
       )
       .finishM(({ notes }) => this.#presentNotes(notes, accountID));
   }

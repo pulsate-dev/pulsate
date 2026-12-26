@@ -16,19 +16,23 @@ import {
   type NoteRepository,
   noteRepoSymbol,
 } from '../model/repository.ts';
+import { type FetchService, fetchSymbol } from './fetch.ts';
 
 export class CreateBookmarkService {
   readonly #bookmarkRepository: BookmarkRepository;
   readonly #noteRepository: NoteRepository;
   readonly #eventPublisher: EventPublisher;
+  readonly #fetchService: FetchService;
   constructor(
     bookmarkRepository: BookmarkRepository,
     noteRepository: NoteRepository,
     eventPublisher: EventPublisher,
+    fetchService: FetchService,
   ) {
     this.#bookmarkRepository = bookmarkRepository;
     this.#noteRepository = noteRepository;
     this.#eventPublisher = eventPublisher;
+    this.#fetchService = fetchService;
   }
 
   async handle(
@@ -36,6 +40,14 @@ export class CreateBookmarkService {
     accountID: AccountID,
   ): Promise<Result.Result<Error, Note>> {
     return Cat.doT(Promise.resultMonad<Error>())
+      .runWith(() =>
+        this.#fetchService
+          .authorizeNoteRead(noteID, {
+            kind: 'account',
+            accountId: accountID,
+          })
+          .then(Result.map(() => [])),
+      )
       .addM(
         'result',
         this.#noteRepository
@@ -83,15 +95,17 @@ export const createBookmarkSymbol =
   Ether.newEtherSymbol<CreateBookmarkService>();
 export const createBookmark = Ether.newEther(
   createBookmarkSymbol,
-  ({ bookmarkRepository, noteRepository, eventPublisher }) =>
+  ({ bookmarkRepository, noteRepository, eventPublisher, fetchService }) =>
     new CreateBookmarkService(
       bookmarkRepository,
       noteRepository,
       eventPublisher,
+      fetchService,
     ),
   {
     bookmarkRepository: bookmarkRepoSymbol,
     noteRepository: noteRepoSymbol,
     eventPublisher: eventPublisherSymbol,
+    fetchService: fetchSymbol,
   },
 );
