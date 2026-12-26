@@ -11,10 +11,12 @@ import {
   InMemoryBookmarkTimelineRepository,
   InMemoryTimelineRepository,
 } from '../adaptor/repository/dummy.ts';
+import { TimelineInsufficientPermissionError } from '../model/errors.ts';
 import { FetchBookmarkService } from './fetchBookmark.ts';
 import { NoteVisibilityService } from './noteVisibility.ts';
 
 const accountA = generateDummyAccount().getID();
+const principalA = { kind: 'account', accountId: accountA } as const;
 const accountB = generateDummyAccount().getID();
 const frozenAuthor = generateDummyAccount().getID();
 const bookmarkedNote = (seconds: number) =>
@@ -55,7 +57,7 @@ describe('FetchBookmarkService', () => {
       visibility,
     );
 
-    const res = await serviceWithNotes.fetchBookmarkNotes(accountA, [
+    const res = await serviceWithNotes.fetchBookmarkNotes(principalA, [
       visible.getID(),
       hidden.getID(),
     ]);
@@ -74,7 +76,7 @@ describe('FetchBookmarkService', () => {
       visibility,
     );
 
-    const res = await serviceWithNotes.fetchBookmarkNotes(accountA, [
+    const res = await serviceWithNotes.fetchBookmarkNotes(principalA, [
       note.getID(),
     ]);
 
@@ -107,10 +109,14 @@ describe('FetchBookmarkService', () => {
       );
       const filter = { hasAttachment: false, noNsfw: false };
 
-      const res = await serviceWithNotes.fetchReadableBookmarkNotes(accountA, {
-        ...filter,
-        [key]: bookmarkedNote(5),
-      });
+      const res = await serviceWithNotes.fetchReadableBookmarkNotes(
+        principalA,
+        accountA,
+        {
+          ...filter,
+          [key]: bookmarkedNote(5),
+        },
+      );
 
       expect(Result.unwrap(res)).toStrictEqual([visible]);
       expect(find).toHaveBeenLastCalledWith(accountA, {
@@ -130,19 +136,27 @@ describe('FetchBookmarkService', () => {
       visibility,
     );
 
-    const res = await serviceWithNotes.fetchReadableBookmarkNotes(accountA, {
-      hasAttachment: false,
-      noNsfw: false,
-    });
+    const res = await serviceWithNotes.fetchReadableBookmarkNotes(
+      principalA,
+      accountA,
+      {
+        hasAttachment: false,
+        noNsfw: false,
+      },
+    );
 
     expect(Result.unwrap(res)).toStrictEqual([]);
   });
 
   it('should fetch bookmarks by accountID', async () => {
-    const res = await service.fetchBookmarkByAccountID(accountA, {
-      hasAttachment: false,
-      noNsfw: false,
-    });
+    const res = await service.fetchBookmarkByAccountID(
+      { kind: 'account', accountId: accountA },
+      accountA,
+      {
+        hasAttachment: false,
+        noNsfw: false,
+      },
+    );
 
     expect(Result.isOk(res)).toBe(true);
     expect(Result.unwrap(res)).toStrictEqual([
@@ -153,11 +167,15 @@ describe('FetchBookmarkService', () => {
   });
 
   it('should return when set beforeID', async () => {
-    const res = await service.fetchBookmarkByAccountID(accountB, {
-      hasAttachment: false,
-      noNsfw: false,
-      beforeId: bookmarks[4]?.getNoteID(),
-    });
+    const res = await service.fetchBookmarkByAccountID(
+      { kind: 'account', accountId: accountB },
+      accountB,
+      {
+        hasAttachment: false,
+        noNsfw: false,
+        beforeId: bookmarks[4]?.getNoteID(),
+      },
+    );
 
     expect(Result.isOk(res)).toBe(true);
     expect(Result.unwrap(res)).toStrictEqual([
@@ -165,5 +183,17 @@ describe('FetchBookmarkService', () => {
       bookmarks[2]?.getNoteID(),
     ]);
     expect(res).toHaveLength(2);
+  });
+
+  it('should reject reading bookmarks of another account', async () => {
+    const res = await service.fetchBookmarkByAccountID(
+      { kind: 'account', accountId: accountB },
+      accountA,
+      { hasAttachment: false, noNsfw: false },
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      TimelineInsufficientPermissionError,
+    );
   });
 });

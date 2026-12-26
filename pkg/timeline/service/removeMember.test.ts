@@ -8,6 +8,12 @@ import {
   vi,
 } from 'vitest';
 import type { Account } from '../../accounts/model/account.ts';
+import {
+  dummyNormalAccount1,
+  dummyNormalAccount2,
+  principalOf,
+} from '../../accounts/testData/testData.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import { InMemoryListRepository } from '../adaptor/repository/dummy.ts';
@@ -20,7 +26,8 @@ import { generateDummyList } from '../testData/testData.ts';
 import { RemoveListMemberService } from './removeMember.ts';
 
 describe('RemoveListMemberService', () => {
-  const ownerId = generateDummyID<Account>();
+  const ownerId = dummyNormalAccount1.getID();
+  const owner = principalOf(dummyNormalAccount1);
   const memberId = generateDummyID<Account>();
   const otherMemberId = generateDummyID<Account>();
   const listId = generateDummyID<List>();
@@ -36,7 +43,11 @@ describe('RemoveListMemberService', () => {
   const eventPublisher = {
     publishMany: vi.fn(async () => Result.ok(undefined)),
   } as const satisfies MockedObject<EventPublisher>;
-  const service = new RemoveListMemberService(listRepository, eventPublisher);
+  const service = new RemoveListMemberService(
+    listRepository,
+    dummyAccountModuleFacade,
+    eventPublisher,
+  );
 
   beforeEach(() => {
     listRepository.reset(listData);
@@ -44,7 +55,7 @@ describe('RemoveListMemberService', () => {
   });
 
   it('should remove member from list', async () => {
-    const res = await service.handle(listId, memberId, ownerId);
+    const res = await service.handle(owner, listId, memberId);
     const listRes = await listRepository.fetchListMembers(listId);
 
     expect(Result.isErr(res)).toBe(false);
@@ -56,9 +67,9 @@ describe('RemoveListMemberService', () => {
 
   it("should return error if list doesn't exist", async () => {
     const res = await service.handle(
+      owner,
       generateDummyID<List>(),
       generateDummyID<Account>(),
-      ownerId,
     );
 
     expect(Result.isErr(res)).toBe(true);
@@ -66,7 +77,11 @@ describe('RemoveListMemberService', () => {
   });
 
   it('should return error if actor does not own the list', async () => {
-    const res = await service.handle(listId, memberId, memberId);
+    const res = await service.handle(
+      principalOf(dummyNormalAccount2),
+      listId,
+      memberId,
+    );
 
     expect(Result.isErr(res)).toBe(true);
     expect(Result.unwrapErr(res)).toBeInstanceOf(

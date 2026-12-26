@@ -10,15 +10,19 @@ import {
 import type { Account } from '../../accounts/model/account.ts';
 import { generateDummyAccount } from '../../accounts/testData/testData.ts';
 import type { Medium } from '../../drive/model/medium.ts';
+import { generateDummyMedium } from '../../drive/testData/testData.ts';
 import type { AccountModuleFacade } from '../../intermodule/account.ts';
+import type { MediaModuleFacade } from '../../intermodule/media.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { generateDummyID, generateDummyIDs } from '../../internal/id/dummy.ts';
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';
+import { NoteAttachmentNotFoundError } from '../model/errors.ts';
 import type {
   DirectNoteAttachmentRepository,
   DirectNoteRepository,
 } from '../model/repository.ts';
 import { CreateDirectNoteService } from './createDirect.ts';
+import { VerifyAttachmentOwnershipService } from './verifyAttachmentOwnership.ts';
 
 const author: Account = generateDummyAccount({
   name: '@author@example.com',
@@ -57,7 +61,13 @@ const eventPublisher = {
   publishMany: vi.fn(async () => Result.ok(undefined)),
 } as const satisfies MockedObject<EventPublisher>;
 
+const mediaModule = {
+  fetchMedia: vi.fn(),
+} as unknown as MediaModuleFacade;
 const service = new CreateDirectNoteService({
+  verifyAttachmentOwnershipService: new VerifyAttachmentOwnershipService(
+    mediaModule,
+  ),
   directNoteRepository: mockDirectNoteRepo,
   directNoteAttachmentRepository: mockDirectNoteAttachmentRepo,
   idGenerator: new SnowflakeIDGenerator(0, {
@@ -70,6 +80,9 @@ const service = new CreateDirectNoteService({
 
 describe('CreateDirectNoteService', () => {
   beforeEach(() => {
+    vi.mocked(mediaModule.fetchMedia).mockResolvedValue(
+      Result.ok(generateDummyMedium({ authorId: author.getID() })),
+    );
     vi.mocked(mockAccountModule.fetchAccount).mockResolvedValue(
       Result.ok(author),
     );
@@ -199,6 +212,22 @@ describe('CreateDirectNoteService', () => {
     await service.handle('Hello', '', author.getID(), recipient.getID(), []);
 
     expect(mockDirectNoteAttachmentRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('cannot attach a medium of another account', async () => {
+    vi.mocked(mediaModule.fetchMedia).mockResolvedValue(
+      Result.ok(generateDummyMedium({ authorId: recipient.getID() })),
+    );
+
+    const res = await service.handle(
+      'Hello',
+      '',
+      author.getID(),
+      recipient.getID(),
+      [generateDummyID<Medium>()],
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(NoteAttachmentNotFoundError);
   });
 
   it('should call attachment repo when attachments are provided', async () => {

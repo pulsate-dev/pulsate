@@ -5,6 +5,7 @@ import {
   accountModuleEther,
   accountModuleFacadeSymbol,
 } from '../intermodule/account.ts';
+import { mediaModuleFacadeEther } from '../intermodule/media.ts';
 import { eventPublisherEther } from '../internal/event/mod.ts';
 import { clockSymbol, snowflakeIDGenerator } from '../internal/id/mod.ts';
 import { BookmarkController } from './adaptor/controller/bookmark.ts';
@@ -24,6 +25,10 @@ import { deleteBookmarkService } from './service/deleteBookmark.ts';
 import { deleteReaction } from './service/deleteReaction.ts';
 import { fetch, fetchSymbol } from './service/fetch.ts';
 import { renote } from './service/renote.ts';
+import {
+  verifyAttachmentOwnership,
+  verifyAttachmentOwnershipSymbol,
+} from './service/verifyAttachmentOwnership.ts';
 
 // These dependency Ethers are shared with the intermodule layer so both use the same instances.
 export const directNoteRepoEther = prismaDirectNoteRepo(prismaClient);
@@ -47,6 +52,15 @@ export const noteIdGeneratorEther = Ether.compose(noteClockEther)(
   snowflakeIDGenerator(0),
 );
 
+const verifyAttachmentOwnershipServiceInstance = Ether.runEther(
+  Cat.cat(verifyAttachmentOwnership).feed(Ether.compose(mediaModuleFacadeEther))
+    .value,
+);
+const verifyAttachmentOwnershipEther = Ether.newEther(
+  verifyAttachmentOwnershipSymbol,
+  () => verifyAttachmentOwnershipServiceInstance,
+);
+
 /** Shared service instances used by the intermodule layer and Notes module. */
 export const noteFetchServiceInstance = Ether.runEther(
   Cat.cat(fetch)
@@ -68,6 +82,7 @@ export const noteCreateServiceInstance = Ether.runEther(
     .feed(Ether.compose(noteIdGeneratorEther))
     .feed(Ether.compose(noteAttachmentRepoEther))
     .feed(Ether.compose(accountModuleFacade))
+    .feed(Ether.compose(verifyAttachmentOwnershipEther))
     .feed(Ether.compose(eventPublisherEther)).value,
 );
 
@@ -80,6 +95,7 @@ export const noteRenoteServiceInstance = Ether.runEther(
     .feed(Ether.compose(noteIdGeneratorEther))
     .feed(Ether.compose(noteAttachmentRepoEther))
     .feed(Ether.compose(accountModuleEther))
+    .feed(Ether.compose(verifyAttachmentOwnershipEther))
     .feed(Ether.compose(eventPublisherEther)).value,
 );
 

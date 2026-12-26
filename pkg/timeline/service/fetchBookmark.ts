@@ -1,5 +1,6 @@
 import { Ether, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { Note, NoteID } from '../../notes/model/note.ts';
 import {
   type BookmarkTimelineFilter,
@@ -8,6 +9,7 @@ import {
   type TimelineRepository,
   timelineRepoSymbol,
 } from '../model/repository.ts';
+import { TimelineAction, TimelinePolicy } from '../policy/timelinePolicy.ts';
 import {
   type NoteVisibilityService,
   noteVisibilitySymbol,
@@ -32,12 +34,17 @@ export class FetchBookmarkService {
    * bookmark behind it. Pages without readable notes are skipped for that reason.
    */
   async fetchReadableBookmarkNotes(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     filter: BookmarkTimelineFilter,
   ): Promise<Result.Result<Error, Note[]>> {
     let cursor = filter;
     while (true) {
-      const noteIDsRes = await this.fetchBookmarkByAccountID(accountID, cursor);
+      const noteIDsRes = await this.fetchBookmarkByAccountID(
+        principal,
+        accountID,
+        cursor,
+      );
       if (Result.isErr(noteIDsRes)) {
         return noteIDsRes;
       }
@@ -47,7 +54,7 @@ export class FetchBookmarkService {
         return Result.ok([]);
       }
 
-      const notes = await this.fetchBookmarkNotes(accountID, noteIDs);
+      const notes = await this.fetchBookmarkNotes(principal, noteIDs);
       if (Result.isErr(notes) || Result.unwrap(notes).length > 0) {
         return notes;
       }
@@ -58,14 +65,25 @@ export class FetchBookmarkService {
   }
 
   async fetchBookmarkByAccountID(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     filter: BookmarkTimelineFilter,
   ): Promise<Result.Result<Error, NoteID[]>> {
+    const authorized = TimelinePolicy.authorize(
+      principal,
+      TimelineAction.readBookmark,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     return await this.#bookmarkRepository.findByAccountID(accountID, filter);
   }
 
   async fetchBookmarkNotes(
-    accountID: AccountID,
+    principal: Principal<AccountID>,
     noteIDs: readonly NoteID[],
   ): Promise<Result.Result<Error, Note[]>> {
     // NOTE: This function is simply used to fetch multiple posts by retrieving Notes from the IDs obtained in fetchBookmarkByAccountID.
@@ -90,7 +108,7 @@ export class FetchBookmarkService {
     // The account may no longer be allowed to read a note it has bookmarked.
     return await this.#noteVisibility.excludeFrozenAuthors(
       await this.#noteVisibility.handle({
-        accountID,
+        principal,
         notes: Result.unwrap(res),
       }),
     );
