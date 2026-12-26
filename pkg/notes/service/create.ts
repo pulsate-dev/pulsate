@@ -24,6 +24,7 @@ import {
   noteAttachmentRepoSymbol,
   noteRepoSymbol,
 } from '../model/repository.ts';
+import { authorizeNoteCreation } from './authorizeNoteCreation.ts';
 import { fetchActor } from './fetchActor.ts';
 import {
   type VerifyAttachmentOwnershipService,
@@ -52,6 +53,11 @@ export class CreateService {
     return (
       Cat.doT(Promise.resultMonad<Error>())
         .addM('actor', fetchActor(this.#deps.accountModule, authorID))
+        .runWith(({ actor }) =>
+          Promise.resolve(authorizeNoteCreation(actor)).then(
+            Result.map(() => []),
+          ),
+        )
         .runWith(({ actor }) =>
           Promise.resolve(
             checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
