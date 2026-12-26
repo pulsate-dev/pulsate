@@ -152,7 +152,6 @@ export class EditService {
             Promise.resolve(account.setPassphraseHash(encoded)),
           ),
         )
-        // Revoked before saving, so that a failure here leaves the passphrase unchanged and the request can be retried.
         .runWith(({ account }) =>
           monad.map(() => [])(
             this.#sessionService.forceRevokeAccountAllSessions(
