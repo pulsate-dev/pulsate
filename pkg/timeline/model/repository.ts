@@ -24,6 +24,12 @@ export interface FetchAccountTimelineFilter {
 }
 export type FetchHomeTimelineFilter = FetchAccountTimelineFilter;
 export type FetchListTimelineFilter = FetchAccountTimelineFilter;
+export interface FetchLatestNotesFilter {
+  authorIDs: readonly AccountID[];
+  /** Whether FOLLOWERS notes are fetched */
+  includeFollowersNotes: boolean;
+  limit: number;
+}
 
 export interface TimelineRepository {
   /**
@@ -66,8 +72,20 @@ export interface TimelineRepository {
     noteId: readonly NoteID[],
     filter: FetchListTimelineFilter,
   ): Promise<Result.Result<Error, Note[]>>;
+
+  /**
+   * @description Fetch the latest notes written by any of the authors, except DIRECT notes
+   * @param filter Filter for fetching notes
+   * @return {@link Note}[] sorted by CreatedAt descending
+   * */
+  fetchLatestNotes(
+    filter: FetchLatestNotesFilter,
+  ): Promise<Result.Result<Error, Note[]>>;
 }
 export const timelineRepoSymbol = Ether.newEtherSymbol<TimelineRepository>();
+
+/** Maximum number of notes kept in a timeline cache */
+export const TIMELINE_CACHE_LIMIT = 300;
 
 export type CacheObjectKey =
   `timeline:${'home' | 'list'}:${AccountID | ListID}`;
@@ -78,6 +96,18 @@ export interface TimelineNotesCacheRepository {
   ): Promise<Result.Result<Error, void>>;
 
   addNotesToList(
+    listID: ListID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>>;
+
+  /** Discards the cached notes and caches the given ones instead. */
+  replaceHomeTimeline(
+    accountID: AccountID,
+    notes: readonly Note[],
+  ): Promise<Result.Result<Error, void>>;
+
+  /** Discards the cached notes and caches the given ones instead. */
+  replaceListTimeline(
     listID: ListID,
     notes: readonly Note[],
   ): Promise<Result.Result<Error, void>>;

@@ -1,10 +1,14 @@
-import { Ether, Result } from '@mikuroxina/mini-fn';
+import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../../accounts/model/account.ts';
 import { AccountNotFoundError } from '../../../accounts/model/errors.ts';
 import type { NoteModuleFacade } from '../../../intermodule/note.ts';
 import type { Bookmark } from '../../../notes/model/bookmark.ts';
 import type { DirectNote } from '../../../notes/model/directNote.ts';
-import type { Note, NoteID } from '../../../notes/model/note.ts';
+import type {
+  Note,
+  NoteID,
+  NoteVisibility,
+} from '../../../notes/model/note.ts';
 import {
   ListInternalError,
   ListNotFoundError,
@@ -19,6 +23,7 @@ import {
   type ConversationRepository,
   type FetchAccountTimelineFilter,
   type FetchHomeTimelineFilter,
+  type FetchLatestNotesFilter,
   type FetchListTimelineFilter,
   type ListRepository,
   listRepoSymbol,
@@ -225,6 +230,27 @@ export class InMemoryTimelineRepository implements TimelineRepository {
       nsfwFiltered.sort(
         (a, b) => b.getCreatedAt().getTime() - a.getCreatedAt().getTime(),
       ),
+    );
+  }
+
+  async fetchLatestNotes({
+    authorIDs,
+    includeFollowersNotes,
+    limit,
+  }: FetchLatestNotesFilter): Promise<Result.Result<Error, Note[]>> {
+    const allowed: readonly NoteVisibility[] = includeFollowersNotes
+      ? ['PUBLIC', 'HOME', 'FOLLOWERS']
+      : ['PUBLIC', 'HOME'];
+    return Result.ok(
+      [...this.#data.values()]
+        .filter(
+          (note) =>
+            authorIDs.includes(note.getAuthorID()) &&
+            allowed.includes(note.getVisibility()) &&
+            Option.isNone(note.getDeletedAt()),
+        )
+        .sort((a, b) => b.getCreatedAt().getTime() - a.getCreatedAt().getTime())
+        .slice(0, limit),
     );
   }
 

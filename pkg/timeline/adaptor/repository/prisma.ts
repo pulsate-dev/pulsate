@@ -28,6 +28,7 @@ import {
   conversationRepoSymbol,
   type FetchAccountTimelineFilter,
   type FetchHomeTimelineFilter,
+  type FetchLatestNotesFilter,
   type FetchListTimelineFilter,
   type ListRepository,
   listRepoSymbol,
@@ -202,6 +203,32 @@ export class PrismaTimelineRepository implements TimelineRepository {
     });
 
     return Result.ok(this.deserialize(publicNotes));
+  }
+
+  async fetchLatestNotes({
+    authorIDs,
+    includeFollowersNotes,
+    limit,
+  }: FetchLatestNotesFilter): Promise<Result.Result<Error, Note[]>> {
+    // NOTE: 0: PUBLIC, 1: HOME, 2: FOLLOWERS
+    const visibilities = includeFollowersNotes ? [0, 1, 2] : [0, 1];
+    try {
+      const notes = await this.#prisma.note.findMany({
+        where: {
+          // NOTE: prisma requires non-readonly Array in here
+          authorId: { in: authorIDs as AccountID[] },
+          visibility: { in: visibilities },
+          deletedAt: null,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      });
+      return Result.ok(this.deserialize(notes));
+    } catch (e) {
+      return Result.err(
+        new TimelineInternalError('failed to fetch notes', { cause: e }),
+      );
+    }
   }
 
   async fetchListTimeline(
