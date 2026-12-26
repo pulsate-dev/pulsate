@@ -29,6 +29,7 @@ const setUp = async (account: Account, registered = true) => {
     verify: vi.fn(async () => Result.ok(undefined)),
     revokeSingleSession: vi.fn(async () => Result.ok(undefined)),
     revokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
+    forceRevokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
   };
 
   const service = new RefreshService({

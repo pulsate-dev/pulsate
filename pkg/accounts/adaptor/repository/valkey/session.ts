@@ -395,6 +395,58 @@ export class ValkeySessionRepository implements SessionRepository {
       },
     );
   }
+
+  async forceRevokeAccountAllSessions(
+    accountID: AccountID,
+    revokedThrough: SessionID,
+  ): Promise<Result.Result<Error, void>> {
+    const accountRevocationKey = this.#accountRevocationKey(accountID);
+    return await this.#transaction([accountRevocationKey], async (client) => {
+      const read = readCommandResults(
+        await client
+          .pipeline()
+          .hget(accountRevocationKey, 'revokedThrough')
+          .pttl(accountRevocationKey)
+          .exec(),
+        2,
+      );
+      if (Result.isErr(read)) {
+        return read;
+      }
+      const [value, ttl] = Result.unwrap(read);
+      const parsed = parseRevokedThrough(value, ttl);
+      if (Result.isErr(parsed)) {
+        return parsed;
+      }
+      // The boundary only moves forward, so that revoked sessions never revive.
+      const current = Result.unwrap(parsed);
+      if (
+        Option.isSome(current) &&
+        BigInt(Option.unwrap(current)) >= BigInt(revokedThrough)
+      ) {
+        return Result.ok(Option.some(undefined));
+      }
+
+      const executed = await this.#exec(
+        client
+          .multi()
+          .hset(accountRevocationKey, 'revokedThrough', revokedThrough),
+        1,
+      );
+      if (Result.isErr(executed)) {
+        return executed;
+      }
+      const results = Result.unwrap(executed);
+      if (Option.isNone(results)) {
+        return Result.ok(Option.none());
+      }
+      const [hsetResult] = Option.unwrap(results);
+      if (hsetResult !== 0 && hsetResult !== 1) {
+        return invalidStoreState();
+      }
+      return Result.ok(Option.some(undefined));
+    });
+  }
 }
 
 export const valkeySessionRepo = (createClient: () => Redis) =>

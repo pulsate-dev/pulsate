@@ -141,5 +141,10 @@ export interface SessionRepository {
     currentSessionID: SessionID,
     revokedThrough: SessionID,
   ): Promise<Result.Result<Error, void>>;
+  // Does not require an active current session, so it can be repeated after the caller's own session is revoked.
+  forceRevokeAccountAllSessions(
+    accountID: AccountID,
+    revokedThrough: SessionID,
+  ): Promise<Result.Result<Error, void>>;
 }
 export const sessionRepoSymbol = Ether.newEtherSymbol<SessionRepository>();

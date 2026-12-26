@@ -14,6 +14,13 @@ import {
 import { Session, type SessionID } from '../model/session.ts';
 import { SessionAction, SessionPolicy } from '../policy/sessionPolicy.ts';
 
+export interface SessionReservation {
+  sessionID: SessionID;
+  // Generated before the session ID, so that the first session of an account
+  // is newer than the boundary it initializes.
+  initialRevokedThrough: SessionID;
+}
+
 export class SessionService {
   readonly #repository: SessionRepository;
   readonly #generator: SnowflakeIDGenerator;
@@ -29,8 +36,29 @@ export class SessionService {
     this.#clock = clock;
   }
 
+  /**
+   * Call before reading the credentials to verify. If all sessions are revoked
+   * in the meantime (e.g. the passphrase is changed), the reserved ID is older
+   * than the revocation, so the session never becomes active.
+   */
+  async reserve(): Promise<Result.Result<Error, SessionReservation>> {
+    return await Cat.doT(Promise.resultMonad<Error>())
+      .addM(
+        'initialRevokedThrough',
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .addMWith('sessionID', () =>
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .finish(({ sessionID, initialRevokedThrough }) => ({
+        sessionID,
+        initialRevokedThrough,
+      }));
+  }
+
   /** Call only after password verification succeeds. */
   async create(
+    { sessionID, initialRevokedThrough }: SessionReservation,
     accountID: AccountID,
     expiresAt: Date,
   ): Promise<Result.Result<Error, Session>> {
@@ -39,13 +67,7 @@ export class SessionService {
 
     return await Cat.doT(monad)
       .addM(
-        'initialRevokedThrough',
-        Promise.resolve(this.#generator.generate<Session>()),
-      )
-      .addMWith('sessionID', () =>
-        Promise.resolve(this.#generator.generate<Session>()),
-      )
-      .addMWith('session', ({ sessionID }) =>
+        'session',
         Promise.resolve(
           Session.new(
             sessionID,
@@ -55,7 +77,7 @@ export class SessionService {
           ),
         ),
       )
-      .runWith(({ session, initialRevokedThrough }) =>
+      .runWith(({ session }) =>
         this.#repository
           .create(session, initialRevokedThrough)
           .then(Result.map(() => [])),
@@ -118,6 +140,37 @@ export class SessionService {
       .runWith(({ revokedThrough }) =>
         this.#repository
           .revokeAccountAllSessions(accountID, currentSessionID, revokedThrough)
+          .then(Result.map(() => [])),
+      )
+      .finish(() => undefined);
+  }
+
+  /**
+   * Revokes all sessions including the caller's own, without requiring it to be active.
+   * For operations that have verified the credentials again.
+   */
+  async forceRevokeAccountAllSessions(
+    principal: Principal<AccountID>,
+    accountID: AccountID,
+  ): Promise<Result.Result<Error, void>> {
+    const authorized = SessionPolicy.authorize(
+      principal,
+      SessionAction.revokeAll,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
+    return await Cat.doT(Promise.resultMonad<Error>())
+      .addM(
+        'revokedThrough',
+        Promise.resolve(this.#generator.generate<Session>()),
+      )
+      .runWith(({ revokedThrough }) =>
+        this.#repository
+          .forceRevokeAccountAllSessions(accountID, revokedThrough)
           .then(Result.map(() => [])),
       )
       .finish(() => undefined);

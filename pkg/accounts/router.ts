@@ -130,7 +130,7 @@ export const UpdateAccountRoute = createRoute({
         'application/json': {
           schema: z.object({
             error: z
-              .union([InvalidSequence, VulnerablePassphrase])
+              .union([InvalidSequence, VulnerablePassphrase, FailedToLogin])
               .openapi({ description: 'error codes' }),
           }),
         },

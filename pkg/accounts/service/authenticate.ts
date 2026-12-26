@@ -50,10 +50,12 @@ export class AuthenticateService {
     passphrase: string,
   ): Promise<Result.Result<Error, TokenPair>> {
     const monad = Promise.resultMonad<Error>();
+    // Reserved before the hash is read, so that revoking all sessions on a passphrase change also covers a login in progress.
+    const reservation = this.#sessionService.reserve();
 
     return Cat.doT(monad)
-      .addM(
-        'account',
+      .addM('reservation', reservation)
+      .addMWith('account', () =>
         this.#accountRepository
           .findByMail(email)
           .then(
@@ -90,8 +92,9 @@ export class AuthenticateService {
             ),
           ),
       )
-      .addMWith('session', ({ account }) =>
+      .addMWith('session', ({ account, reservation }) =>
         this.#sessionService.create(
+          reservation,
           account.getID(),
           new Date(Number(this.#clock.now()) + SESSION_LIFETIME_MS),
         ),

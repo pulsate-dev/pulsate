@@ -112,7 +112,8 @@ export const controller = new AccountController({
     Cat.cat(edit)
       .feed(Ether.compose(accountRepository))
       .feed(Ether.compose(argon2idPasswordEncoder))
-      .feed(Ether.compose(eventPublisherEther)).value,
+      .feed(Ether.compose(eventPublisherEther))
+      .feed(Ether.compose(sessionServiceWithDeps)).value,
   ),
   fetchService: Ether.runEther(
     Cat.cat(fetch).feed(Ether.compose(accountRepository)).value,
