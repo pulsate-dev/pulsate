@@ -1,12 +1,17 @@
 import { Result } from '@mikuroxina/mini-fn';
 import { describe, expect, it, vi } from 'vitest';
-import { dummyNormalAccount1 } from '../../accounts/testData/testData.ts';
+import {
+  dummyNormalAccount1,
+  dummyNormalAccount2,
+  principalOf,
+} from '../../accounts/testData/testData.ts';
 import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import {
   InMemoryListRepository,
   InMemoryTimelineRepository,
 } from '../adaptor/repository/dummy.ts';
 import { InMemoryTimelineCacheRepository } from '../adaptor/repository/dummyCache.ts';
+import { TimelineInsufficientPermissionError } from '../model/errors.ts';
 import {
   dummyDirectNote,
   dummyFollowersNote,
@@ -50,10 +55,14 @@ describe('HomeTimelineService', () => {
       Result.ok([]),
     );
 
-    const res = await homeTimelineService.fetchHomeTimeline(accountID, {
-      hasAttachment: false,
-      noNsfw: false,
-    });
+    const res = await homeTimelineService.fetchHomeTimeline(
+      { kind: 'account', accountId: accountID },
+      accountID,
+      {
+        hasAttachment: false,
+        noNsfw: false,
+      },
+    );
 
     expect(Result.unwrap(res).map((v) => v.getID())).toStrictEqual([
       dummyFollowersNote.getID(),
@@ -64,6 +73,7 @@ describe('HomeTimelineService', () => {
 
   it('Successfully get home timeline', async () => {
     const res = await homeTimelineService.fetchHomeTimeline(
+      principalOf(dummyNormalAccount1),
       dummyNormalAccount1.getID(),
       {
         hasAttachment: false,
@@ -80,6 +90,7 @@ describe('HomeTimelineService', () => {
 
   it('with beforeId cursor', async () => {
     const res = await homeTimelineService.fetchHomeTimeline(
+      principalOf(dummyNormalAccount1),
       dummyNormalAccount1.getID(),
       {
         hasAttachment: false,
@@ -95,6 +106,7 @@ describe('HomeTimelineService', () => {
 
   it('with afterID cursor', async () => {
     const res = await homeTimelineService.fetchHomeTimeline(
+      principalOf(dummyNormalAccount1),
       dummyNormalAccount1.getID(),
       {
         hasAttachment: false,
@@ -110,6 +122,7 @@ describe('HomeTimelineService', () => {
 
   it('with both beforeId and afterID cursor', async () => {
     const res = await homeTimelineService.fetchHomeTimeline(
+      principalOf(dummyNormalAccount1),
       dummyNormalAccount1.getID(),
       {
         hasAttachment: false,
@@ -120,5 +133,17 @@ describe('HomeTimelineService', () => {
     );
 
     expect(Result.isErr(res)).toBe(true);
+  });
+
+  it('should reject reading the home timeline of another account', async () => {
+    const res = await homeTimelineService.fetchHomeTimeline(
+      principalOf(dummyNormalAccount2),
+      dummyNormalAccount1.getID(),
+      { hasAttachment: false, noNsfw: false },
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      TimelineInsufficientPermissionError,
+    );
   });
 });

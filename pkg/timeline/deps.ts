@@ -89,10 +89,13 @@ export const controller = new TimelineController({
       .feed(Ether.compose(clock))
       .feed(Ether.compose(idGenerator))
       .feed(Ether.compose(listRepository))
+      .feed(Ether.compose(accountModuleEther))
       .feed(Ether.compose(eventPublisherEther)).value,
   ),
   editListService: Ether.runEther(
-    Cat.cat(editList).feed(Ether.compose(listRepository)).value,
+    Cat.cat(editList)
+      .feed(Ether.compose(listRepository))
+      .feed(Ether.compose(accountModuleEther)).value,
   ),
   fetchListService: Ether.runEther(
     Cat.cat(fetchList).feed(Ether.compose(listRepository)).value,
@@ -100,6 +103,7 @@ export const controller = new TimelineController({
   deleteListService: Ether.runEther(
     Cat.cat(deleteList)
       .feed(Ether.compose(listRepository))
+      .feed(Ether.compose(accountModuleEther))
       .feed(Ether.compose(eventPublisherEther)).value,
   ),
   accountModule,
@@ -110,6 +114,7 @@ export const controller = new TimelineController({
   ),
   listTimelineService: Ether.runEther(
     Cat.cat(listTimeline)
+      .feed(Ether.compose(listRepository))
       .feed(Ether.compose(rebuildTimelineService))
       .feed(Ether.compose(timelineCacheRepository))
       .feed(Ether.compose(timelineRepository)).value,
@@ -125,11 +130,13 @@ export const controller = new TimelineController({
   appendListMemberService: Ether.runEther(
     Cat.cat(appendListMember)
       .feed(Ether.compose(listRepository))
+      .feed(Ether.compose(accountModuleEther))
       .feed(Ether.compose(eventPublisherEther)).value,
   ),
   removeListMemberService: Ether.runEther(
     Cat.cat(removeListMember)
       .feed(Ether.compose(listRepository))
+      .feed(Ether.compose(accountModuleEther))
       .feed(Ether.compose(eventPublisherEther)).value,
   ),
   fetchBookmarkTimelineService: Ether.runEther(

@@ -5,7 +5,13 @@ import {
   accountModuleFacadeSymbol,
   type PartialAccount,
 } from '../../intermodule/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { Note } from '../../notes/model/note.ts';
+import {
+  requiresFollowRelation,
+  TimelineNoteAction,
+  TimelineNotePolicy,
+} from '../policy/timelineNotePolicy.ts';
 
 export interface NoteVisibilityCheckArgs {
   // account id of the user who is trying to see the note
@@ -14,8 +20,7 @@ export interface NoteVisibilityCheckArgs {
 }
 
 export interface NoteVisibilityFilterArgs {
-  // account id of the user who is trying to see the notes
-  accountID: AccountID;
+  principal: Principal<AccountID>;
   notes: readonly Note[];
 }
 
@@ -26,20 +31,20 @@ export class NoteVisibilityService {
   }
 
   /**
-   * Returns the notes visible to the account, keeping their order.
+   * Returns the notes visible to the principal, keeping their order.
    * Followers are fetched only once per author.
    */
-  public async handle(args: NoteVisibilityFilterArgs): Promise<Note[]> {
-    const followersOnlyAuthorIDs = new Set(
-      args.notes
-        .filter(
-          (note) =>
-            note.getVisibility() === 'FOLLOWERS' &&
-            note.getAuthorID() !== args.accountID,
-        )
-        .map((note) => note.getAuthorID()),
-    );
-    const authorIDs = [...followersOnlyAuthorIDs];
+  public async handle({
+    principal,
+    notes,
+  }: NoteVisibilityFilterArgs): Promise<Note[]> {
+    const authorIDs = [
+      ...new Set(
+        notes
+          .filter((note) => requiresFollowRelation(principal, note))
+          .map((note) => note.getAuthorID()),
+      ),
+    ];
     const followers = Result.unwrapOr([] as PartialAccount[][])(
       Result.collect(
         await Promise.all(
@@ -51,17 +56,18 @@ export class NoteVisibilityService {
     );
     const followingAuthorIDs = new Set(
       authorIDs.filter((_, i) =>
-        followers[i]?.some((v) => v.id === args.accountID),
+        followers[i]?.some(
+          (v) => principal.kind === 'account' && v.id === principal.accountId,
+        ),
       ),
     );
 
-    return args.notes.filter(
-      (note) =>
-        note.getAuthorID() === args.accountID ||
-        note.getVisibility() === 'PUBLIC' ||
-        note.getVisibility() === 'HOME' ||
-        (note.getVisibility() === 'FOLLOWERS' &&
-          followingAuthorIDs.has(note.getAuthorID())),
+    return notes.filter((note) =>
+      Result.isOk(
+        TimelineNotePolicy.authorize(principal, TimelineNoteAction.read, note, {
+          isFollowingAuthor: followingAuthorIDs.has(note.getAuthorID()),
+        }),
+      ),
     );
   }
 

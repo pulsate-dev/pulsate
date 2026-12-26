@@ -23,6 +23,10 @@ import {
   directNoteAttachmentRepoSymbol,
   directNoteRepoSymbol,
 } from '../model/repository.ts';
+import {
+  type VerifyAttachmentOwnershipService,
+  verifyAttachmentOwnershipSymbol,
+} from './verifyAttachmentOwnership.ts';
 
 export class CreateDirectNoteService {
   readonly #deps: {
@@ -31,6 +35,7 @@ export class CreateDirectNoteService {
     idGenerator: SnowflakeIDGenerator;
     clock: Clock;
     accountModule: AccountModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     eventPublisher: EventPublisher;
   };
   constructor(deps: {
@@ -39,6 +44,7 @@ export class CreateDirectNoteService {
     idGenerator: SnowflakeIDGenerator;
     clock: Clock;
     accountModule: AccountModuleFacade;
+    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
     eventPublisher: EventPublisher;
   }) {
     this.#deps = deps;
@@ -76,6 +82,11 @@ export class CreateDirectNoteService {
                 }),
             ),
           )
+          .then(Result.map(() => [])),
+      )
+      .runWith(() =>
+        this.#deps.verifyAttachmentOwnershipService
+          .handle(authorID, attachmentFileID)
           .then(Result.map(() => [])),
       )
       .addM(
@@ -128,6 +139,7 @@ export const createDirectNoteService = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     clock: clockSymbol,
     accountModule: accountModuleFacadeSymbol,
+    verifyAttachmentOwnershipService: verifyAttachmentOwnershipSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );

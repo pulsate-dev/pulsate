@@ -1,5 +1,6 @@
 import { Ether, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { Note } from '../../notes/model/note.ts';
 import { timelineModuleLogger } from '../adaptor/logger.ts';
 import {
@@ -9,6 +10,7 @@ import {
   timelineNotesCacheRepoSymbol,
   timelineRepoSymbol,
 } from '../model/repository.ts';
+import { TimelineAction, TimelinePolicy } from '../policy/timelinePolicy.ts';
 import {
   type RebuildTimelineService,
   rebuildTimelineSymbol,
@@ -47,9 +49,20 @@ export class HomeTimelineService {
   }
 
   async fetchHomeTimeline(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     filter: FetchHomeTimelineFilter,
   ): Promise<Result.Result<Error, Note[]>> {
+    const authorized = TimelinePolicy.authorize(
+      principal,
+      TimelineAction.readHome,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     await this.#rebuildIfNotBuilt(accountID);
 
     const noteIDsRes =

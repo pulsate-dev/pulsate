@@ -1,13 +1,17 @@
 import { Result } from '@mikuroxina/mini-fn';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  dummyNormalAccount1,
+  dummyNormalAccount2,
+  principalOf,
+} from '../../accounts/testData/testData.ts';
 import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
-import { generateDummyID } from '../../internal/id/dummy.ts';
 import {
   InMemoryListRepository,
   InMemoryTimelineRepository,
 } from '../adaptor/repository/dummy.ts';
 import { InMemoryTimelineCacheRepository } from '../adaptor/repository/dummyCache.ts';
-import type { List } from '../model/list.ts';
+import { ListNotFoundError } from '../model/errors.ts';
 import {
   dummyDirectNote,
   dummyFollowersNote,
@@ -20,9 +24,14 @@ import { ListTimelineService } from './list.ts';
 import { RebuildTimelineService } from './rebuild.ts';
 
 describe('ListTimelineService', () => {
-  const dummyListID = generateDummyID<List>();
-  const list = generateDummyList({
-    id: generateDummyID<List>(new Date('2023/01/01')),
+  const dummyList = generateDummyList({
+    ownerId: dummyNormalAccount1.getID(),
+    publicity: 'PRIVATE',
+  });
+  const dummyListID = dummyList.getId();
+  const owner = principalOf(dummyNormalAccount1);
+  const notBuiltList = generateDummyList({
+    ownerId: dummyNormalAccount1.getID(),
     memberIds: [dummyNoteAuthorID],
   });
   const cache = new InMemoryTimelineCacheRepository();
@@ -33,16 +42,21 @@ describe('ListTimelineService', () => {
     dummyFollowersNote,
     dummyDirectNote,
   ]);
-  const rebuildService = new RebuildTimelineService(
-    dummyAccountModuleFacade,
-    new InMemoryListRepository([list]),
-    repository,
+  const listRepository = new InMemoryListRepository([dummyList, notBuiltList]);
+  const service = new ListTimelineService(
+    listRepository,
     cache,
+    repository,
+    new RebuildTimelineService(
+      dummyAccountModuleFacade,
+      listRepository,
+      repository,
+      cache,
+    ),
   );
-  const service = new ListTimelineService(cache, repository, rebuildService);
 
   it('should fetch list timeline notes', async () => {
-    const res = await service.handle(dummyListID, {
+    const res = await service.handle(owner, dummyListID, {
       hasAttachment: false,
       noNsfw: false,
     });
@@ -52,7 +66,7 @@ describe('ListTimelineService', () => {
   });
 
   it('rebuilds a timeline which is not built yet', async () => {
-    const res = await service.handle(list.getId(), {
+    const res = await service.handle(owner, notBuiltList.getId(), {
       hasAttachment: false,
       noNsfw: false,
     });
@@ -61,7 +75,7 @@ describe('ListTimelineService', () => {
   });
 
   it('should notes sorted by ID, descending', async () => {
-    const res = await service.handle(dummyListID, {
+    const res = await service.handle(owner, dummyListID, {
       hasAttachment: false,
       noNsfw: false,
     });
@@ -70,5 +84,19 @@ describe('ListTimelineService', () => {
     );
     expect(Result.isOk(res)).toBe(true);
     expect(Result.unwrap(res)).toStrictEqual(sorted);
+  });
+
+  it('should not fetch notes of a private list of another account', async () => {
+    const getListTimeline = vi.spyOn(cache, 'getListTimeline');
+    getListTimeline.mockClear();
+
+    const res = await service.handle(
+      principalOf(dummyNormalAccount2),
+      dummyListID,
+      { hasAttachment: false, noNsfw: false },
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(ListNotFoundError);
+    expect(getListTimeline).not.toHaveBeenCalled();
   });
 });

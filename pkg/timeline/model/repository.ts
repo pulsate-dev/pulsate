@@ -5,7 +5,6 @@ import type { Note, NoteID } from '../../notes/model/note.ts';
 import type { List, ListID } from './list.ts';
 
 export interface FetchAccountTimelineFilter {
-  id: AccountID;
   /** @default false */
   hasAttachment: boolean;
   /** @default false */
@@ -23,8 +22,8 @@ export interface FetchAccountTimelineFilter {
    */
   afterId?: NoteID;
 }
-export type FetchHomeTimelineFilter = Omit<FetchAccountTimelineFilter, 'id'>;
-export type FetchListTimelineFilter = Omit<FetchAccountTimelineFilter, 'id'>;
+export type FetchHomeTimelineFilter = FetchAccountTimelineFilter;
+export type FetchListTimelineFilter = FetchAccountTimelineFilter;
 export interface FetchLatestNotesFilter {
   authorIDs: readonly AccountID[];
   /** Whether FOLLOWERS notes are fetched */
@@ -191,7 +190,7 @@ export interface ListRepository {
 }
 export const listRepoSymbol = Ether.newEtherSymbol<ListRepository>();
 
-export type BookmarkTimelineFilter = Omit<FetchAccountTimelineFilter, 'id'>;
+export type BookmarkTimelineFilter = FetchAccountTimelineFilter;
 
 export interface BookmarkTimelineRepository {
   findByAccountID(

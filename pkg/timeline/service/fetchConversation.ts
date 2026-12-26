@@ -1,5 +1,6 @@
 import { Ether, Option, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { DirectNote, DirectNoteID } from '../../notes/model/directNote.ts';
 import { TimelineCursorsConflictingError } from '../model/errors.ts';
 import {
@@ -8,6 +9,7 @@ import {
   type ConversationRepository,
   conversationRepoSymbol,
 } from '../model/repository.ts';
+import { TimelineAction, TimelinePolicy } from '../policy/timelinePolicy.ts';
 
 export interface FetchConversationNotesArgs {
   limit: Option.Option<number>;
@@ -34,8 +36,19 @@ export class FetchConversationService {
    * - if an account never sent/received direct notes, the return value is an empty array.
    **/
   async fetchConversation(
+    principal: Principal<AccountID>,
     accountID: AccountID,
   ): Promise<Result.Result<Error, ConversationRecipient[]>> {
+    const authorized = TimelinePolicy.authorize(
+      principal,
+      TimelineAction.readConversation,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     const res = await this.#conversationRepository.findByAccountID(accountID);
     if (Result.isErr(res)) return res;
 
@@ -48,12 +61,14 @@ export class FetchConversationService {
 
   /**
    * @description Fetch conversation notes between two accounts
-   * @param accountID The account ID of the current user
+   * @param principal
+   * @param accountID The account that owns the conversation
    * @param recipientID The account ID of the conversation partner
    * @param args Optional filter arguments for pagination
    * @returns Array of direct notes in the conversation
    */
   async fetchConversationNotes(
+    principal: Principal<AccountID>,
     accountID: AccountID,
     recipientID: AccountID,
     args: FetchConversationNotesArgs = {
@@ -62,6 +77,16 @@ export class FetchConversationService {
       afterID: Option.none(),
     },
   ): Promise<Result.Result<Error, DirectNote[]>> {
+    const authorized = TimelinePolicy.authorize(
+      principal,
+      TimelineAction.readConversation,
+      accountID,
+      {},
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
+    }
+
     if (Option.isSome(args.beforeID) && Option.isSome(args.afterID)) {
       return Result.err(
         new TimelineCursorsConflictingError(

@@ -96,6 +96,10 @@ export class TimelineController {
     this.#publicTimelineService = args.publicTimelineService;
   }
 
+  #principalOf(accountID: AccountID): Principal<AccountID> {
+    return { kind: 'account', accountId: accountID };
+  }
+
   async #getNoteAdditionalData(
     notes: readonly Note[],
   ): Promise<Result.Result<Error, NoteWithAdditionalData[]>> {
@@ -197,12 +201,16 @@ export class TimelineController {
     return Cat.doT(monad)
       .addM(
         'notes',
-        this.#homeTimeline.fetchHomeTimeline(actorID, {
-          hasAttachment: query.has_attachment,
-          noNsfw: query.no_nsfw,
-          beforeId: query.before_id as NoteID | undefined,
-          afterId: query.after_id as NoteID | undefined,
-        }),
+        this.#homeTimeline.fetchHomeTimeline(
+          this.#principalOf(actorID),
+          actorID,
+          {
+            hasAttachment: query.has_attachment,
+            noNsfw: query.no_nsfw,
+            beforeId: query.before_id as NoteID | undefined,
+            afterId: query.after_id as NoteID | undefined,
+          },
+        ),
       )
       .finishM(({ notes }) => this.#presentNotes(notes, actorID));
   }
@@ -219,13 +227,16 @@ export class TimelineController {
     return Cat.doT(monad)
       .addM(
         'notes',
-        this.#accountTimelineService.handle(id as AccountID, {
-          id: actorID,
-          hasAttachment: query.has_attachment,
-          noNsfw: query.no_nsfw,
-          beforeId: query.before_id as NoteID,
-          afterId: query.after_id as NoteID,
-        }),
+        this.#accountTimelineService.handle(
+          this.#principalOf(actorID),
+          id as AccountID,
+          {
+            hasAttachment: query.has_attachment,
+            noNsfw: query.no_nsfw,
+            beforeId: query.before_id as NoteID,
+            afterId: query.after_id as NoteID,
+          },
+        ),
       )
       .finishM(({ notes }) => this.#presentNotes(notes, actorID));
   }
@@ -242,12 +253,16 @@ export class TimelineController {
     return Cat.doT(monad)
       .addM(
         'notes',
-        this.#listTimelineService.handle(id as ListID, {
-          hasAttachment: query.has_attachment,
-          noNsfw: query.no_nsfw,
-          beforeId: query.before_id as NoteID,
-          afterId: query.after_id as NoteID,
-        }),
+        this.#listTimelineService.handle(
+          this.#principalOf(actorID),
+          id as ListID,
+          {
+            hasAttachment: query.has_attachment,
+            noNsfw: query.no_nsfw,
+            beforeId: query.before_id as NoteID,
+            afterId: query.after_id as NoteID,
+          },
+        ),
       )
       .finishM(({ notes }) => this.#presentNotes(notes, actorID));
   }
@@ -261,7 +276,12 @@ export class TimelineController {
     return Cat.doT(monad)
       .addM(
         'list',
-        this.#createListService.handle(body.title, body.public, ownerID),
+        this.#createListService.handle(
+          this.#principalOf(ownerID),
+          body.title,
+          body.public,
+          ownerID,
+        ),
       )
       .finish(({ list }) => ({
         id: list.getId(),
@@ -271,6 +291,7 @@ export class TimelineController {
   }
 
   async editList(
+    actorID: AccountID,
     { id }: z.infer<typeof ListIDParamsSchema>,
     data: z.infer<typeof EditListRequestSchema>,
   ): Promise<Result.Result<Error, z.infer<typeof EditListResponseSchema>>> {
@@ -281,7 +302,11 @@ export class TimelineController {
         () => !!data.title,
         () =>
           monad.map(() => [])(
-            this.#editListService.editTitle(id as ListID, data.title as string),
+            this.#editListService.editTitle(
+              this.#principalOf(actorID),
+              id as ListID,
+              data.title as string,
+            ),
           ),
       )
       .when(
@@ -289,12 +314,15 @@ export class TimelineController {
         () =>
           monad.map(() => [])(
             this.#editListService.editPublicity(
+              this.#principalOf(actorID),
               id as ListID,
               data.public ? 'PUBLIC' : 'PRIVATE',
             ),
           ),
       )
-      .addMWith('list', () => this.#fetchListService.handle(id as ListID))
+      .addMWith('list', () =>
+        this.#fetchListService.handle(this.#principalOf(actorID), id as ListID),
+      )
       .finish(({ list }) => ({
         id: list.getId(),
         title: list.getTitle(),
@@ -302,15 +330,17 @@ export class TimelineController {
       }));
   }
 
-  async fetchList({
-    id,
-  }: z.infer<typeof ListIDParamsSchema>): Promise<
-    Result.Result<Error, z.infer<typeof FetchListResponseSchema>>
-  > {
+  async fetchList(
+    actorID: AccountID,
+    { id }: z.infer<typeof ListIDParamsSchema>,
+  ): Promise<Result.Result<Error, z.infer<typeof FetchListResponseSchema>>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM('list', this.#fetchListService.handle(id as ListID))
+      .addM(
+        'list',
+        this.#fetchListService.handle(this.#principalOf(actorID), id as ListID),
+      )
       .finish(({ list }) => ({
         id: list.getId(),
         title: list.getTitle(),
@@ -318,21 +348,32 @@ export class TimelineController {
       }));
   }
 
-  async deleteList({
-    id,
-  }: z.infer<typeof ListIDParamsSchema>): Promise<Result.Result<Error, void>> {
-    return await this.#deleteListService.handle(id as ListID);
+  async deleteList(
+    actorID: AccountID,
+    { id }: z.infer<typeof ListIDParamsSchema>,
+  ): Promise<Result.Result<Error, void>> {
+    return await this.#deleteListService.handle(
+      this.#principalOf(actorID),
+      id as ListID,
+    );
   }
 
-  async getListMembers({
-    id,
-  }: z.infer<typeof ListIDParamsSchema>): Promise<
+  async getListMembers(
+    actorID: AccountID,
+    { id }: z.infer<typeof ListIDParamsSchema>,
+  ): Promise<
     Result.Result<Error, z.infer<typeof GetListMemberResponseSchema>>
   > {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM('members', this.#fetchMemberService.handle(id as ListID))
+      .addM(
+        'members',
+        this.#fetchMemberService.handle(
+          this.#principalOf(actorID),
+          id as ListID,
+        ),
+      )
       .finish(({ members }) => ({
         assignees: members.map((v) => ({
           id: v.getID(),
@@ -350,9 +391,9 @@ export class TimelineController {
     { account_id }: z.infer<typeof ListMemberRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     return this.#appendListMemberService.handle(
+      this.#principalOf(actorID),
       id as ListID,
       account_id as AccountID,
-      actorID,
     );
   }
 
@@ -362,9 +403,9 @@ export class TimelineController {
     { account_id }: z.infer<typeof ListMemberRequestSchema>,
   ): Promise<Result.Result<Error, void>> {
     return this.#removeListMemberService.handle(
+      this.#principalOf(actorID),
       id as ListID,
       account_id as AccountID,
-      actorID,
     );
   }
 
@@ -379,12 +420,16 @@ export class TimelineController {
     return Cat.doT(monad)
       .addM(
         'noteIDs',
-        this.#fetchBookmarkTimelineService.fetchBookmarkByAccountID(accountID, {
-          hasAttachment: query.has_attachment,
-          noNsfw: query.no_nsfw,
-          beforeId: query.before_id as NoteID,
-          afterId: query.after_id as NoteID,
-        }),
+        this.#fetchBookmarkTimelineService.fetchBookmarkByAccountID(
+          this.#principalOf(accountID),
+          accountID,
+          {
+            hasAttachment: query.has_attachment,
+            noNsfw: query.no_nsfw,
+            beforeId: query.before_id as NoteID,
+            afterId: query.after_id as NoteID,
+          },
+        ),
       )
       .addMWith('notes', ({ noteIDs }) =>
         this.#fetchBookmarkTimelineService.fetchBookmarkNotes(noteIDs),
@@ -402,7 +447,10 @@ export class TimelineController {
     return Cat.doT(monad)
       .addM(
         'conversations',
-        this.#fetchConversationService.fetchConversation(accountID),
+        this.#fetchConversationService.fetchConversation(
+          this.#principalOf(accountID),
+          accountID,
+        ),
       )
       .addMWith('accounts', ({ conversations }) =>
         this.#accountModule.fetchAccounts(
