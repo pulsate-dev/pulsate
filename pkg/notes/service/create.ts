@@ -30,6 +30,16 @@ import {
   verifyAttachmentOwnershipSymbol,
 } from './verifyAttachmentOwnership.ts';
 
+export interface CreateServiceDeps {
+  noteRepository: NoteRepository;
+  idGenerator: SnowflakeIDGenerator;
+  noteAttachmentRepository: NoteAttachmentRepository;
+  accountModule: AccountModuleFacade;
+  verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
+  clock: Clock;
+  eventPublisher: EventPublisher;
+}
+
 export class CreateService {
   async handle(
     content: string,
@@ -103,24 +113,8 @@ export class CreateService {
         .finish(({ note }) => note)
     );
   }
-  readonly #deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  };
-  constructor(deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  }) {
+  readonly #deps: CreateServiceDeps;
+  constructor(deps: CreateServiceDeps) {
     this.#deps = deps;
   }
 

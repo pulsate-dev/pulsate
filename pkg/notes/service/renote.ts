@@ -34,27 +34,21 @@ import {
   verifyAttachmentOwnershipSymbol,
 } from './verifyAttachmentOwnership.ts';
 
+export interface RenoteServiceDeps {
+  noteRepository: NoteRepository;
+  idGenerator: SnowflakeIDGenerator;
+  noteAttachmentRepository: NoteAttachmentRepository;
+  accountModule: AccountModuleFacade;
+  verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
+  clock: Clock;
+  eventPublisher: EventPublisher;
+}
+
 export class RenoteService {
   #subscribers: Array<(note: Note) => Promise<void>> = [];
 
-  readonly #deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  };
-  constructor(deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  }) {
+  readonly #deps: RenoteServiceDeps;
+  constructor(deps: RenoteServiceDeps) {
     this.#deps = deps;
   }
 
