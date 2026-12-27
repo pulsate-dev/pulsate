@@ -13,6 +13,7 @@ import {
 } from '../../../model/repository.ts';
 import { accountModuleLogger } from '../../logger.ts';
 import { parsePrismaError } from './prisma.ts';
+import { fromRoleValue, toRoleValue } from './role.ts';
 
 type FrozenAccountPrismaArgs = NonNullable<
   Awaited<ReturnType<typeof prismaClient.frozenAccount.findUnique>>
@@ -25,13 +26,7 @@ export class PrismaFrozenAccountRepository implements FrozenAccountRepository {
   }
 
   async create(account: FrozenAccount): Promise<Result.Result<Error, void>> {
-    const role = (
-      {
-        normal: 0,
-        moderator: 1,
-        admin: 2,
-      } satisfies Record<AccountRole, number>
-    )[account.getRole()];
+    const role = toRoleValue(account.getRole());
 
     try {
       await this.#prisma.frozenAccount.create({
@@ -70,15 +65,9 @@ export class PrismaFrozenAccountRepository implements FrozenAccountRepository {
   }
 
   #fromPrismaArgs(args: FrozenAccountPrismaArgs): FrozenAccount {
-    const role = (
-      {
-        0: 'normal',
-        1: 'moderator',
-        2: 'admin',
-      } satisfies Record<number, AccountRole>
-    )[args.role];
+    const role = fromRoleValue(args.role);
 
-    if (role === undefined) {
+    if (Option.isNone(role)) {
       accountModuleLogger.warn(
         `Unknown role value: ${args.role} for FrozenAccount id: ${args.id}, falling back to 'normal'`,
       );
@@ -89,7 +78,7 @@ export class PrismaFrozenAccountRepository implements FrozenAccountRepository {
       name: args.name as AccountName,
       mail: args.mail,
       passphraseHash: args.passphraseHash ?? undefined,
-      role: role ?? 'normal',
+      role: Option.unwrapOr<AccountRole>('normal')(role),
       frozenAt: args.frozenAt,
     });
   }
