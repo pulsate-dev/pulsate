@@ -30,7 +30,7 @@
     "postinstall": "lefthook install"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.13",
+    "@hono/node-server": "2.2.0",
     "@hono/swagger-ui": "0.6.5",
     "@hono/zod-openapi": "1.6.5",
     "@mikuroxina/mini-fn": "7.4.1",
