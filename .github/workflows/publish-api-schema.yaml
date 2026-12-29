@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
 
       - name: Run install
         run: pnpm i --frozen-lockfile
@@ -51,7 +51,7 @@ jobs:
 
       # mise installs pnpm first, which setup-node needs for `cache: 'pnpm'`.
       - name: Setup mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
 
       # setup-node is kept only for the npm registry config (`registry-url`,
       # `scope`) that the Trusted Publishing step below depends on.
