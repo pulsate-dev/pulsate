@@ -33,6 +33,28 @@ describe('a frozen account', () => {
     );
   });
 
+  it('cannot have its email verified', async () => {
+    const res = await request('POST', '/v0/accounts/alice/verify_email', {
+      body: { token: 'any-token' },
+    });
+
+    expect(await summarize(res)).toStrictEqual(
+      errorOf(404, 'ACCOUNT_NOT_FOUND'),
+    );
+  });
+
+  it('cannot have its verification email resent', async () => {
+    const res = await request(
+      'POST',
+      '/v0/accounts/alice/resend_verify_email',
+      { body: { captcha_token: CAPTCHA_TOKEN } },
+    );
+
+    expect(await summarize(res)).toStrictEqual(
+      errorOf(404, 'ACCOUNT_NOT_FOUND'),
+    );
+  });
+
   it('cannot log in', async () => {
     expect(await summarize(await login(alice.email))).toStrictEqual(
       errorOf(403, 'YOU_ARE_FROZEN'),
