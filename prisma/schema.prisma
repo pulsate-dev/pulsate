@@ -47,9 +47,9 @@ model Account {
 }
 
 model Following {
-  from   Account @relation("followed", fields: [fromId], references: [id])
+  from   Account @relation("followed", fields: [fromId], references: [id], onDelete: Cascade)
   fromId String  @map("from_id")
-  to     Account @relation("following", fields: [toId], references: [id])
+  to     Account @relation("following", fields: [toId], references: [id], onDelete: Cascade)
   toId   String  @map("to_id")
   state  Int     @default(1)
 
@@ -58,6 +58,7 @@ model Following {
   deletedAt DateTime? @map("deleted_at")
 
   @@id([fromId, toId])
+  @@index([toId])
   @@map("following")
 }
 
@@ -66,10 +67,10 @@ model Note {
   text                   String  @db.Text
   contentsWarningComment String  @default("") @map("contents_warning_comment") @db.Text
   visibility             Int     @default(0)
-  author                 Account @relation("author", fields: [authorId], references: [id])
+  author                 Account @relation("author", fields: [authorId], references: [id], onDelete: Cascade)
   authorId               String  @map("author_id")
   renoteId               String? @map("renote_id")
-  renote                 Note?   @relation("renote", fields: [renoteId], references: [id])
+  renote                 Note?   @relation("renote", fields: [renoteId], references: [id], onDelete: SetNull)
 
   createdAt      DateTime         @default(now()) @map("created_at")
   deletedAt      DateTime?        @map("deleted_at")
@@ -78,6 +79,8 @@ model Note {
   bookmark       Bookmark[]
   noteAttachment NoteAttachment[]
 
+  @@index([authorId])
+  @@index([renoteId])
   @@map("note")
 }
 
@@ -85,9 +88,9 @@ model DirectNote {
   id                     String  @id
   text                   String  @db.Text
   contentsWarningComment String  @default("") @map("contents_warning_comment") @db.Text
-  author                 Account @relation("directNoteAuthor", fields: [authorId], references: [id])
+  author                 Account @relation("directNoteAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   authorId               String  @map("author_id")
-  recipient              Account @relation("directNoteRecipient", fields: [recipientId], references: [id])
+  recipient              Account @relation("directNoteRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   recipientId            String  @map("recipient_id")
 
   createdAt            DateTime               @default(now()) @map("created_at")
@@ -95,63 +98,69 @@ model DirectNote {
   directNoteAttachment DirectNoteAttachment[]
   reaction             DirectNoteReaction[]
 
+  @@index([authorId])
+  @@index([recipientId])
   @@map("direct_note")
 }
 
 model DirectNoteAttachment {
   mediumId     String     @map("medium_id")
-  medium       Medium     @relation(fields: [mediumId], references: [id])
+  medium       Medium     @relation(fields: [mediumId], references: [id], onDelete: Cascade)
   directNoteId String     @map("direct_note_id")
-  directNote   DirectNote @relation(fields: [directNoteId], references: [id])
+  directNote   DirectNote @relation(fields: [directNoteId], references: [id], onDelete: Cascade)
 
   alt       String
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@id([mediumId, directNoteId])
+  @@index([directNoteId])
   @@map("direct_note_attachment")
 }
 
 model DirectNoteReaction {
   reactionId  String     @id
   reactedById String     @map("reacted_by_id")
-  reactedBy   Account    @relation(fields: [reactedById], references: [id])
+  reactedBy   Account    @relation(fields: [reactedById], references: [id], onDelete: Cascade)
   reactedToId String     @map("reacted_to_id")
-  reactedTo   DirectNote @relation(fields: [reactedToId], references: [id])
+  reactedTo   DirectNote @relation(fields: [reactedToId], references: [id], onDelete: Cascade)
   body        String
 
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@unique([reactedById, reactedToId])
+  @@index([reactedToId])
   @@map("direct_note_reaction")
 }
 
 model Reaction {
   reactionId  String  @id
   reactedById String  @map("reacted_by_id")
-  reactedBy   Account @relation(fields: [reactedById], references: [id])
+  reactedBy   Account @relation(fields: [reactedById], references: [id], onDelete: Cascade)
   reactedToId String  @map("reacted_to_id")
-  reactedTo   Note    @relation(fields: [reactedToId], references: [id])
+  reactedTo   Note    @relation(fields: [reactedToId], references: [id], onDelete: Cascade)
   body        String
 
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@unique([reactedById, reactedToId])
+  @@index([reactedToId])
   @@map("reaction")
 }
 
 model Bookmark {
   noteId    String  @map("note_id")
-  note      Note    @relation(fields: [noteId], references: [id])
+  note      Note    @relation(fields: [noteId], references: [id], onDelete: Cascade)
   accountId String  @map("account_id")
-  account   Account @relation(fields: [accountId], references: [id])
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@id([noteId, accountId])
+  @@index([accountId])
   @@map("bookmark")
 }
 
@@ -160,25 +169,27 @@ model List {
   title      String
   visibility Int     @default(0)
   accountId  String  @map("account_id")
-  account    Account @relation(fields: [accountId], references: [id])
+  account    Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   createdAt  DateTime     @default(now()) @map("created_at")
   deletedAt  DateTime?    @map("deleted_at")
   listMember ListMember[]
 
+  @@index([accountId])
   @@map("list")
 }
 
 model ListMember {
   listId   String  @map("list_id")
-  list     List    @relation(fields: [listId], references: [id])
+  list     List    @relation(fields: [listId], references: [id], onDelete: Cascade)
   memberId String  @map("member_id")
-  member   Account @relation(fields: [memberId], references: [id])
+  member   Account @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@id([listId, memberId])
+  @@index([memberId])
   @@map("list_member")
 }
 
@@ -189,7 +200,7 @@ model Medium {
   hash                 String
   nsfw                 Boolean
   authorId             String                 @map("author_id")
-  author               Account                @relation(fields: [authorId], references: [id])
+  author               Account                @relation(fields: [authorId], references: [id], onDelete: Cascade)
   thumbnailUrl         String
   url                  String
   createdAt            DateTime               @default(now()) @map("created_at")
@@ -199,40 +210,44 @@ model Medium {
   AccountAvatar        AccountAvatar[]
   AccountHeader        AccountHeader[]
 
+  @@index([authorId])
   @@map("medium")
 }
 
 model AccountAvatar {
   accountId String  @unique @map("account_id")
-  account   Account @relation("avatar", fields: [accountId], references: [id])
+  account   Account @relation("avatar", fields: [accountId], references: [id], onDelete: Cascade)
   mediumId  String  @map("medium_id")
-  medium    Medium  @relation(fields: [mediumId], references: [id])
+  medium    Medium  @relation(fields: [mediumId], references: [id], onDelete: Cascade)
 
   @@id([accountId, mediumId])
+  @@index([mediumId])
   @@map("account_avatar")
 }
 
 model AccountHeader {
   accountId String  @unique @map("account_id")
-  account   Account @relation("header", fields: [accountId], references: [id])
+  account   Account @relation("header", fields: [accountId], references: [id], onDelete: Cascade)
   mediumId  String  @map("medium_id")
-  medium    Medium  @relation(fields: [mediumId], references: [id])
+  medium    Medium  @relation(fields: [mediumId], references: [id], onDelete: Cascade)
 
   @@id([accountId, mediumId])
+  @@index([mediumId])
   @@map("account_header")
 }
 
 model NoteAttachment {
   mediumId String @map("medium_id")
-  medium   Medium @relation(fields: [mediumId], references: [id])
+  medium   Medium @relation(fields: [mediumId], references: [id], onDelete: Cascade)
   noteId   String @map("note_id")
-  note     Note   @relation(fields: [noteId], references: [id])
+  note     Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
 
   alt       String
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@id([mediumId, noteId])
+  @@index([noteId])
   @@map("note_attachment")
 }
 
@@ -258,17 +273,31 @@ model InactiveAccount {
   @@map("inactive_account")
 }
 
+model FrozenAccount {
+  id             String   @id
+  name           String   @unique
+  mail           String   @unique
+  passphraseHash String?  @map("passphrase_hash")
+  role           Int      @default(0)
+  frozenAt       DateTime @map("frozen_at")
+
+  @@map("frozen_account")
+}
+
 model Notification {
   id               String    @id
   recipientID      String    @map("recipient_id")
-  recipient        Account   @relation("recipient", fields: [recipientID], references: [id])
+  recipient        Account   @relation("recipient", fields: [recipientID], references: [id], onDelete: Cascade)
   notificationType Int       @map("notification_type")
   actorType        String
   actorID          String    @map("actor_id")
-  actor            Account   @relation("actor", fields: [actorID], references: [id])
+  actor            Account   @relation("actor", fields: [actorID], references: [id], onDelete: Cascade)
   createdAt        DateTime  @map("created_at")
   readAt           DateTime? @map("read_at")
 
   sourceID   String @map("source_id")
   activityID String @map("activity_id")
+
+  @@index([recipientID])
+  @@index([actorID])
 }

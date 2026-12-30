@@ -4,6 +4,7 @@ import {
   type PasswordEncoder,
   passwordEncoderSymbol,
 } from '../../internal/password/mod.ts';
+import type { Account } from '../model/account.ts';
 import {
   AccountAuthenticationFailedError,
   AccountInternalError,
@@ -13,6 +14,8 @@ import {
 import {
   type AccountRepository,
   accountRepoSymbol,
+  type FrozenAccountRepository,
+  frozenAccountRepoSymbol,
 } from '../model/repository.ts';
 import {
   type AuthenticationTokenService,
@@ -26,6 +29,7 @@ const SESSION_LIFETIME_MS = 1000 * 60 * 60 * 24 * 30;
 
 export class AuthenticateService {
   readonly #accountRepository: AccountRepository;
+  readonly #frozenAccountRepository: FrozenAccountRepository;
   readonly #authenticationTokenService: AuthenticationTokenService;
   readonly #passwordEncoder: PasswordEncoder;
   readonly #sessionService: SessionService;
@@ -33,12 +37,14 @@ export class AuthenticateService {
 
   constructor(args: {
     accountRepository: AccountRepository;
+    frozenAccountRepository: FrozenAccountRepository;
     authenticationTokenService: AuthenticationTokenService;
     passwordEncoder: PasswordEncoder;
     sessionService: SessionService;
     clock: Clock;
   }) {
     this.#accountRepository = args.accountRepository;
+    this.#frozenAccountRepository = args.frozenAccountRepository;
     this.#authenticationTokenService = args.authenticationTokenService;
     this.#passwordEncoder = args.passwordEncoder;
     this.#sessionService = args.sessionService;
@@ -52,16 +58,7 @@ export class AuthenticateService {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
-      .addM(
-        'account',
-        this.#accountRepository
-          .findByMail(email)
-          .then(
-            Option.okOr(
-              new AccountNotFoundError('account not found', { cause: null }),
-            ),
-          ),
-      )
+      .addM('account', this.#findAccount(email, passphrase))
       .addMWith('isMatch', ({ account }) =>
         this.#passwordEncoder
           .isMatchPassword(passphrase, account.getPassphraseHash() ?? '')
@@ -114,6 +111,35 @@ export class AuthenticateService {
       )
       .finish(({ tokens }) => tokens);
   }
+
+  async #findAccount(
+    email: string,
+    passphrase: string,
+  ): Promise<Result.Result<Error, Account>> {
+    const account = await this.#accountRepository.findByMail(email);
+    if (Option.isSome(account)) {
+      return Result.ok(Option.unwrap(account));
+    }
+
+    const frozen = await this.#frozenAccountRepository.findByMail(email);
+    if (Option.isNone(frozen)) {
+      return Result.err(
+        new AccountNotFoundError('account not found', { cause: null }),
+      );
+    }
+    // Only the owner is told that the account is frozen.
+    const isOwner = await this.#passwordEncoder.isMatchPassword(
+      passphrase,
+      Option.unwrap(frozen).getPassphraseHash() ?? '',
+    );
+    return Result.err(
+      isOwner
+        ? new AccountLoginRejectedError('Account is frozen', { cause: null })
+        : new AccountAuthenticationFailedError('Password is incorrect', {
+            cause: null,
+          }),
+    );
+  }
 }
 
 export const authenticateSymbol = Ether.newEtherSymbol<AuthenticateService>();
@@ -122,6 +148,7 @@ export const authenticate = Ether.newEther(
   (deps) => new AuthenticateService(deps),
   {
     accountRepository: accountRepoSymbol,
+    frozenAccountRepository: frozenAccountRepoSymbol,
     authenticationTokenService: authenticateTokenSymbol,
     passwordEncoder: passwordEncoderSymbol,
     sessionService: sessionServiceSymbol,

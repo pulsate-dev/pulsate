@@ -13,6 +13,7 @@ import {
 } from '../../../model/repository.ts';
 import { accountModuleLogger } from '../../logger.ts';
 import { parsePrismaError } from './prisma.ts';
+import { fromRoleValue, toRoleValue } from './role.ts';
 
 type InactiveAccountPrismaArgs = Awaited<
   ReturnType<typeof prismaClient.inactiveAccount.findUnique>
@@ -25,13 +26,7 @@ export class PrismaInactiveAccountRepository implements InactiveAccountRepositor
   }
 
   async create(account: InactiveAccount): Promise<Result.Result<Error, void>> {
-    const role = (
-      {
-        normal: 0,
-        moderator: 1,
-        admin: 2,
-      } satisfies Record<AccountRole, number>
-    )[account.getRole()];
+    const role = toRoleValue(account.getRole());
 
     try {
       await this.#prisma.inactiveAccount.create({
@@ -84,20 +79,14 @@ export class PrismaInactiveAccountRepository implements InactiveAccountRepositor
     if (args === null) {
       throw new Error('failed to serialize');
     }
-    const role = (
-      {
-        0: 'normal',
-        1: 'moderator',
-        2: 'admin',
-      } satisfies Record<number, AccountRole>
-    )[args.role];
+    const role = fromRoleValue(args.role);
 
-    if (role === undefined) {
+    if (Option.isNone(role)) {
       accountModuleLogger.warn(
         `Unknown role value: ${args.role} for InactiveAccount id: ${args.id}, falling back to 'normal'`,
       );
     }
-    const resolvedRole: AccountRole = role ?? 'normal';
+    const resolvedRole = Option.unwrapOr<AccountRole>('normal')(role);
 
     return InactiveAccount.reconstruct({
       id: args.id as AccountID,

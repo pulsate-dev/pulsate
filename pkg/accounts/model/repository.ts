@@ -2,6 +2,7 @@ import { Ether, type Option, type Result } from '@mikuroxina/mini-fn';
 import type { Medium, MediumID } from '../../drive/model/medium.ts';
 import type { Account, AccountID } from './account.ts';
 import type { AccountFollow } from './follow.ts';
+import type { FrozenAccount } from './frozenAccount.ts';
 import type { InactiveAccount } from './inactiveAccount.ts';
 import type { Session, SessionID } from './session.ts';
 import type { VerifyToken } from './verifyToken.ts';
@@ -26,6 +27,15 @@ export interface InactiveAccountRepository {
 }
 export const inactiveAccountRepoSymbol =
   Ether.newEtherSymbol<InactiveAccountRepository>();
+
+export interface FrozenAccountRepository {
+  create(account: FrozenAccount): Promise<Result.Result<Error, void>>;
+  findByID(id: AccountID): Promise<Option.Option<FrozenAccount>>;
+  findByName(name: string): Promise<Option.Option<FrozenAccount>>;
+  findByMail(mail: string): Promise<Option.Option<FrozenAccount>>;
+}
+export const frozenAccountRepoSymbol =
+  Ether.newEtherSymbol<FrozenAccountRepository>();
 
 export interface AccountVerifyTokenRepository {
   /**
@@ -139,6 +149,11 @@ export interface SessionRepository {
   revokeAccountAllSessions(
     accountID: AccountID,
     currentSessionID: SessionID,
+    revokedThrough: SessionID,
+  ): Promise<Result.Result<Error, void>>;
+  /** Revoke sessions on behalf of someone other than the owner, who has no current session to present. */
+  forceRevokeAccountAllSessions(
+    accountID: AccountID,
     revokedThrough: SessionID,
   ): Promise<Result.Result<Error, void>>;
 }

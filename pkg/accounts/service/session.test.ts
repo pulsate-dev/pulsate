@@ -19,6 +19,7 @@ const repository: SessionRepository = {
   verify: vi.fn(async () => Result.ok(undefined)),
   revokeSingleSession: vi.fn(async () => Result.ok(undefined)),
   revokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
+  forceRevokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
 };
 const mockClock = new MockClock(now);
 const service = new SessionService(
@@ -91,6 +92,23 @@ describe('SessionService', () => {
       throw new Error('repository.revokeAccountAllSessions was not called');
     }
     const [, , revokedThrough] = revokeCall;
+    expect(BigInt(revokedThrough)).toBeGreaterThan(BigInt(session.getID()));
+  });
+
+  it('revokes the sessions created so far without a current session', async () => {
+    const session = Result.unwrap(
+      await service.create(accountID, expiration()),
+    );
+
+    await service.forceRevokeAccountAllSessions(accountID);
+
+    const [call] = vi.mocked(repository.forceRevokeAccountAllSessions).mock
+      .calls;
+    if (!call) {
+      throw new Error('the repository was not called');
+    }
+    const [revokedAccountID, revokedThrough] = call;
+    expect(revokedAccountID).toBe(accountID);
     expect(BigInt(revokedThrough)).toBeGreaterThan(BigInt(session.getID()));
   });
 

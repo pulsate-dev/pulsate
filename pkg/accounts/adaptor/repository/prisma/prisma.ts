@@ -29,6 +29,7 @@ import {
   verifyTokenRepoSymbol,
 } from '../../../model/repository.ts';
 import { VerifyToken } from '../../../model/verifyToken.ts';
+import { fromRoleValue, toRoleValue } from './role.ts';
 
 type AccountPrismaArgs = Awaited<
   ReturnType<typeof prismaClient.account.findUnique>
@@ -135,13 +136,7 @@ export class PrismaAccountRepository implements AccountRepository {
   }
 
   private toPrismaArgs(account: Account): Prisma.AccountCreateInput {
-    const role = (
-      {
-        normal: 0,
-        moderator: 1,
-        admin: 2,
-      } satisfies Record<AccountRole, number>
-    )[account.getRole()];
+    const role = toRoleValue(account.getRole());
 
     const status = account.isActivated() ? 0 : 1;
     const frozen = account.isFrozen() ? 1 : 0;
@@ -168,14 +163,9 @@ export class PrismaAccountRepository implements AccountRepository {
     if (args === null) {
       throw new Error('failed to serialize');
     }
-    const role =
-      (
-        {
-          0: 'normal',
-          1: 'moderator',
-          2: 'admin',
-        } satisfies Record<number, AccountRole>
-      )[args.role] ?? 'normal';
+    const role = Option.unwrapOr<AccountRole>('normal')(
+      fromRoleValue(args.role),
+    );
 
     const status =
       (

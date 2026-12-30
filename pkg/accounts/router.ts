@@ -163,26 +163,6 @@ export const FreezeAccountRoute = createRoute({
   },
 });
 
-export const UnFreezeAccountRoute = createRoute({
-  method: 'delete',
-  tags: ['accounts'],
-  path: '/v0/accounts/:name/freeze',
-  security: bearerAuth(),
-  request: {
-    params: AccountNameParamsSchema,
-  },
-  responses: {
-    204: noContentResponse('No Content'),
-    403: errorResponse(
-      'Forbidden',
-      NoPermission,
-      'You can not do this action.',
-    ),
-    404: errorResponse('Not Found', AccountNotFound, 'account not found'),
-    500: internalErrorResponse(accountInternalErrorSchema),
-  },
-});
-
 export const ResendVerificationEmailRoute = createRoute({
   method: 'post',
   tags: ['accounts'],

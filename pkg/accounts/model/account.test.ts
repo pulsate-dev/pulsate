@@ -197,7 +197,6 @@ describe('Account domain events', () => {
       'account.email.updated',
     ],
     ['setFreeze', (a) => a.setFreeze(a.getID()), 'account.admin.frozen'],
-    ['setUnfreeze', (a) => a.setUnfreeze(a.getID()), 'account.admin.unfrozen'],
     ['setSilence', (a) => a.setSilence(a.getID()), 'account.admin.silenced'],
     [
       'undoSilence',

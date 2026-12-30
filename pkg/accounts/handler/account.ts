@@ -15,7 +15,6 @@ import {
   GetAccountRelationshipsRoute,
   GetAccountRoute,
   ResendVerificationEmailRoute,
-  UnFreezeAccountRoute,
   UpdateAccountRoute,
   VerifyEmailRoute,
 } from '../router.ts';
@@ -76,22 +75,6 @@ accountHandlers.openapi(FreezeAccountRoute, async (c) => {
   const actorID = Option.unwrap(c.get('accountID'));
 
   const res = await controller.freezeAccount(actorID, c.req.valid('param'));
-  if (Result.isErr(res)) {
-    return toAccountErrorResponse(c, Result.unwrapErr(res));
-  }
-
-  return new Response(null, { status: 204 });
-});
-
-accountHandlers[UnFreezeAccountRoute.method](
-  UnFreezeAccountRoute.path,
-  AuthMiddleware.handle({ forceAuthorized: true }),
-);
-
-accountHandlers.openapi(UnFreezeAccountRoute, async (c) => {
-  const actorID = Option.unwrap(c.get('accountID'));
-
-  const res = await controller.unFreezeAccount(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toAccountErrorResponse(c, Result.unwrapErr(res));
   }

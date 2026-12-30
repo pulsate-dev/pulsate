@@ -9,10 +9,16 @@ import {
 } from '../../internal/password/mod.ts';
 import type { Principal } from '../../internal/policy/principal.ts';
 import { Account, type AccountID, type AccountName } from '../model/account.ts';
-import { AccountInternalError, AccountNotFoundError } from '../model/errors.ts';
+import {
+  AccountInternalError,
+  AccountMailAddressAlreadyInUseError,
+  AccountNotFoundError,
+} from '../model/errors.ts';
 import {
   type AccountRepository,
   accountRepoSymbol,
+  type FrozenAccountRepository,
+  frozenAccountRepoSymbol,
 } from '../model/repository.ts';
 import { AccountAction, AccountPolicy } from '../policy/accountPolicy.ts';
 import { actorStateOf } from '../policy/actorState.ts';
@@ -20,14 +26,17 @@ import { findActor } from './actorLookup.ts';
 
 export class EditService {
   #accountRepository: AccountRepository;
+  #frozenAccountRepository: FrozenAccountRepository;
   #passwordEncoder: PasswordEncoder;
   #eventPublisher: EventPublisher;
   constructor(
     accountRepository: AccountRepository,
+    frozenAccountRepository: FrozenAccountRepository,
     passwordEncoder: PasswordEncoder,
     eventPublisher: EventPublisher,
   ) {
     this.#accountRepository = accountRepository;
+    this.#frozenAccountRepository = frozenAccountRepository;
     this.#passwordEncoder = passwordEncoder;
     this.#eventPublisher = eventPublisher;
   }
@@ -120,6 +129,9 @@ export class EditService {
           Promise.resolve(this.#authorize(principal, actor, account)),
         ),
       )
+      .runWith(() =>
+        monad.map(() => [])(this.#checkNotUsedByFrozenAccount(newEmail)),
+      )
       .runWith(({ account }) =>
         monad.map(() => [])(
           Promise.resolve(account.setMail(newEmail, account.getID())),
@@ -159,6 +171,20 @@ export class EditService {
       .finish(() => true);
   }
 
+  // The unique constraint behind AccountRepository.edit does not cover frozen accounts, which are in another table.
+  async #checkNotUsedByFrozenAccount(
+    mail: string,
+  ): Promise<Result.Result<Error, void>> {
+    return Option.isSome(await this.#frozenAccountRepository.findByMail(mail))
+      ? Result.err(
+          new AccountMailAddressAlreadyInUseError(
+            'mail address is already in use',
+            { cause: null },
+          ),
+        )
+      : Result.ok(undefined);
+  }
+
   private publish(account: Account): Promise<Result.Result<Error, void>> {
     return this.#eventPublisher.publishMany(account.pullEvents());
   }
@@ -193,10 +219,21 @@ export class EditService {
 export const editSymbol = Ether.newEtherSymbol<EditService>();
 export const edit = Ether.newEther(
   editSymbol,
-  ({ accountRepository, passwordEncoder, eventPublisher }) =>
-    new EditService(accountRepository, passwordEncoder, eventPublisher),
+  ({
+    accountRepository,
+    frozenAccountRepository,
+    passwordEncoder,
+    eventPublisher,
+  }) =>
+    new EditService(
+      accountRepository,
+      frozenAccountRepository,
+      passwordEncoder,
+      eventPublisher,
+    ),
   {
     accountRepository: accountRepoSymbol,
+    frozenAccountRepository: frozenAccountRepoSymbol,
     passwordEncoder: passwordEncoderSymbol,
     eventPublisher: eventPublisherSymbol,
   },
