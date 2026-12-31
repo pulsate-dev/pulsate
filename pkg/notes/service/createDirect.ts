@@ -23,6 +23,7 @@ import {
   directNoteAttachmentRepoSymbol,
   directNoteRepoSymbol,
 } from '../model/repository.ts';
+import { authorizeNoteCreation } from './authorizeNoteCreation.ts';
 import {
   type VerifyAttachmentOwnershipService,
   verifyAttachmentOwnershipSymbol,
@@ -63,6 +64,7 @@ export class CreateDirectNoteService {
                 new AccountNotFoundError('Author not found', { cause: null }),
             ),
           )
+          .then(Result.andThen(authorizeNoteCreation))
           .then(Result.map(() => [])),
       )
       .runWith(() =>
