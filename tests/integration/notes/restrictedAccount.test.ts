@@ -23,6 +23,6 @@ describe('POST /v0/notes', () => {
       },
     });
 
-    expect(await summarize(res)).toStrictEqual(errorOf(403, 'NO_PERMISSION'));
+    expect(await summarize(res)).toStrictEqual(errorOf(401, 'UNAUTHORIZED'));
   });
 });
