@@ -66,75 +66,73 @@ export class UploadMediaService {
     const invalidType = () =>
       new MediaTypeInvalidError('Invalid file type', { cause: null });
 
-    return (
-      Cat.doT(monad)
-        .addM(
-          'mime',
-          this.detectFileType(args.file).then(Option.okOrElse(invalidType)),
-        )
-        .addM('id', Promise.resolve(this.#idGenerator.generate<Medium>()))
-        // NOTE: imageProcessing runs before size validation, but the hash it
-        // produces is only used by Medium.new. When processing fails, the empty
-        // hash is harmless: an invalid source is rejected by Medium.new, and a
-        // valid source is reported as an internal error below.
-        .addM(
-          'processed',
-          this.imageProcessing(args.file).then((opt) =>
-            Result.ok<Option.Option<ProcessedImage>>(opt),
-          ),
-        )
-        .addMWith('medium', ({ id, mime, processed }) =>
-          Promise.resolve(
-            Medium.new(
-              {
-                id,
-                name: args.name,
-                authorId: args.authorId,
-                nsfw: args.nsfw,
-                mime: 'image/webp',
-                hash: Option.unwrapOr('')(
-                  Option.map((p: ProcessedImage) => p.hash)(processed),
-                ),
-                url: Option.none(),
-                thumbnailUrl: Option.none(),
-                sourceMime: mime,
-                size: args.file.length,
-                maxSize: this.#MAX_MEDIA_SIZE,
-              },
-              args.authorId,
-            ),
-          ),
-        )
-        // NOTE: The source is valid, so a failed processing is an internal error.
-        .when(
-          ({ processed }) => Option.isNone(processed),
-          () =>
-            Promise.resolve(
-              Result.err(
-                new DriveInternalError('Failed to process image', {
-                  cause: null,
-                }),
+    return Cat.doT(monad)
+      .addM(
+        'mime',
+        this.detectFileType(args.file).then(Option.okOrElse(invalidType)),
+      )
+      .addM('id', Promise.resolve(this.#idGenerator.generate<Medium>()))
+      // NOTE: imageProcessing runs before size validation, but the hash it
+      // produces is only used by Medium.new. When processing fails, the empty
+      // hash is harmless: an invalid source is rejected by Medium.new, and a
+      // valid source is reported as an internal error below.
+      .addM(
+        'processed',
+        this.imageProcessing(args.file).then((opt) =>
+          Result.ok<Option.Option<ProcessedImage>>(opt),
+        ),
+      )
+      .addMWith('medium', ({ id, mime, processed }) =>
+        Promise.resolve(
+          Medium.new(
+            {
+              id,
+              name: args.name,
+              authorId: args.authorId,
+              nsfw: args.nsfw,
+              mime: 'image/webp',
+              hash: Option.unwrapOr('')(
+                Option.map((p: ProcessedImage) => p.hash)(processed),
               ),
-            ),
-        )
-        .runWith(({ id, processed }) =>
-          this.#storage
-            .upload(`${id}.webp`, Option.unwrap(processed).resized)
-            .then(() => Result.ok([])),
-        )
-        .runWith(({ id, processed }) =>
-          this.#storage
-            .upload(`thumbnail-${id}.webp`, Option.unwrap(processed).thumbnail)
-            .then(() => Result.ok([])),
-        )
-        .addMWith('result', ({ medium }) => this.#repository.create(medium))
-        .runWith(({ medium }) =>
-          monad.map(() => [])(
-            this.#eventPublisher.publishMany(medium.pullEvents()),
+              url: Option.none(),
+              thumbnailUrl: Option.none(),
+              sourceMime: mime,
+              size: args.file.length,
+              maxSize: this.#MAX_MEDIA_SIZE,
+            },
+            args.authorId,
           ),
-        )
-        .finish(({ result }) => result)
-    );
+        ),
+      )
+      // NOTE: The source is valid, so a failed processing is an internal error.
+      .when(
+        ({ processed }) => Option.isNone(processed),
+        () =>
+          Promise.resolve(
+            Result.err(
+              new DriveInternalError('Failed to process image', {
+                cause: null,
+              }),
+            ),
+          ),
+      )
+      .runWith(({ id, processed }) =>
+        this.#storage
+          .upload(`${id}.webp`, Option.unwrap(processed).resized)
+          .then(() => Result.ok([])),
+      )
+      .runWith(({ id, processed }) =>
+        this.#storage
+          .upload(`thumbnail-${id}.webp`, Option.unwrap(processed).thumbnail)
+          .then(() => Result.ok([])),
+      )
+      .addMWith('result', ({ medium }) => this.#repository.create(medium))
+      .runWith(({ medium }) =>
+        monad.map(() => [])(
+          this.#eventPublisher.publishMany(medium.pullEvents()),
+        ),
+      )
+      .finish(({ result }) => result);
   }
 
   private async detectFileType(

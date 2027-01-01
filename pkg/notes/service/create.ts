@@ -49,59 +49,57 @@ export class CreateService {
 
     const now = this.#deps.clock.now();
 
-    return (
-      Cat.doT(Promise.resultMonad<Error>())
-        .addM('actor', fetchActor(this.#deps.accountModule, authorID))
-        .runWith(({ actor }) =>
-          Promise.resolve(
-            checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
-          ).then(Result.map(() => [])),
-        )
-        .runWith(() =>
-          this.#deps.verifyAttachmentOwnershipService
-            .handle(authorID, attachmentFileID)
-            .then(Result.map(() => [])),
-        )
-        .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
-        .addMWith('note', ({ id }) =>
-          Promise.resolve(
-            Note.new(
-              {
-                id: id as NoteID,
-                content: content,
-                contentsWarningComment: contentsWarningComment,
-                createdAt: new Date(Number(now)),
-                sendTo: Option.none(),
-                originalNoteID: Option.none(),
-                attachmentFileID: attachmentFileID,
-                visibility: visibility,
-                authorID: authorID,
-              },
-              authorID,
-            ),
+    return Cat.doT(Promise.resultMonad<Error>())
+      .addM('actor', fetchActor(this.#deps.accountModule, authorID))
+      .runWith(({ actor }) =>
+        Promise.resolve(
+          checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
+        ).then(Result.map(() => [])),
+      )
+      .runWith(() =>
+        this.#deps.verifyAttachmentOwnershipService
+          .handle(authorID, attachmentFileID)
+          .then(Result.map(() => [])),
+      )
+      .addM('id', Promise.resolve(this.#deps.idGenerator.generate<Note>()))
+      .addMWith('note', ({ id }) =>
+        Promise.resolve(
+          Note.new(
+            {
+              id: id as NoteID,
+              content: content,
+              contentsWarningComment: contentsWarningComment,
+              createdAt: new Date(Number(now)),
+              sendTo: Option.none(),
+              originalNoteID: Option.none(),
+              attachmentFileID: attachmentFileID,
+              visibility: visibility,
+              authorID: authorID,
+            },
+            authorID,
           ),
-        )
-        .runWith(({ note }) =>
-          this.#deps.noteRepository.create(note).then(Result.map(() => [])),
-        )
-        .when(
-          () => attachmentFileID.length !== 0,
-          ({ note }) =>
-            this.#deps.noteAttachmentRepository
-              .create(note.getID(), note.getAttachmentFileID())
-              .then(Result.map(() => [])),
-        )
-        .runWith(({ note }) =>
-          this.#deps.eventPublisher
-            .publishMany(note.pullEvents())
-            .then(() => Result.ok([])),
-        )
-        // NOTE: In dev mode, notify the TimelineRepository about note creation.
-        .runWith(({ note }) =>
-          this.notifyToSubscribers(note).then(() => Result.ok([])),
-        )
-        .finish(({ note }) => note)
-    );
+        ),
+      )
+      .runWith(({ note }) =>
+        this.#deps.noteRepository.create(note).then(Result.map(() => [])),
+      )
+      .when(
+        () => attachmentFileID.length !== 0,
+        ({ note }) =>
+          this.#deps.noteAttachmentRepository
+            .create(note.getID(), note.getAttachmentFileID())
+            .then(Result.map(() => [])),
+      )
+      .runWith(({ note }) =>
+        this.#deps.eventPublisher
+          .publishMany(note.pullEvents())
+          .then(() => Result.ok([])),
+      )
+      // NOTE: In dev mode, notify the TimelineRepository about note creation.
+      .runWith(({ note }) =>
+        this.notifyToSubscribers(note).then(() => Result.ok([])),
+      )
+      .finish(({ note }) => note);
   }
   readonly #deps: {
     noteRepository: NoteRepository;
