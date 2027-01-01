@@ -38,45 +38,43 @@ export class FreezeService {
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
-    return (
-      Cat.doT(monad)
-        .addM('account', this.#findAccount(targetName))
-        .addM('actor', findActor(this.#accountRepository, principal))
-        .runWith(({ account, actor }) =>
-          monad.map(() => [])(
-            Promise.resolve(
-              AccountModerationPolicy.authorize(
-                principal,
-                AccountModerationAction.freeze,
-                account.getID(),
-                {
-                  ...actorContextOf(actor),
-                  target: { role: account.getRole() },
-                },
-              ),
+    return Cat.doT(monad)
+      .addM('account', this.#findAccount(targetName))
+      .addM('actor', findActor(this.#accountRepository, principal))
+      .runWith(({ account, actor }) =>
+        monad.map(() => [])(
+          Promise.resolve(
+            AccountModerationPolicy.authorize(
+              principal,
+              AccountModerationAction.freeze,
+              account.getID(),
+              {
+                ...actorContextOf(actor),
+                target: { role: account.getRole() },
+              },
             ),
           ),
-        )
-        .addMWith('actorAccount', ({ actor }) =>
-          Promise.resolve(authorizedActor(actor)),
-        )
-        .runWith(({ account, actorAccount }) =>
-          monad.map(() => [])(
-            Promise.resolve(account.setFreeze(actorAccount.getID())),
-          ),
-        )
-        // Revoked before saving, because a frozen account cannot be frozen again to retry a failed revocation.
-        .runWith(({ account }) =>
-          monad.map(() => [])(
-            this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
-          ),
-        )
-        .runWith(({ account }) =>
-          monad.map(() => [])(this.#accountRepository.edit(account)),
-        )
-        .runWith(({ account }) => monad.map(() => [])(this.#publish(account)))
-        .finish(() => true)
-    );
+        ),
+      )
+      .addMWith('actorAccount', ({ actor }) =>
+        Promise.resolve(authorizedActor(actor)),
+      )
+      .runWith(({ account, actorAccount }) =>
+        monad.map(() => [])(
+          Promise.resolve(account.setFreeze(actorAccount.getID())),
+        ),
+      )
+      // Revoked before saving, because a frozen account cannot be frozen again to retry a failed revocation.
+      .runWith(({ account }) =>
+        monad.map(() => [])(
+          this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
+        ),
+      )
+      .runWith(({ account }) =>
+        monad.map(() => [])(this.#accountRepository.edit(account)),
+      )
+      .runWith(({ account }) => monad.map(() => [])(this.#publish(account)))
+      .finish(() => true);
   }
 
   #publish(account: Account): Promise<Result.Result<Error, void>> {
