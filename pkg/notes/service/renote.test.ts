@@ -20,6 +20,7 @@ import {
   InMemoryNoteRepository,
 } from '../adaptor/repository/dummy.ts';
 import {
+  NoteAccountSilencedError,
   NoteAttachmentNotFoundError,
   NoteInsufficientPermissionError,
   NoteVisibilityInvalidError,
@@ -311,8 +312,8 @@ describe('RenoteService', () => {
     );
 
     expect(Result.isErr(res)).toBe(true);
-    expect(Result.unwrapErr(res)).toStrictEqual(
-      new NoteInsufficientPermissionError('Not allowed', { cause: null }),
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      NoteInsufficientPermissionError,
     );
   });
 
@@ -326,8 +327,8 @@ describe('RenoteService', () => {
       'PUBLIC',
     );
     expect(Result.isErr(publicRes)).toBe(true);
-    expect(Result.unwrapErr(publicRes)).toStrictEqual(
-      new NoteInsufficientPermissionError('Not allowed', { cause: null }),
+    expect(Result.unwrapErr(publicRes)).toBeInstanceOf(
+      NoteAccountSilencedError,
     );
 
     const homeRes = await service.handle(

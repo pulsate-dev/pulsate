@@ -24,11 +24,22 @@ import {
   noteAttachmentRepoSymbol,
   noteRepoSymbol,
 } from '../model/repository.ts';
+import { authorizeNoteCreation } from './authorizeNoteCreation.ts';
 import { fetchActor } from './fetchActor.ts';
 import {
   type VerifyAttachmentOwnershipService,
   verifyAttachmentOwnershipSymbol,
 } from './verifyAttachmentOwnership.ts';
+
+export interface CreateServiceDeps {
+  noteRepository: NoteRepository;
+  idGenerator: SnowflakeIDGenerator;
+  noteAttachmentRepository: NoteAttachmentRepository;
+  accountModule: AccountModuleFacade;
+  verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
+  clock: Clock;
+  eventPublisher: EventPublisher;
+}
 
 export class CreateService {
   async handle(
@@ -51,6 +62,11 @@ export class CreateService {
 
     return Cat.doT(Promise.resultMonad<Error>())
       .addM('actor', fetchActor(this.#deps.accountModule, authorID))
+      .runWith(({ actor }) =>
+        Promise.resolve(authorizeNoteCreation(actor)).then(
+          Result.map(() => []),
+        ),
+      )
       .runWith(({ actor }) =>
         Promise.resolve(
           checkVisibilityForSilencedActor(actor.isSilenced(), visibility),
@@ -101,24 +117,8 @@ export class CreateService {
       )
       .finish(({ note }) => note);
   }
-  readonly #deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  };
-  constructor(deps: {
-    noteRepository: NoteRepository;
-    idGenerator: SnowflakeIDGenerator;
-    noteAttachmentRepository: NoteAttachmentRepository;
-    accountModule: AccountModuleFacade;
-    verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
-    clock: Clock;
-    eventPublisher: EventPublisher;
-  }) {
+  readonly #deps: CreateServiceDeps;
+  constructor(deps: CreateServiceDeps) {
     this.#deps = deps;
   }
 
