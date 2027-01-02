@@ -14,6 +14,7 @@ import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.t
 import { InMemoryFrozenAccountRepository } from '../adaptor/repository/dummy/frozenAccount.ts';
 import type { Account } from '../model/account.ts';
 import {
+  AccountAuthenticationFailedError,
   AccountInsufficientPermissionError,
   AccountMailAddressAlreadyInUseError,
 } from '../model/errors.ts';
@@ -23,6 +24,7 @@ import {
   principalOf,
 } from '../testData/testData.ts';
 import { EditService } from './edit.ts';
+import type { SessionService } from './session.ts';
 
 const passwordEncoder = new Argon2idPasswordEncoder();
 const repository = new InMemoryAccountRepository();
@@ -30,12 +32,17 @@ const frozenAccountRepository = new InMemoryFrozenAccountRepository();
 const eventPublisher = {
   publishMany: vi.fn(async () => Result.ok(undefined)),
 } as const satisfies MockedObject<EventPublisher>;
+const sessionService = {
+  forceRevokeAccountAllSessions: vi.fn(async () => Result.ok(undefined)),
+} as const satisfies Partial<MockedObject<SessionService>>;
 const editService = new EditService(
   repository,
   frozenAccountRepository,
   passwordEncoder,
   eventPublisher,
+  sessionService as unknown as SessionService,
 );
+const current = 'じゃすた・いぐざんぽぅ';
 
 describe('EditService', () => {
   let account: Account;
@@ -134,6 +141,7 @@ describe('EditService', () => {
         principalOf(account),
         '@john@example.com',
         passphrase,
+        current,
       );
       expect(Result.isOk(updateRes)).toBe(true);
 
@@ -171,11 +179,50 @@ describe('EditService', () => {
           principalOf(account),
           name ?? '@john@example.com',
           passphrase,
+          current,
         );
 
         expect(Result.isErr(updateRes)).toBe(true);
       },
     );
+  });
+
+  describe('current passphrase', () => {
+    it('revokes all sessions after the passphrase is changed', async () => {
+      const result = await editService.editPassphrase(
+        principalOf(account),
+        '@john@example.com',
+        'new-passphrase',
+        current,
+      );
+
+      expect(Result.isOk(result)).toBe(true);
+      expect(
+        sessionService.forceRevokeAccountAllSessions,
+      ).toHaveBeenCalledTimes(2);
+      expect(sessionService.forceRevokeAccountAllSessions).toHaveBeenCalledWith(
+        account.getID(),
+      );
+    });
+
+    it('rejects a wrong current passphrase without changing anything', async () => {
+      const before = account.getPassphraseHash();
+
+      const result = await editService.editPassphrase(
+        principalOf(account),
+        '@john@example.com',
+        'new-passphrase',
+        'wrong-passphrase',
+      );
+
+      expect(Result.unwrapErr(result)).toBeInstanceOf(
+        AccountAuthenticationFailedError,
+      );
+      expect(account.getPassphraseHash()).toBe(before);
+      expect(
+        sessionService.forceRevokeAccountAllSessions,
+      ).not.toHaveBeenCalled();
+    });
   });
 
   describe('email', () => {
@@ -326,6 +373,7 @@ describe('EditService', () => {
         principalOf(testNormalAccount),
         account.getName(),
         'new-password',
+        current,
       );
       const email = await editService.editEmail(
         principalOf(testNormalAccount),
@@ -372,6 +420,7 @@ describe('EditService', () => {
         principalOf(testFrozenAccount),
         testFrozenAccount.getName(),
         'new-password',
+        current,
       );
       const email = await editService.editEmail(
         principalOf(testFrozenAccount),
@@ -404,6 +453,7 @@ describe('EditService', () => {
         principalOf(testNotAcvivatedAccount),
         testNotAcvivatedAccount.getName(),
         'new-password',
+        current,
       );
       const email = await editService.editEmail(
         principalOf(testNotAcvivatedAccount),

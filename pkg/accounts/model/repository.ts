@@ -151,7 +151,7 @@ export interface SessionRepository {
     currentSessionID: SessionID,
     revokedThrough: SessionID,
   ): Promise<Result.Result<Error, void>>;
-  /** Revoke sessions on behalf of someone other than the owner, who has no current session to present. */
+  /** Does not require an active current session, so it can be called by a moderator, or repeated after the caller's own session is revoked. */
   forceRevokeAccountAllSessions(
     accountID: AccountID,
     revokedThrough: SessionID,

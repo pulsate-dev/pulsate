@@ -63,6 +63,10 @@ export const UpdateAccountRequestSchema = z
         'Passphrase (8 to 512 code points, no whitespace or control characters)',
       example: 'じゃすた・いぐざんぽぅ',
     }),
+    current_passphrase: z.optional(z.string()).openapi({
+      description: 'Current passphrase. Required to change the passphrase',
+      example: 'じゃすた・いぐざんぽぅ',
+    }),
     bio: z
       .string()
       .min(0)

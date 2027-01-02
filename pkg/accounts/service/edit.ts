@@ -10,6 +10,7 @@ import {
 import type { Principal } from '../../internal/policy/principal.ts';
 import { Account, type AccountID, type AccountName } from '../model/account.ts';
 import {
+  AccountAuthenticationFailedError,
   AccountInternalError,
   AccountMailAddressAlreadyInUseError,
   AccountNotFoundError,
@@ -23,22 +24,26 @@ import {
 import { AccountAction, AccountPolicy } from '../policy/accountPolicy.ts';
 import { actorStateOf } from '../policy/actorState.ts';
 import { findActor } from './actorLookup.ts';
+import { type SessionService, sessionServiceSymbol } from './session.ts';
 
 export class EditService {
   #accountRepository: AccountRepository;
   #frozenAccountRepository: FrozenAccountRepository;
   #passwordEncoder: PasswordEncoder;
   #eventPublisher: EventPublisher;
+  #sessionService: SessionService;
   constructor(
     accountRepository: AccountRepository,
     frozenAccountRepository: FrozenAccountRepository,
     passwordEncoder: PasswordEncoder,
     eventPublisher: EventPublisher,
+    sessionService: SessionService,
   ) {
     this.#accountRepository = accountRepository;
     this.#frozenAccountRepository = frozenAccountRepository;
     this.#passwordEncoder = passwordEncoder;
     this.#eventPublisher = eventPublisher;
+    this.#sessionService = sessionService;
   }
 
   // NOTE: The policy only allows editing one's own account, so the target ID is also the ID of the editor passed to the model.
@@ -69,11 +74,13 @@ export class EditService {
       .finish(() => true);
   }
 
-  async editPassphrase(
+  /** Returns the account whose passphrase may be changed, without changing it. */
+  async checkPassphraseChange(
     principal: Principal<AccountID>,
     target: AccountName,
     newPassphrase: string,
-  ): Promise<Result.Result<Error, boolean>> {
+    currentPassphrase: string,
+  ): Promise<Result.Result<Error, Account>> {
     const monad = Promise.resultMonad<Error>();
 
     return Cat.doT(monad)
@@ -84,9 +91,48 @@ export class EditService {
           Promise.resolve(this.#authorize(principal, actor, account)),
         ),
       )
+      // The session alone is not enough, so that a stolen token cannot take over the account.
+      .addMWith('isMatch', ({ account }) =>
+        this.#passwordEncoder
+          .isMatchPassword(currentPassphrase, account.getPassphraseHash() ?? '')
+          .then(Result.ok),
+      )
+      .when(
+        ({ isMatch }) => !isMatch,
+        () =>
+          Promise.resolve(
+            Result.err(
+              new AccountAuthenticationFailedError(
+                'Current passphrase is incorrect',
+                { cause: null },
+              ),
+            ),
+          ),
+      )
       .runWith(() =>
         monad.map(() => [])(
           Promise.resolve(Account.validatePassphrase(newPassphrase)),
+        ),
+      )
+      .finish(({ account }) => account);
+  }
+
+  async editPassphrase(
+    principal: Principal<AccountID>,
+    target: AccountName,
+    newPassphrase: string,
+    currentPassphrase: string,
+  ): Promise<Result.Result<Error, boolean>> {
+    const monad = Promise.resultMonad<Error>();
+
+    return Cat.doT(monad)
+      .addM(
+        'account',
+        this.checkPassphraseChange(
+          principal,
+          target,
+          newPassphrase,
+          currentPassphrase,
         ),
       )
       .addMWith('encoded', () =>
@@ -107,7 +153,18 @@ export class EditService {
         ),
       )
       .runWith(({ account }) =>
+        monad.map(() => [])(
+          this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
+        ),
+      )
+      .runWith(({ account }) =>
         monad.map(() => [])(this.#accountRepository.edit(account)),
+      )
+      // Revoked again, since a login may have used the old passphrase before it was overwritten.
+      .runWith(({ account }) =>
+        monad.map(() => [])(
+          this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
+        ),
       )
       .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
       .finish(() => true);
@@ -224,17 +281,20 @@ export const edit = Ether.newEther(
     frozenAccountRepository,
     passwordEncoder,
     eventPublisher,
+    sessionService,
   }) =>
     new EditService(
       accountRepository,
       frozenAccountRepository,
       passwordEncoder,
       eventPublisher,
+      sessionService,
     ),
   {
     accountRepository: accountRepoSymbol,
     frozenAccountRepository: frozenAccountRepoSymbol,
     passwordEncoder: passwordEncoderSymbol,
     eventPublisher: eventPublisherSymbol,
+    sessionService: sessionServiceSymbol,
   },
 );
