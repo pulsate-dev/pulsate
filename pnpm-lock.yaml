@@ -10,13 +10,13 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 2.2.0
-        version: 2.2.0(hono@5.0.6)
+        version: 2.2.0(hono@5.0.7)
       '@hono/swagger-ui':
         specifier: 0.6.6
-        version: 0.6.6(hono@5.0.6)
+        version: 0.6.6(hono@5.0.7)
       '@hono/zod-openapi':
         specifier: 1.7.3
-        version: 1.7.3(hono@5.0.6)(zod@4.6.7)
+        version: 1.7.3(hono@5.0.7)(zod@4.6.7)
       '@mikuroxina/mini-fn':
         specifier: 7.4.1
         version: 7.4.1
@@ -34,7 +34,7 @@ importers:
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2))(typescript@7.1.2)
       '@scalar/hono-api-reference':
         specifier: 0.12.34
-        version: 0.12.34(hono@5.0.6)
+        version: 0.12.34(hono@5.0.7)
       '@upyo/core':
         specifier: 0.6.1
         version: 0.6.1
@@ -51,8 +51,8 @@ importers:
         specifier: 22.4.0
         version: 22.4.0
       hono:
-        specifier: 5.0.6
-        version: 5.0.6
+        specifier: 5.0.7
+        version: 5.0.7
       ioredis:
         specifier: 6.2.0
         version: 6.2.0
@@ -1633,8 +1633,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@5.0.6:
-    resolution: {integrity: sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ==}
+  hono@5.0.7:
+    resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
     engines: {node: '>=22.12.0'}
 
   hosted-git-info@10.1.1:
@@ -2551,25 +2551,25 @@ snapshots:
 
   '@gar/promise-retry@1.0.3': {}
 
-  '@hono/node-server@2.2.0(hono@5.0.6)':
+  '@hono/node-server@2.2.0(hono@5.0.7)':
     dependencies:
-      hono: 5.0.6
+      hono: 5.0.7
 
-  '@hono/swagger-ui@0.6.6(hono@5.0.6)':
+  '@hono/swagger-ui@0.6.6(hono@5.0.7)':
     dependencies:
-      hono: 5.0.6
+      hono: 5.0.7
 
-  '@hono/zod-openapi@1.7.3(hono@5.0.6)(zod@4.6.7)':
+  '@hono/zod-openapi@1.7.3(hono@5.0.7)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.3.0(zod@4.6.7)
-      '@hono/zod-validator': 0.9.3(hono@5.0.6)(zod@4.6.7)
-      hono: 5.0.6
+      '@hono/zod-validator': 0.9.3(hono@5.0.7)(zod@4.6.7)
+      hono: 5.0.7
       openapi3-ts: 4.6.3
       zod: 4.6.7
 
-  '@hono/zod-validator@0.9.3(hono@5.0.6)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.3(hono@5.0.7)(zod@4.6.7)':
     dependencies:
-      hono: 5.0.6
+      hono: 5.0.7
       zod: 4.6.7
 
   '@img/colour@1.1.0': {}
@@ -3118,10 +3118,10 @@ snapshots:
 
   '@scalar/helpers@0.21.5': {}
 
-  '@scalar/hono-api-reference@0.12.34(hono@5.0.6)':
+  '@scalar/hono-api-reference@0.12.34(hono@5.0.7)':
     dependencies:
       '@scalar/client-side-rendering': 0.4.33
-      hono: 5.0.6
+      hono: 5.0.7
 
   '@scalar/schemas@0.25.0':
     dependencies:
@@ -3787,7 +3787,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@5.0.6: {}
+  hono@5.0.7: {}
 
   hosted-git-info@10.1.1:
     dependencies:
