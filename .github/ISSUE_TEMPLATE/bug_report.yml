@@ -1,5 +1,5 @@
-name: "Bug report"
-description: "Create a report on bugs you find"
+name: "バグ報告"
+description: "Pulsate の不具合を報告します"
 labels:
   - "T: bug (unconfirmed)"
 
@@ -7,47 +7,46 @@ body:
   - type: checkboxes
     id: confirmation
     attributes:
-      label: Before reporting
-      description: Before reporting, you have to check follows
+      label: 報告前の確認
+      description: 報告する前に以下の項目を確認してください
       options:
-        - label: Checked [same issue](https://github.com/pulsate-dev/pulsate/issues?q=) already has not already been reported
+        - label: "[同じ Issue](https://github.com/pulsate-dev/pulsate/issues?q=) が既に報告されていないことを確認しました"
           required: true
-        - label: Checked this issue is not a security issue. If it is a security issue, follow [this](https://github.com/pulsate-dev/pulsate/tree/main/SECURITY.md).
+        - label: "この Issue がセキュリティ上の問題ではないことを確認しました．セキュリティ上の問題の場合は，[こちら](https://github.com/pulsate-dev/pulsate/tree/main/SECURITY.md) の手順に従ってください．"
           required: true
   - type: input
     id: version
     attributes:
-      label: Pulsate Version
+      label: Pulsate のバージョン
     validations:
       required: true
   - type: textarea
     id: description
     attributes:
-      label: What happening
-      description: Please provide details of the bug (or what you believe to be an out-of-specification event) that is occurring.
+      label: 発生している事象
+      description: 発生しているバグ(または仕様外と思われる事象)の詳細を記載してください．
     validations:
       required: true
   - type: textarea
     attributes:
-      label: How to reproduce
-      description: Operations performed and events that occurred when the problem occurred.
+      label: 再現手順
+      description: 問題が発生したときに行った操作と発生したイベントを記載してください．
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Expected behavior
+      label: 期待される動作
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Logs
-      description: Please provide logs if available
+      label: ログ
     validations:
       required: false
   - type: textarea
     attributes:
-      label: System Info
-      description: Information on Docker and various language execution environment versions and operating systems
+      label: システム情報
+      description: Docker および各種実行環境のバージョン / OS などの情報
   - type: textarea
     attributes:
-      label: Any additional comments?
+      label: その他のコメント
