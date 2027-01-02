@@ -12,6 +12,7 @@ import {
   NoteBookmarkNotFoundError,
   NoteContentLengthError,
   NoteEmojiNotFoundError,
+  NoteInsufficientPermissionError,
   NoteInvalidReactionError,
   NoteNotFoundError,
   NoteNotReactedYetError,
@@ -28,7 +29,10 @@ const noteErrorCodes: ErrorCodes = {
     EMOJI_NOT_FOUND: [NoteEmojiNotFoundError, NoteInvalidReactionError],
     ALREADY_BOOKMARKED: NoteBookmarkAlreadyCreatedError,
   },
-  403: { YOU_ARE_SILENCED: NoteAccountSilencedError },
+  403: {
+    YOU_ARE_SILENCED: NoteAccountSilencedError,
+    NO_PERMISSION: NoteInsufficientPermissionError,
+  },
   404: {
     NOTE_NOT_FOUND: NoteNotFoundError,
     NOTE_BOOKMARK_NOT_FOUND: NoteBookmarkNotFoundError,

@@ -4,19 +4,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { MockClock, SnowflakeIDGenerator } from '../../internal/id/mod.ts';
 import { Argon2idPasswordEncoder } from '../../internal/password/mod.ts';
 import { InMemoryAccountRepository } from '../adaptor/repository/dummy/account.ts';
+import { InMemoryFrozenAccountRepository } from '../adaptor/repository/dummy/frozenAccount.ts';
 import type { Account } from '../model/account.ts';
-import { AccountLoginRejectedError } from '../model/errors.ts';
+import {
+  AccountAuthenticationFailedError,
+  AccountLoginRejectedError,
+} from '../model/errors.ts';
+import type { FrozenAccount } from '../model/frozenAccount.ts';
 import type { SessionRepository } from '../model/repository.ts';
-import { generateDummyAccount } from '../testData/testData.ts';
+import {
+  generateDummyAccount,
+  generateDummyFrozenAccount,
+} from '../testData/testData.ts';
 import { AuthenticateService } from './authenticate.ts';
 import { AuthenticationTokenService } from './authenticationTokenService.ts';
 import { SessionService } from './session.ts';
 
 const PASSPHRASE = 'じゃすた・いぐざんぽぅ';
 
-const setUp = async (account: Account) => {
-  const accountRepository = new InMemoryAccountRepository();
-  await accountRepository.create(account);
+const setUp = async (accounts: Account[], frozen: FrozenAccount[] = []) => {
+  const accountRepository = new InMemoryAccountRepository(accounts);
 
   const authenticationTokenService = await AuthenticationTokenService.new(
     new MockClock(new Date()),
@@ -33,6 +40,7 @@ const setUp = async (account: Account) => {
 
   const service = new AuthenticateService({
     accountRepository: accountRepository,
+    frozenAccountRepository: new InMemoryFrozenAccountRepository(frozen),
     authenticationTokenService: authenticationTokenService,
     passwordEncoder: new Argon2idPasswordEncoder(),
     sessionService: new SessionService(
@@ -49,7 +57,7 @@ const setUp = async (account: Account) => {
 describe('AuthenticateService', () => {
   it('Generate valid token', async () => {
     const { service, authenticationTokenService, sessionRepository } =
-      await setUp(generateDummyAccount({ mail: 'test@example.com' }));
+      await setUp([generateDummyAccount({ mail: 'test@example.com' })]);
 
     const result = Result.unwrap(
       await service.handle('test@example.com', PASSPHRASE),
@@ -72,13 +80,35 @@ describe('AuthenticateService', () => {
   });
 
   it('rejects a frozen account without creating a session', async () => {
-    const { service, sessionRepository } = await setUp(
+    const { service, sessionRepository } = await setUp([
       generateDummyAccount({ mail: 'test@example.com', frozen: 'frozen' }),
-    );
+    ]);
 
     const result = await service.handle('test@example.com', PASSPHRASE);
 
     expect(Result.unwrapErr(result)).toBeInstanceOf(AccountLoginRejectedError);
     expect(sessionRepository.create).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['the owner', PASSPHRASE, AccountLoginRejectedError],
+    ['others', 'wrong passphrase', AccountAuthenticationFailedError],
+  ])(
+    'tells only the owner that a separated account is frozen: %s',
+    async (_, passphrase, expected) => {
+      const { service, sessionRepository } = await setUp(
+        [],
+        [
+          generateDummyFrozenAccount(
+            generateDummyAccount({ mail: 'test@example.com' }),
+          ),
+        ],
+      );
+
+      const result = await service.handle('test@example.com', passphrase);
+
+      expect(Result.unwrapErr(result)).toBeInstanceOf(expected);
+      expect(sessionRepository.create).not.toHaveBeenCalled();
+    },
+  );
 });

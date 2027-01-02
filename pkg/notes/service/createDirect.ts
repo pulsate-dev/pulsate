@@ -23,24 +23,25 @@ import {
   directNoteAttachmentRepoSymbol,
   directNoteRepoSymbol,
 } from '../model/repository.ts';
+import { authorizeNoteCreation } from './authorizeNoteCreation.ts';
+import {
+  type VerifyAttachmentOwnershipService,
+  verifyAttachmentOwnershipSymbol,
+} from './verifyAttachmentOwnership.ts';
+
+export interface CreateDirectNoteServiceDeps {
+  directNoteRepository: DirectNoteRepository;
+  directNoteAttachmentRepository: DirectNoteAttachmentRepository;
+  idGenerator: SnowflakeIDGenerator;
+  clock: Clock;
+  accountModule: AccountModuleFacade;
+  verifyAttachmentOwnershipService: VerifyAttachmentOwnershipService;
+  eventPublisher: EventPublisher;
+}
 
 export class CreateDirectNoteService {
-  readonly #deps: {
-    directNoteRepository: DirectNoteRepository;
-    directNoteAttachmentRepository: DirectNoteAttachmentRepository;
-    idGenerator: SnowflakeIDGenerator;
-    clock: Clock;
-    accountModule: AccountModuleFacade;
-    eventPublisher: EventPublisher;
-  };
-  constructor(deps: {
-    directNoteRepository: DirectNoteRepository;
-    directNoteAttachmentRepository: DirectNoteAttachmentRepository;
-    idGenerator: SnowflakeIDGenerator;
-    clock: Clock;
-    accountModule: AccountModuleFacade;
-    eventPublisher: EventPublisher;
-  }) {
+  readonly #deps: CreateDirectNoteServiceDeps;
+  constructor(deps: CreateDirectNoteServiceDeps) {
     this.#deps = deps;
   }
 
@@ -63,6 +64,7 @@ export class CreateDirectNoteService {
                 new AccountNotFoundError('Author not found', { cause: null }),
             ),
           )
+          .then(Result.andThen(authorizeNoteCreation))
           .then(Result.map(() => [])),
       )
       .runWith(() =>
@@ -76,6 +78,11 @@ export class CreateDirectNoteService {
                 }),
             ),
           )
+          .then(Result.map(() => [])),
+      )
+      .runWith(() =>
+        this.#deps.verifyAttachmentOwnershipService
+          .handle(authorID, attachmentFileID)
           .then(Result.map(() => [])),
       )
       .addM(
@@ -128,6 +135,7 @@ export const createDirectNoteService = Ether.newEther(
     idGenerator: snowflakeIDGeneratorSymbol,
     clock: clockSymbol,
     accountModule: accountModuleFacadeSymbol,
+    verifyAttachmentOwnershipService: verifyAttachmentOwnershipSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );

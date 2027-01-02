@@ -37,12 +37,6 @@ export type AccountAdminFrozenEvent = DomainEvent<
   Record<string, never>,
   AccountID
 >;
-export type AccountAdminUnfrozenEvent = DomainEvent<
-  AccountID,
-  'account.admin.unfrozen',
-  Record<string, never>,
-  AccountID
->;
 export type AccountAdminSilencedEvent = DomainEvent<
   AccountID,
   'account.admin.silenced',
@@ -63,7 +57,6 @@ export type AccountEvent =
   | AccountNicknameUpdatedEvent
   | AccountEmailUpdatedEvent
   | AccountAdminFrozenEvent
-  | AccountAdminUnfrozenEvent
   | AccountAdminSilencedEvent
   | AccountAdminUnsilencedEvent;
 
@@ -155,21 +148,6 @@ export const accountEventFactory = {
     return Result.map((id: EventID): AccountAdminFrozenEvent => ({
       id,
       eventName: 'account.admin.frozen' as const,
-      target: args.target,
-      actor: args.actor,
-      occurredAt: args.occurredAt ?? new Date(),
-      payload: {},
-    }))(eventIDGenerator.generate<'Event'>());
-  },
-
-  adminUnfrozen(args: {
-    target: AccountID;
-    actor: AccountID;
-    occurredAt?: Date;
-  }): Result.Result<Error, AccountAdminUnfrozenEvent> {
-    return Result.map((id: EventID): AccountAdminUnfrozenEvent => ({
-      id,
-      eventName: 'account.admin.unfrozen' as const,
       target: args.target,
       actor: args.actor,
       occurredAt: args.occurredAt ?? new Date(),

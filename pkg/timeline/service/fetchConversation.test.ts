@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { AccountID } from '../../accounts/model/account.ts';
 import { generateDummyAccount } from '../../accounts/testData/testData.ts';
 import { DUMMY_BASE_DATE, generateDummyID } from '../../internal/id/dummy.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import { addDuration } from '../../internal/time/mod.ts';
 import { DirectNote } from '../../notes/model/directNote.ts';
 import { InMemoryConversationRepository } from '../adaptor/repository/dummy.ts';
+import { TimelineInsufficientPermissionError } from '../model/errors.ts';
 import { FetchConversationService } from './fetchConversation.ts';
 
 const directNoteFactory = (
@@ -69,12 +71,20 @@ const noteCToB = directNoteFactory(
 );
 const dummyDirectNotes = [noteAToB1, noteAToB2, noteBToA1, noteBToA2, noteCToB];
 
+const principal = (accountId: AccountID): Principal<AccountID> => ({
+  kind: 'account',
+  accountId,
+});
+
 const conversationRepo = new InMemoryConversationRepository(dummyDirectNotes);
 const service = new FetchConversationService(conversationRepo);
 
 describe('FetchConversationService', () => {
   it('should fetch conversations', async () => {
-    const result = await service.fetchConversation(accountA);
+    const result = await service.fetchConversation(
+      principal(accountA),
+      accountA,
+    );
 
     expect(Result.isOk(result)).toBe(true);
     expect(Result.unwrap(result)).toStrictEqual([
@@ -88,7 +98,10 @@ describe('FetchConversationService', () => {
   });
 
   it('should return sorted by lastSentAt', async () => {
-    const result = await service.fetchConversation(accountB);
+    const result = await service.fetchConversation(
+      principal(accountB),
+      accountB,
+    );
 
     expect(Result.isOk(result)).toBe(true);
     const recipients = Result.unwrap(result);
@@ -109,7 +122,10 @@ describe('FetchConversationService', () => {
   });
 
   it('should return empty array when no conversations exist', async () => {
-    const result = await service.fetchConversation(accountWithoutNotes);
+    const result = await service.fetchConversation(
+      principal(accountWithoutNotes),
+      accountWithoutNotes,
+    );
 
     expect(Result.isOk(result)).toBe(true);
     expect(Result.unwrap(result)).toStrictEqual([]);
@@ -117,7 +133,11 @@ describe('FetchConversationService', () => {
 
   describe('fetchConversationNotes', () => {
     it('should pass default limit of 20 when no limit provided', async () => {
-      const result = await service.fetchConversationNotes(accountA, accountB);
+      const result = await service.fetchConversationNotes(
+        principal(accountA),
+        accountA,
+        accountB,
+      );
 
       expect(Result.isOk(result)).toBe(true);
       // dataset has 4 notes between A and B; all returned since limit=20
@@ -125,11 +145,16 @@ describe('FetchConversationService', () => {
     });
 
     it('should pass custom limit to repository', async () => {
-      const result = await service.fetchConversationNotes(accountA, accountB, {
-        limit: Option.some(2),
-        beforeID: Option.none(),
-        afterID: Option.none(),
-      });
+      const result = await service.fetchConversationNotes(
+        principal(accountA),
+        accountA,
+        accountB,
+        {
+          limit: Option.some(2),
+          beforeID: Option.none(),
+          afterID: Option.none(),
+        },
+      );
 
       expect(Result.isOk(result)).toBe(true);
       expect(Result.unwrap(result)).toHaveLength(2);
@@ -141,11 +166,16 @@ describe('FetchConversationService', () => {
     });
 
     it('should apply beforeID cursor correctly', async () => {
-      const result = await service.fetchConversationNotes(accountA, accountB, {
-        limit: Option.none(),
-        beforeID: Option.some(noteBToA1.getID()),
-        afterID: Option.none(),
-      });
+      const result = await service.fetchConversationNotes(
+        principal(accountA),
+        accountA,
+        accountB,
+        {
+          limit: Option.none(),
+          beforeID: Option.some(noteBToA1.getID()),
+          afterID: Option.none(),
+        },
+      );
 
       expect(Result.isOk(result)).toBe(true);
       // notes older than the 3rd note: the 2nd and 1st notes
@@ -156,11 +186,16 @@ describe('FetchConversationService', () => {
     });
 
     it('should apply afterID cursor correctly', async () => {
-      const result = await service.fetchConversationNotes(accountA, accountB, {
-        limit: Option.none(),
-        beforeID: Option.none(),
-        afterID: Option.some(noteBToA1.getID()),
-      });
+      const result = await service.fetchConversationNotes(
+        principal(accountA),
+        accountA,
+        accountB,
+        {
+          limit: Option.none(),
+          beforeID: Option.none(),
+          afterID: Option.some(noteBToA1.getID()),
+        },
+      );
 
       expect(Result.isOk(result)).toBe(true);
       // notes newer than the 3rd note: the 4th note
@@ -170,16 +205,40 @@ describe('FetchConversationService', () => {
     });
 
     it('should return error when both beforeID and afterID are specified', async () => {
-      const result = await service.fetchConversationNotes(accountA, accountB, {
-        limit: Option.none(),
-        beforeID: Option.some(noteBToA2.getID()),
-        afterID: Option.some(noteAToB1.getID()),
-      });
+      const result = await service.fetchConversationNotes(
+        principal(accountA),
+        accountA,
+        accountB,
+        {
+          limit: Option.none(),
+          beforeID: Option.some(noteBToA2.getID()),
+          afterID: Option.some(noteAToB1.getID()),
+        },
+      );
 
       expect(Result.isErr(result)).toBe(true);
       expect(Result.unwrapErr(result).message).toBe(
         'beforeID and afterID cannot be specified at the same time',
       );
     });
+  });
+
+  it('should reject reading conversations of another account', async () => {
+    const listRes = await service.fetchConversation(
+      principal(accountC),
+      accountA,
+    );
+    const notesRes = await service.fetchConversationNotes(
+      principal(accountC),
+      accountA,
+      accountB,
+    );
+
+    expect(Result.unwrapErr(listRes)).toBeInstanceOf(
+      TimelineInsufficientPermissionError,
+    );
+    expect(Result.unwrapErr(notesRes)).toBeInstanceOf(
+      TimelineInsufficientPermissionError,
+    );
   });
 });

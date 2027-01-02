@@ -12,11 +12,14 @@ import { Account, type AccountID, type AccountName } from '../model/account.ts';
 import {
   AccountAuthenticationFailedError,
   AccountInternalError,
+  AccountMailAddressAlreadyInUseError,
   AccountNotFoundError,
 } from '../model/errors.ts';
 import {
   type AccountRepository,
   accountRepoSymbol,
+  type FrozenAccountRepository,
+  frozenAccountRepoSymbol,
 } from '../model/repository.ts';
 import { AccountAction, AccountPolicy } from '../policy/accountPolicy.ts';
 import { actorStateOf } from '../policy/actorState.ts';
@@ -25,16 +28,19 @@ import { type SessionService, sessionServiceSymbol } from './session.ts';
 
 export class EditService {
   #accountRepository: AccountRepository;
+  #frozenAccountRepository: FrozenAccountRepository;
   #passwordEncoder: PasswordEncoder;
   #eventPublisher: EventPublisher;
   #sessionService: SessionService;
   constructor(
     accountRepository: AccountRepository,
+    frozenAccountRepository: FrozenAccountRepository,
     passwordEncoder: PasswordEncoder,
     eventPublisher: EventPublisher,
     sessionService: SessionService,
   ) {
     this.#accountRepository = accountRepository;
+    this.#frozenAccountRepository = frozenAccountRepository;
     this.#passwordEncoder = passwordEncoder;
     this.#eventPublisher = eventPublisher;
     this.#sessionService = sessionService;
@@ -77,43 +83,38 @@ export class EditService {
   ): Promise<Result.Result<Error, Account>> {
     const monad = Promise.resultMonad<Error>();
 
-    return (
-      Cat.doT(monad)
-        .addM('account', this.findAccount(target, 'account not found'))
-        .addM('actor', findActor(this.#accountRepository, principal))
-        .runWith(({ account, actor }) =>
-          monad.map(() => [])(
-            Promise.resolve(this.#authorize(principal, actor, account)),
-          ),
-        )
-        // The session alone is not enough, so that a stolen token cannot take over the account.
-        .addMWith('isMatch', ({ account }) =>
-          this.#passwordEncoder
-            .isMatchPassword(
-              currentPassphrase,
-              account.getPassphraseHash() ?? '',
-            )
-            .then(Result.ok),
-        )
-        .when(
-          ({ isMatch }) => !isMatch,
-          () =>
-            Promise.resolve(
-              Result.err(
-                new AccountAuthenticationFailedError(
-                  'Current passphrase is incorrect',
-                  { cause: null },
-                ),
+    return Cat.doT(monad)
+      .addM('account', this.findAccount(target, 'account not found'))
+      .addM('actor', findActor(this.#accountRepository, principal))
+      .runWith(({ account, actor }) =>
+        monad.map(() => [])(
+          Promise.resolve(this.#authorize(principal, actor, account)),
+        ),
+      )
+      // The session alone is not enough, so that a stolen token cannot take over the account.
+      .addMWith('isMatch', ({ account }) =>
+        this.#passwordEncoder
+          .isMatchPassword(currentPassphrase, account.getPassphraseHash() ?? '')
+          .then(Result.ok),
+      )
+      .when(
+        ({ isMatch }) => !isMatch,
+        () =>
+          Promise.resolve(
+            Result.err(
+              new AccountAuthenticationFailedError(
+                'Current passphrase is incorrect',
+                { cause: null },
               ),
             ),
-        )
-        .runWith(() =>
-          monad.map(() => [])(
-            Promise.resolve(Account.validatePassphrase(newPassphrase)),
           ),
-        )
-        .finish(({ account }) => account)
-    );
+      )
+      .runWith(() =>
+        monad.map(() => [])(
+          Promise.resolve(Account.validatePassphrase(newPassphrase)),
+        ),
+      )
+      .finish(({ account }) => account);
   }
 
   async editPassphrase(
@@ -124,57 +125,49 @@ export class EditService {
   ): Promise<Result.Result<Error, boolean>> {
     const monad = Promise.resultMonad<Error>();
 
-    return (
-      Cat.doT(monad)
-        .addM(
-          'account',
-          this.checkPassphraseChange(
-            principal,
-            target,
-            newPassphrase,
-            currentPassphrase,
-          ),
-        )
-        .addMWith('encoded', () =>
-          this.#passwordEncoder
-            .encodePassword(newPassphrase)
-            .then(Result.ok)
-            .catch((e) =>
-              Result.err(
-                new AccountInternalError('failed to encode passphrase', {
-                  cause: e,
-                }),
-              ),
-            ),
-        )
-        .runWith(({ account, encoded }) =>
-          monad.map(() => [])(
-            Promise.resolve(account.setPassphraseHash(encoded)),
-          ),
-        )
-        .runWith(({ account }) =>
-          monad.map(() => [])(
-            this.#sessionService.forceRevokeAccountAllSessions(
-              principal,
-              account.getID(),
+    return Cat.doT(monad)
+      .addM(
+        'account',
+        this.checkPassphraseChange(
+          principal,
+          target,
+          newPassphrase,
+          currentPassphrase,
+        ),
+      )
+      .addMWith('encoded', () =>
+        this.#passwordEncoder
+          .encodePassword(newPassphrase)
+          .then(Result.ok)
+          .catch((e) =>
+            Result.err(
+              new AccountInternalError('failed to encode passphrase', {
+                cause: e,
+              }),
             ),
           ),
-        )
-        .runWith(({ account }) =>
-          monad.map(() => [])(this.#accountRepository.edit(account)),
-        )
-        // Revoked again, since a login may have used the old passphrase before it was overwritten.
-        .runWith(({ account }) =>
-          monad.map(() => [])(
-            this.#sessionService.forceRevokeAccountAllSessions(
-              principal,
-              account.getID(),
-            ),
-          ),
-        )
-        .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
-        .finish(() => true)
-    );
+      )
+      .runWith(({ account, encoded }) =>
+        monad.map(() => [])(
+          Promise.resolve(account.setPassphraseHash(encoded)),
+        ),
+      )
+      .runWith(({ account }) =>
+        monad.map(() => [])(
+          this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
+        ),
+      )
+      .runWith(({ account }) =>
+        monad.map(() => [])(this.#accountRepository.edit(account)),
+      )
+      // Revoked again, since a login may have used the old passphrase before it was overwritten.
+      .runWith(({ account }) =>
+        monad.map(() => [])(
+          this.#sessionService.forceRevokeAccountAllSessions(account.getID()),
+        ),
+      )
+      .runWith(({ account }) => monad.map(() => [])(this.publish(account)))
+      .finish(() => true);
   }
 
   async editEmail(
@@ -192,6 +185,9 @@ export class EditService {
         monad.map(() => [])(
           Promise.resolve(this.#authorize(principal, actor, account)),
         ),
+      )
+      .runWith(() =>
+        monad.map(() => [])(this.#checkNotUsedByFrozenAccount(newEmail)),
       )
       .runWith(({ account }) =>
         monad.map(() => [])(
@@ -232,6 +228,20 @@ export class EditService {
       .finish(() => true);
   }
 
+  // The unique constraint behind AccountRepository.edit does not cover frozen accounts, which are in another table.
+  async #checkNotUsedByFrozenAccount(
+    mail: string,
+  ): Promise<Result.Result<Error, void>> {
+    return Option.isSome(await this.#frozenAccountRepository.findByMail(mail))
+      ? Result.err(
+          new AccountMailAddressAlreadyInUseError(
+            'mail address is already in use',
+            { cause: null },
+          ),
+        )
+      : Result.ok(undefined);
+  }
+
   private publish(account: Account): Promise<Result.Result<Error, void>> {
     return this.#eventPublisher.publishMany(account.pullEvents());
   }
@@ -266,15 +276,23 @@ export class EditService {
 export const editSymbol = Ether.newEtherSymbol<EditService>();
 export const edit = Ether.newEther(
   editSymbol,
-  ({ accountRepository, passwordEncoder, eventPublisher, sessionService }) =>
+  ({
+    accountRepository,
+    frozenAccountRepository,
+    passwordEncoder,
+    eventPublisher,
+    sessionService,
+  }) =>
     new EditService(
       accountRepository,
+      frozenAccountRepository,
       passwordEncoder,
       eventPublisher,
       sessionService,
     ),
   {
     accountRepository: accountRepoSymbol,
+    frozenAccountRepository: frozenAccountRepoSymbol,
     passwordEncoder: passwordEncoderSymbol,
     eventPublisher: eventPublisherSymbol,
     sessionService: sessionServiceSymbol,

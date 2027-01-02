@@ -11,6 +11,7 @@ import {
   AccountFollow,
   type AccountFollowConstructorArgs,
 } from '../model/follow.ts';
+import { FrozenAccount } from '../model/frozenAccount.ts';
 
 /**
  * @description generate dummy account (factory function)
@@ -55,6 +56,19 @@ export const generateDummyAccounts = (
       ...overrides(index),
     }),
   );
+
+/**
+ * @description generate the frozen counterpart of an account
+ */
+export const generateDummyFrozenAccount = (account: Account): FrozenAccount =>
+  FrozenAccount.reconstruct({
+    id: account.getID(),
+    name: account.getName(),
+    mail: account.getMail(),
+    passphraseHash: account.getPassphraseHash(),
+    role: account.getRole(),
+    frozenAt: DUMMY_BASE_DATE,
+  });
 
 /**
  * @description generate dummy follow relationship (factory function)

@@ -2,7 +2,10 @@ import { Option, Result } from '@mikuroxina/mini-fn';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account } from '../../accounts/model/account.ts';
 import { AccountNotFoundError } from '../../accounts/model/errors.ts';
-import { generateDummyAccount } from '../../accounts/testData/testData.ts';
+import {
+  generateDummyAccount,
+  principalOf,
+} from '../../accounts/testData/testData.ts';
 import type { PartialAccount } from '../../intermodule/account.ts';
 import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import { DUMMY_BASE_DATE, generateDummyID } from '../../internal/id/dummy.ts';
@@ -75,11 +78,14 @@ describe('AccountTimelineService', () => {
         return Result.ok([partialAccount1]);
       },
     );
-    const res = await accountTimelineService.handle(author.getID(), {
-      id: dummyAccount1.getID(),
-      hasAttachment: false,
-      noNsfw: false,
-    });
+    const res = await accountTimelineService.handle(
+      principalOf(dummyAccount1),
+      author.getID(),
+      {
+        hasAttachment: false,
+        noNsfw: false,
+      },
+    );
     const unwrapped = Result.unwrap(res);
 
     expect(unwrapped.length).toBe(3);
@@ -95,11 +101,14 @@ describe('AccountTimelineService', () => {
         return Result.ok([partialAccount1]);
       },
     );
-    const res = await accountTimelineService.handle(author.getID(), {
-      id: generateDummyID<Account>(),
-      hasAttachment: false,
-      noNsfw: false,
-    });
+    const res = await accountTimelineService.handle(
+      principalOf(generateDummyAccount()),
+      author.getID(),
+      {
+        hasAttachment: false,
+        noNsfw: false,
+      },
+    );
     const unwrapped = Result.unwrap(res);
 
     expect(unwrapped.length).toBe(2);
@@ -120,9 +129,9 @@ describe('AccountTimelineService', () => {
         ),
     );
     const res = await accountTimelineService.handle(
+      principalOf(dummyAccount1),
       generateDummyID<Account>(),
       {
-        id: dummyAccount1.getID(),
         hasAttachment: false,
         noNsfw: false,
       },

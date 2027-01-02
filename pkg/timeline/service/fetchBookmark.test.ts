@@ -9,6 +9,7 @@ import {
   InMemoryBookmarkTimelineRepository,
   InMemoryTimelineRepository,
 } from '../adaptor/repository/dummy.ts';
+import { TimelineInsufficientPermissionError } from '../model/errors.ts';
 import { FetchBookmarkService } from './fetchBookmark.ts';
 
 const accountA = generateDummyAccount().getID();
@@ -31,10 +32,14 @@ describe('FetchBookmarkService', () => {
   const service = new FetchBookmarkService(repo, timelineRepo);
 
   it('should fetch bookmarks by accountID', async () => {
-    const res = await service.fetchBookmarkByAccountID(accountA, {
-      hasAttachment: false,
-      noNsfw: false,
-    });
+    const res = await service.fetchBookmarkByAccountID(
+      { kind: 'account', accountId: accountA },
+      accountA,
+      {
+        hasAttachment: false,
+        noNsfw: false,
+      },
+    );
 
     expect(Result.isOk(res)).toBe(true);
     expect(Result.unwrap(res)).toStrictEqual([
@@ -45,11 +50,15 @@ describe('FetchBookmarkService', () => {
   });
 
   it('should return when set beforeID', async () => {
-    const res = await service.fetchBookmarkByAccountID(accountB, {
-      hasAttachment: false,
-      noNsfw: false,
-      beforeId: bookmarks[4]?.getNoteID(),
-    });
+    const res = await service.fetchBookmarkByAccountID(
+      { kind: 'account', accountId: accountB },
+      accountB,
+      {
+        hasAttachment: false,
+        noNsfw: false,
+        beforeId: bookmarks[4]?.getNoteID(),
+      },
+    );
 
     expect(Result.isOk(res)).toBe(true);
     expect(Result.unwrap(res)).toStrictEqual([
@@ -57,5 +66,17 @@ describe('FetchBookmarkService', () => {
       bookmarks[2]?.getNoteID(),
     ]);
     expect(res).toHaveLength(2);
+  });
+
+  it('should reject reading bookmarks of another account', async () => {
+    const res = await service.fetchBookmarkByAccountID(
+      { kind: 'account', accountId: accountB },
+      accountA,
+      { hasAttachment: false, noNsfw: false },
+    );
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(
+      TimelineInsufficientPermissionError,
+    );
   });
 });

@@ -1,34 +1,44 @@
 import { Cat, Ether, Promise, Result } from '@mikuroxina/mini-fn';
 import type { AccountID } from '../../accounts/model/account.ts';
 import {
+  type AccountModuleFacade,
+  accountModuleFacadeSymbol,
+} from '../../intermodule/account.ts';
+import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
-import {
-  ListNotFoundError,
-  TimelineInsufficientPermissionError,
-} from '../model/errors.ts';
-import type { List, ListID } from '../model/list.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
+import { ListNotFoundError } from '../model/errors.ts';
+import type { ListID } from '../model/list.ts';
 import { type ListRepository, listRepoSymbol } from '../model/repository.ts';
+import { ListAction, ListPolicy } from '../policy/listPolicy.ts';
+import { fetchListContext } from './fetchListContext.ts';
 
 export class RemoveListMemberService {
   readonly #listRepository: ListRepository;
+  readonly #accountModule: AccountModuleFacade;
   readonly #eventPublisher: EventPublisher;
-  constructor(listRepository: ListRepository, eventPublisher: EventPublisher) {
+  constructor(
+    listRepository: ListRepository,
+    accountModule: AccountModuleFacade,
+    eventPublisher: EventPublisher,
+  ) {
     this.#listRepository = listRepository;
+    this.#accountModule = accountModule;
     this.#eventPublisher = eventPublisher;
   }
 
   /**
    * @description Remove member from list.
+   * @param principal
    * @param listID
    * @param accountID
-   * @param actorID
    */
   async handle(
+    principal: Principal<AccountID>,
     listID: ListID,
     accountID: AccountID,
-    actorID: AccountID,
   ): Promise<Result.Result<Error, void>> {
     const monad = Promise.resultMonad<Error>();
 
@@ -43,17 +53,20 @@ export class RemoveListMemberService {
             ),
           ),
       )
-      .when(
-        ({ list }) => !this.isAllowed(actorID, list),
-        () =>
+      .addMWith('context', () =>
+        fetchListContext(this.#accountModule, principal),
+      )
+      .runWith(({ list, context }) =>
+        monad.map(() => [])(
           Promise.resolve(
-            Result.err(
-              new TimelineInsufficientPermissionError(
-                "Account don't have permission to remove member",
-                { cause: null },
-              ),
+            ListPolicy.authorize(
+              principal,
+              ListAction.removeMember,
+              list,
+              context,
             ),
           ),
+        ),
       )
       .runWith(() =>
         monad.map(() => [])(
@@ -62,7 +75,7 @@ export class RemoveListMemberService {
       )
       .runWith(({ list }) =>
         monad.map(() => [])(
-          Promise.resolve(list.removeMember(accountID, actorID)),
+          Promise.resolve(list.removeMember(accountID, list.getOwnerId())),
         ),
       )
       .runWith(({ list }) =>
@@ -72,19 +85,16 @@ export class RemoveListMemberService {
       )
       .finish(() => undefined);
   }
-
-  private isAllowed(actor: AccountID, list: List): boolean {
-    return list.getOwnerId() === actor;
-  }
 }
 export const removeListMemberSymbol =
   Ether.newEtherSymbol<RemoveListMemberService>();
 export const removeListMember = Ether.newEther(
   removeListMemberSymbol,
-  ({ listRepository, eventPublisher }) =>
-    new RemoveListMemberService(listRepository, eventPublisher),
+  ({ listRepository, accountModule, eventPublisher }) =>
+    new RemoveListMemberService(listRepository, accountModule, eventPublisher),
   {
     listRepository: listRepoSymbol,
+    accountModule: accountModuleFacadeSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );

@@ -414,19 +414,19 @@ export class ValkeySessionRepository implements SessionRepository {
         return read;
       }
       const [value, ttl] = Result.unwrap(read);
-      const parsed = parseRevokedThrough(value, ttl);
-      if (Result.isErr(parsed)) {
-        return parsed;
+      const current = parseRevokedThrough(value, ttl);
+      if (Result.isErr(current)) {
+        return current;
       }
-      // The boundary only moves forward, so that revoked sessions never revive.
-      const current = Result.unwrap(parsed);
-      if (
-        Option.isSome(current) &&
-        BigInt(Option.unwrap(current)) >= BigInt(revokedThrough)
-      ) {
+      // Moving the boundary back would revive sessions revoked by a newer one.
+      const isAlreadyRevoked = Option.mapOr(false)(
+        (boundary: SessionID) => BigInt(boundary) >= BigInt(revokedThrough),
+      )(Result.unwrap(current));
+      if (isAlreadyRevoked) {
         return Result.ok(Option.some(undefined));
       }
 
+      // Written even if the account has never logged in, so that a login in progress cannot open a session with an older ID.
       const executed = await this.#exec(
         client
           .multi()

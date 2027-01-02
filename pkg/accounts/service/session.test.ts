@@ -102,6 +102,23 @@ describe('SessionService', () => {
     expect(BigInt(revokedThrough)).toBeGreaterThan(BigInt(session.getID()));
   });
 
+  it('revokes the sessions created so far without a current session', async () => {
+    const session = Result.unwrap(
+      await service.create(await reserve(), accountID, expiration()),
+    );
+
+    await service.forceRevokeAccountAllSessions(accountID);
+
+    const [call] = vi.mocked(repository.forceRevokeAccountAllSessions).mock
+      .calls;
+    if (!call) {
+      throw new Error('the repository was not called');
+    }
+    const [revokedAccountID, revokedThrough] = call;
+    expect(revokedAccountID).toBe(accountID);
+    expect(BigInt(revokedThrough)).toBeGreaterThan(BigInt(session.getID()));
+  });
+
   it('captures expiration before asynchronous operations', async () => {
     const expiresAt = expiration();
     const expected = new Date(expiresAt);
@@ -169,10 +186,6 @@ describe('SessionService', () => {
         accountID,
         sessionID,
       );
-      const forced = await service.forceRevokeAccountAllSessions(
-        principal,
-        accountID,
-      );
 
       expect(Result.unwrapErr(single)).toBeInstanceOf(
         AccountInsufficientPermissionError,
@@ -180,12 +193,8 @@ describe('SessionService', () => {
       expect(Result.unwrapErr(all)).toBeInstanceOf(
         AccountInsufficientPermissionError,
       );
-      expect(Result.unwrapErr(forced)).toBeInstanceOf(
-        AccountInsufficientPermissionError,
-      );
       expect(repository.revokeSingleSession).not.toHaveBeenCalled();
       expect(repository.revokeAccountAllSessions).not.toHaveBeenCalled();
-      expect(repository.forceRevokeAccountAllSessions).not.toHaveBeenCalled();
     },
   );
 });

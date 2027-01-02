@@ -1,24 +1,56 @@
 import { Ether, Result } from '@mikuroxina/mini-fn';
+import type { AccountID } from '../../accounts/model/account.ts';
+import {
+  type AccountModuleFacade,
+  accountModuleFacadeSymbol,
+} from '../../intermodule/account.ts';
 import {
   type EventPublisher,
   eventPublisherSymbol,
 } from '../../internal/event/mod.ts';
-import type { ID } from '../../internal/id/type.ts';
-import type { List } from '../model/list.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
+import type { ListID } from '../model/list.ts';
 import { type ListRepository, listRepoSymbol } from '../model/repository.ts';
+import { ListAction, ListPolicy } from '../policy/listPolicy.ts';
+import { fetchListContext } from './fetchListContext.ts';
 
 export class DeleteListService {
   readonly #listRepository: ListRepository;
+  readonly #accountModule: AccountModuleFacade;
   readonly #eventPublisher: EventPublisher;
-  constructor(listRepository: ListRepository, eventPublisher: EventPublisher) {
+  constructor(
+    listRepository: ListRepository,
+    accountModule: AccountModuleFacade,
+    eventPublisher: EventPublisher,
+  ) {
     this.#listRepository = listRepository;
+    this.#accountModule = accountModule;
     this.#eventPublisher = eventPublisher;
   }
 
-  async handle(listId: ID<List>): Promise<Result.Result<Error, void>> {
+  async handle(
+    principal: Principal<AccountID>,
+    listId: ListID,
+  ): Promise<Result.Result<Error, void>> {
     const listRes = await this.#listRepository.fetchList(listId);
     if (Result.isErr(listRes)) {
       return listRes;
+    }
+    const list = Result.unwrap(listRes);
+
+    const contextRes = await fetchListContext(this.#accountModule, principal);
+    if (Result.isErr(contextRes)) {
+      return contextRes;
+    }
+
+    const authorized = ListPolicy.authorize(
+      principal,
+      ListAction.delete,
+      list,
+      Result.unwrap(contextRes),
+    );
+    if (Result.isErr(authorized)) {
+      return authorized;
     }
 
     const res = await this.#listRepository.deleteById(listId);
@@ -27,7 +59,6 @@ export class DeleteListService {
       return res;
     }
 
-    const list = Result.unwrap(listRes);
     list.deleted();
     await this.#eventPublisher.publishMany(list.pullEvents());
 
@@ -37,10 +68,11 @@ export class DeleteListService {
 export const deleteListSymbol = Ether.newEtherSymbol<DeleteListService>();
 export const deleteList = Ether.newEther(
   deleteListSymbol,
-  ({ listRepository, eventPublisher }) =>
-    new DeleteListService(listRepository, eventPublisher),
+  ({ listRepository, accountModule, eventPublisher }) =>
+    new DeleteListService(listRepository, accountModule, eventPublisher),
   {
     listRepository: listRepoSymbol,
+    accountModule: accountModuleFacadeSymbol,
     eventPublisher: eventPublisherSymbol,
   },
 );

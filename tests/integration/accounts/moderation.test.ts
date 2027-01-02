@@ -27,34 +27,29 @@ const moderate = async (
   token: string,
 ) => request(method, `/v0/accounts/${name}/${kind}`, { token });
 
-describe.each(['freeze', 'silence'] as const)('%s', (kind) => {
-  it.each(['PUT', 'DELETE'] as const)(
-    '%s returns 403 to a normal account',
-    async (method) => {
-      const res = await moderate(method, 'alice', kind, bob.token);
+describe.each([
+  ['PUT', 'freeze'],
+  ['PUT', 'silence'],
+  ['DELETE', 'silence'],
+] as const)('%s %s', (method, kind) => {
+  it('returns 403 to a normal account', async () => {
+    const res = await moderate(method, 'alice', kind, bob.token);
 
-      expect(await summarize(res)).toStrictEqual(errorOf(403, 'NO_PERMISSION'));
-    },
-  );
+    expect(await summarize(res)).toStrictEqual(errorOf(403, 'NO_PERMISSION'));
+  });
 
-  it.each(['PUT', 'DELETE'] as const)(
-    '%s returns 404 for an unknown account',
-    async (method) => {
-      const res = await moderate(method, 'nobody', kind, admin.token);
+  it('returns 404 for an unknown account', async () => {
+    const res = await moderate(method, 'nobody', kind, admin.token);
 
-      expect(await summarize(res)).toStrictEqual(
-        errorOf(404, 'ACCOUNT_NOT_FOUND'),
-      );
-    },
-  );
-
-  it('can be set and unset by a privileged account', async () => {
-    expect((await moderate('PUT', 'alice', kind, admin.token)).status).toBe(
-      204,
+    expect(await summarize(res)).toStrictEqual(
+      errorOf(404, 'ACCOUNT_NOT_FOUND'),
     );
-    expect((await moderate('DELETE', 'alice', kind, admin.token)).status).toBe(
-      204,
-    );
+  });
+
+  it('can be done by a privileged account', async () => {
+    const res = await moderate(method, 'alice', kind, admin.token);
+
+    expect(res.status).toBe(204);
   });
 });
 
@@ -68,11 +63,15 @@ describe('freeze twice', () => {
   });
 });
 
-describe('freeze effects', () => {
-  it('allows logging in again after unfreezing', async () => {
+describe('unfreeze', () => {
+  it('is not provided', async () => {
     await moderate('PUT', 'alice', 'freeze', admin.token);
-    await moderate('DELETE', 'alice', 'freeze', admin.token);
 
-    expect((await login(alice.email)).status).toBe(200);
+    const res = await moderate('DELETE', 'alice', 'freeze', admin.token);
+
+    expect(res.status).toBe(404);
+    expect(await summarize(await login(alice.email))).toStrictEqual(
+      errorOf(403, 'YOU_ARE_FROZEN'),
+    );
   });
 });

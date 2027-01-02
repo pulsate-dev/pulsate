@@ -352,6 +352,11 @@ export class PrismaListRepository implements ListRepository {
           },
         },
       });
+      if (!res) {
+        return Result.err(
+          new ListNotFoundError('List not found', { cause: { listId } }),
+        );
+      }
       return Result.ok(this.deserialize(res));
     } catch (e) {
       return Result.err(this.parsePrismaError(e));

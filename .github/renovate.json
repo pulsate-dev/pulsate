@@ -8,6 +8,11 @@
       "groupName": "nats"
     },
     {
+      "description": "vitest and @vitest/* must share a single version, otherwise the coverage provider fails at runtime",
+      "matchPackageNames": ["vitest", "@vitest/**"],
+      "groupName": "vitest"
+    },
+    {
       "description": "oxfmt is pre-1.0 and its output may change between releases; reformat with `pnpm format` before merging",
       "groupName": "oxc toolchain",
       "matchPackageNames": ["oxlint", "oxfmt"],

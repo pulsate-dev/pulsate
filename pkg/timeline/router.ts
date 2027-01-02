@@ -150,6 +150,10 @@ export const CreateListRoute = createRoute({
   responses: {
     200: okResponse(CreateListResponseSchema),
     400: errorResponse('Bad request', TitleTooLong, 'List title too long'),
+    403: errorResponse(
+      'You do not have permission to create a list',
+      NoPermission,
+    ),
     500: internalErrorResponse(
       timelineInternalErrorSchemaWithDesc,
       'Internal error',
@@ -173,6 +177,10 @@ export const EditListRoute = createRoute({
       'List title too long',
       TitleTooLong,
       'List title too long',
+    ),
+    403: errorResponse(
+      'You do not have permission to edit this list',
+      NoPermission,
     ),
     500: internalErrorResponse(
       timelineInternalErrorSchemaWithDesc,
@@ -209,6 +217,10 @@ export const DeleteListRoute = createRoute({
   },
   responses: {
     204: noContentResponse('OK'),
+    403: errorResponse(
+      'You do not have permission to delete this list',
+      NoPermission,
+    ),
     404: errorResponse('List not found', ListNotFound, 'List not found'),
     500: internalErrorResponse(
       timelineInternalErrorSchemaWithDesc,

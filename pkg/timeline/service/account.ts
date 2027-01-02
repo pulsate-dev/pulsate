@@ -4,6 +4,7 @@ import {
   type AccountModuleFacade,
   accountModuleFacadeSymbol,
 } from '../../intermodule/account.ts';
+import type { Principal } from '../../internal/policy/principal.ts';
 import type { Note } from '../../notes/model/note.ts';
 import {
   type FetchAccountTimelineFilter,
@@ -31,6 +32,7 @@ export class AccountTimelineService {
   }
 
   async handle(
+    principal: Principal<AccountID>,
     targetId: AccountID,
     filter: FetchAccountTimelineFilter,
   ): Promise<Result.Result<Error, Note[]>> {
@@ -51,7 +53,7 @@ export class AccountTimelineService {
     // NOTE: AccountTimeline not include direct note
     const directFiltered = res[1].filter((v) => v.getVisibility() !== 'DIRECT');
     const filtered = await this.#noteVisibilityService.handle({
-      accountID: filter.id,
+      principal,
       notes: directFiltered,
     });
 

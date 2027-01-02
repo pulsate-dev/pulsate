@@ -6,7 +6,6 @@ describe('endpoints requiring authentication', () => {
   it.each([
     ['PATCH', '/v0/accounts/alice', { bio: 'x' }],
     ['PUT', '/v0/accounts/alice/freeze', undefined],
-    ['DELETE', '/v0/accounts/alice/freeze', undefined],
     ['PUT', '/v0/accounts/alice/silence', {}],
     ['DELETE', '/v0/accounts/alice/silence', {}],
     ['POST', '/v0/accounts/alice/follow', {}],

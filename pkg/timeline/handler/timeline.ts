@@ -105,7 +105,9 @@ timeline[EditListRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(EditListRoute, async (c) => {
+  const actorID = Option.unwrap(c.get('accountID'));
   const res = await controller.editList(
+    actorID,
     c.req.valid('param'),
     c.req.valid('json'),
   );
@@ -124,7 +126,8 @@ timeline[FetchListRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(FetchListRoute, async (c) => {
-  const res = await controller.fetchList(c.req.valid('param'));
+  const actorID = Option.unwrap(c.get('accountID'));
+  const res = await controller.fetchList(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -137,7 +140,8 @@ timeline[DeleteListRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(DeleteListRoute, async (c) => {
-  const res = await controller.deleteList(c.req.valid('param'));
+  const actorID = Option.unwrap(c.get('accountID'));
+  const res = await controller.deleteList(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }
@@ -150,7 +154,8 @@ timeline[GetListMemberRoute.method](
   AuthMiddleware.handle({ forceAuthorized: true }),
 );
 timeline.openapi(GetListMemberRoute, async (c) => {
-  const res = await controller.getListMembers(c.req.valid('param'));
+  const actorID = Option.unwrap(c.get('accountID'));
+  const res = await controller.getListMembers(actorID, c.req.valid('param'));
   if (Result.isErr(res)) {
     return toTimelineErrorResponse(c, Result.unwrapErr(res));
   }

@@ -68,7 +68,6 @@ describe('InMemoryTimelineRepository', () => {
      *           |→ return 1
      */
     const actual = await repository.getAccountTimeline(authorID, {
-      id: authorID,
       hasAttachment: true,
       noNsfw: false,
       beforeId: dummyHomeNote.getID(),
@@ -88,7 +87,6 @@ describe('InMemoryTimelineRepository', () => {
      *         ←| return 3,2 (4 is filtered out because it is DIRECT note)
      */
     const actual = await repository.getAccountTimeline(authorID, {
-      id: authorID,
       hasAttachment: true,
       noNsfw: false,
       afterId: dummyHomeNote.getID(),
@@ -103,7 +101,6 @@ describe('InMemoryTimelineRepository', () => {
 
   it('filter: if after/beforeID are not specified, return 20 notes from the latest note', async () => {
     const actual = await repository.getAccountTimeline(authorID, {
-      id: authorID,
       hasAttachment: true,
       noNsfw: false,
     });
@@ -114,7 +111,6 @@ describe('InMemoryTimelineRepository', () => {
 
   it('filter: if after/beforeID both are specified, return error', async () => {
     const actual = await repository.getAccountTimeline(authorID, {
-      id: authorID,
       hasAttachment: true,
       noNsfw: false,
       afterId: dummyPublicNote.getID(),
@@ -128,7 +124,6 @@ describe('InMemoryTimelineRepository', () => {
 
   it('Account Timeline only returns PUBLIC/HOME/FOLLOWERS notes', async () => {
     const actual = await repository.getAccountTimeline(authorID, {
-      id: authorID,
       hasAttachment: true,
       noNsfw: false,
     });
