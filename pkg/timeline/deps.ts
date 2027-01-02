@@ -133,7 +133,8 @@ export const controller = new TimelineController({
   fetchBookmarkTimelineService: Ether.runEther(
     Cat.cat(fetchBookmark)
       .feed(Ether.compose(timelineRepository))
-      .feed(Ether.compose(bookmarkTimelineRepository)).value,
+      .feed(Ether.compose(bookmarkTimelineRepository))
+      .feed(Ether.compose(noteVisibilityService)).value,
   ),
   fetchConversationService: Ether.runEther(
     Cat.cat(fetchConversation).feed(Ether.compose(conversationRepository))

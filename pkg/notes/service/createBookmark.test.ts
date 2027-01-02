@@ -9,15 +9,20 @@ import {
 } from 'vitest';
 import type { Account } from '../../accounts/model/account.ts';
 import { generateDummyAccount } from '../../accounts/testData/testData.ts';
+import type { AccountModuleFacade } from '../../intermodule/account.ts';
 import type { EventPublisher } from '../../internal/event/mod.ts';
 import { generateDummyID } from '../../internal/id/dummy.ts';
 import {
   InMemoryBookmarkRepository,
+  InMemoryNoteAttachmentRepository,
   InMemoryNoteRepository,
+  InMemoryReactionRepository,
 } from '../adaptor/repository/dummy.ts';
+import { NoteNotFoundError } from '../model/errors.ts';
 import type { Note } from '../model/note.ts';
 import { generateDummyNote } from '../testData/testData.ts';
 import { CreateBookmarkService } from './createBookmark.ts';
+import { FetchService } from './fetch.ts';
 
 const author = generateDummyAccount();
 const note = generateDummyNote({
@@ -42,10 +47,20 @@ const createBookmarkService = new CreateBookmarkService(
   bookmarkRepository,
   noteRepository,
   eventPublisher,
+  new FetchService(
+    noteRepository,
+    {
+      fetchAccount: async () => Result.ok(author),
+      isFollowing: async () => Result.ok(false),
+    } as unknown as AccountModuleFacade,
+    new InMemoryNoteAttachmentRepository([], []),
+    new InMemoryReactionRepository(),
+  ),
 );
 
 describe('CreateBookmarkService', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     bookmarkRepository.reset();
   });
 
@@ -69,6 +84,19 @@ describe('CreateBookmarkService', () => {
     expect(
       Option.isSome(await bookmarkRepository.findByID({ noteID, accountID })),
     ).toBe(true);
+  });
+
+  it('fail when the note is not readable', async () => {
+    const hidden = generateDummyNote({
+      authorID: author.getID(),
+      visibility: 'FOLLOWERS',
+    });
+    await noteRepository.create(hidden);
+
+    const res = await createBookmarkService.handle(hidden.getID(), accountID);
+
+    expect(Result.unwrapErr(res)).toBeInstanceOf(NoteNotFoundError);
+    expect(eventPublisher.publishMany).not.toHaveBeenCalled();
   });
 
   it('fail when note not found', async () => {

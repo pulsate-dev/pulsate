@@ -23,7 +23,7 @@ import { createBookmark } from './service/createBookmark.ts';
 import { createReactionService } from './service/createReaction.ts';
 import { deleteBookmarkService } from './service/deleteBookmark.ts';
 import { deleteReaction } from './service/deleteReaction.ts';
-import { fetch } from './service/fetch.ts';
+import { fetch, fetchSymbol } from './service/fetch.ts';
 import { renote } from './service/renote.ts';
 import {
   verifyAttachmentOwnership,
@@ -70,6 +70,11 @@ export const noteFetchServiceInstance = Ether.runEther(
     .feed(Ether.compose(noteReactionRepoEther)).value,
 );
 
+const noteFetchServiceEther = Ether.newEther(
+  fetchSymbol,
+  () => noteFetchServiceInstance,
+);
+
 export const noteCreateServiceInstance = Ether.runEther(
   Cat.cat(createService)
     .feed(Ether.compose(noteRepoEther))
@@ -105,7 +110,8 @@ const createBookmarkServiceObj = Ether.runEther(
   Cat.cat(createBookmark)
     .feed(Ether.compose(noteRepoEther))
     .feed(Ether.compose(bookmarkRepository))
-    .feed(Ether.compose(eventPublisherEther)).value,
+    .feed(Ether.compose(eventPublisherEther))
+    .feed(Ether.compose(noteFetchServiceEther)).value,
 );
 
 const deleteBookmarkServiceObj = Ether.runEther(
@@ -126,7 +132,8 @@ const createReactionServiceObj = Ether.runEther(
     .feed(Ether.compose(noteIdGeneratorEther))
     .feed(Ether.compose(noteReactionRepoEther))
     .feed(Ether.compose(noteRepoEther))
-    .feed(Ether.compose(eventPublisherEther)).value,
+    .feed(Ether.compose(eventPublisherEther))
+    .feed(Ether.compose(noteFetchServiceEther)).value,
 );
 
 const deleteReactionServiceObj = Ether.runEther(
