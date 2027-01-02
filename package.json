@@ -17,6 +17,7 @@
     "start": "node --env-file=.env --enable-source-maps main.ts",
     "build:api": "node scripts/apidoc.ts",
     "build:prisma": "prisma generate",
+    "rebuild:timeline": "node --env-file=.env scripts/rebuildTimeline.ts",
     "clean": "rm -r ./build",
     "format": "oxfmt pkg scripts tests",
     "lint": "oxlint pkg scripts tests",

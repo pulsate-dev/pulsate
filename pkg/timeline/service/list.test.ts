@@ -5,6 +5,7 @@ import {
   dummyNormalAccount2,
   principalOf,
 } from '../../accounts/testData/testData.ts';
+import { dummyAccountModuleFacade } from '../../intermodule/testData/account.ts';
 import {
   InMemoryListRepository,
   InMemoryTimelineRepository,
@@ -15,10 +16,12 @@ import {
   dummyDirectNote,
   dummyFollowersNote,
   dummyHomeNote,
+  dummyNoteAuthorID,
   dummyPublicNote,
   generateDummyList,
 } from '../testData/testData.ts';
 import { ListTimelineService } from './list.ts';
+import { RebuildTimelineService } from './rebuild.ts';
 
 describe('ListTimelineService', () => {
   const dummyList = generateDummyList({
@@ -27,18 +30,29 @@ describe('ListTimelineService', () => {
   });
   const dummyListID = dummyList.getId();
   const owner = principalOf(dummyNormalAccount1);
+  const notBuiltList = generateDummyList({
+    ownerId: dummyNormalAccount1.getID(),
+    memberIds: [dummyNoteAuthorID],
+  });
   const cache = new InMemoryTimelineCacheRepository();
-  cache.addNotesToList(dummyListID, [dummyPublicNote, dummyHomeNote]);
+  cache.replaceListTimeline(dummyListID, [dummyPublicNote, dummyHomeNote]);
   const repository = new InMemoryTimelineRepository([
     dummyPublicNote,
     dummyHomeNote,
     dummyFollowersNote,
     dummyDirectNote,
   ]);
+  const listRepository = new InMemoryListRepository([dummyList, notBuiltList]);
   const service = new ListTimelineService(
-    new InMemoryListRepository([dummyList]),
+    listRepository,
     cache,
     repository,
+    new RebuildTimelineService(
+      dummyAccountModuleFacade,
+      listRepository,
+      repository,
+      cache,
+    ),
   );
 
   it('should fetch list timeline notes', async () => {
@@ -48,6 +62,15 @@ describe('ListTimelineService', () => {
     });
     expect(Result.isOk(res)).toBe(true);
     expect(Result.unwrap(res)).toHaveLength(2);
+    expect(Result.unwrap(res)).toStrictEqual([dummyHomeNote, dummyPublicNote]);
+  });
+
+  it('rebuilds a timeline which is not built yet', async () => {
+    const res = await service.handle(owner, notBuiltList.getId(), {
+      hasAttachment: false,
+      noNsfw: false,
+    });
+
     expect(Result.unwrap(res)).toStrictEqual([dummyHomeNote, dummyPublicNote]);
   });
 

@@ -32,6 +32,7 @@ import { listTimeline } from './service/list.ts';
 import { noteVisibility } from './service/noteVisibility.ts';
 import { publicTimeline } from './service/public.ts';
 import { PushTimelineService } from './service/push.ts';
+import { rebuildTimeline } from './service/rebuild.ts';
 import { removeListMember } from './service/removeMember.ts';
 
 class Clock {
@@ -69,6 +70,12 @@ export const noteEventHandlerInstance = new NoteEventHandler({
   ),
   noteModule,
 });
+
+const rebuildTimelineService = Cat.cat(rebuildTimeline)
+  .feed(Ether.compose(accountModuleEther))
+  .feed(Ether.compose(listRepository))
+  .feed(Ether.compose(timelineRepository))
+  .feed(Ether.compose(timelineCacheRepository)).value;
 
 export const controller = new TimelineController({
   accountTimelineService: Ether.runEther(
@@ -108,6 +115,7 @@ export const controller = new TimelineController({
   listTimelineService: Ether.runEther(
     Cat.cat(listTimeline)
       .feed(Ether.compose(listRepository))
+      .feed(Ether.compose(rebuildTimelineService))
       .feed(Ether.compose(timelineCacheRepository))
       .feed(Ether.compose(timelineRepository)).value,
   ),
@@ -115,6 +123,7 @@ export const controller = new TimelineController({
   timelinePresenter: new TimelinePresenter(),
   homeTimeline: Ether.runEther(
     Cat.cat(homeTimeline)
+      .feed(Ether.compose(rebuildTimelineService))
       .feed(Ether.compose(timelineCacheRepository))
       .feed(Ether.compose(timelineRepository)).value,
   ),
